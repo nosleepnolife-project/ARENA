@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA 統合アップデート（軽量・安定版）
+   SLEEP ARENA 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saStablePatchApplied)return;
- window.__saStablePatchApplied=true;
+ if(window.__saFixedPatchApplied)return;
+ window.__saFixedPatchApplied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2578,7 +2578,7 @@ onlineUi();
  };
 
  let trainingStyle='balanced';
- let asyncOpponent=null;
+ let pendingAsyncOpponent=null;
  let dqTitleIndex=0;
 
  /* --------------------------------------------------------------------------
@@ -2775,7 +2775,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    キャラクター描画（タイトルアイコン用）
+    キャラクター描画（タイトルエンブレム用）
     -------------------------------------------------------------------------- */
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -3047,36 +3047,42 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    バトル開始・更新フック
+    バトル開始・更新フック（元のモード・描画を壊さずに相手装備のみ差し替え）
     -------------------------------------------------------------------------- */
+ function applyAsyncOpponentIfPending(){
+  if(!pendingAsyncOpponent)return;
+  if(typeof battle==='undefined'||!battle||!battle.b)return;
+  const opp=pendingAsyncOpponent;
+  pendingAsyncOpponent=null;
+  const dObj=typeof defs!=='undefined'?defs:{};
+  const gItems=(opp.items||[]).map(it=>{
+   const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
+   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+  });
+  battle.b.items=gItems;
+  battle.b.initialItems=gItems.map(i=>({...i}));
+  if(opp.color)battle.b.color=opp.color;
+  if(opp.orn)battle.b.orn=opp.orn;
+  const logEl=getEl('battlelog');
+  if(logEl){
+   const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage||'';
+   logEl.textContent='オンライン対戦（非同期）'+(stageName?' ／ ステージ：'+stageName:'');
+  }
+ }
+
  try{
   if(typeof startBattle==='function'){
    const origStartBattle=startBattle;
    startBattle=function(kind='adaptive',continuation=false){
     const gm=typeof gameMode!=='undefined'?gameMode:'';
-    if(asyncOpponent){
+    if(pendingAsyncOpponent){
      try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
     }
     origStartBattle(kind,continuation);
-
-    if(typeof battle!=='undefined'&&battle&&battle.b){
-     if(gm==='training'){
-      applyTrainingAiStyle(battle.b);
-     }
-     if(asyncOpponent){
-      const opp=asyncOpponent;
-      asyncOpponent=null;
-      const dObj=typeof defs!=='undefined'?defs:{};
-      const gItems=(opp.items||[]).map(it=>{
-       const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-       return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-      });
-      battle.b.items=gItems;
-      battle.b.initialItems=gItems.map(i=>({...i}));
-      if(opp.color)battle.b.color=opp.color;
-      if(opp.orn)battle.b.orn=opp.orn;
-     }
+    if(gm==='training'&&typeof battle!=='undefined'&&battle?.b){
+     applyTrainingAiStyle(battle.b);
     }
+    applyAsyncOpponentIfPending();
     if(isMobile())enterBattleFullscreen();
    };
   }
@@ -3088,6 +3094,9 @@ onlineUi();
    update=function(dt){
     if(typeof gameMode!=='undefined'&&gameMode==='training'&&typeof battle!=='undefined'&&battle?.b){
      applyTrainingAiStyle(battle.b);
+    }
+    if(pendingAsyncOpponent){
+     applyAsyncOpponentIfPending();
     }
     origUpdate(dt);
    };
@@ -3181,6 +3190,42 @@ onlineUi();
   if(target)target.textContent=msg;
  }
 
+ // 元のゲームの正規CPU対戦フロー（ボタンクリック）を使って安全にバトル開始する
+ function startViaNormalCpuFlow(){
+  const homeEl=getEl('home');
+  if(!homeEl)return;
+  const homeBtns=Array.from(homeEl.querySelectorAll('button'));
+  // オンライン・トレーニング・装備・設定・トーナメント等を除いた通常対戦ボタンを探す
+  const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|戻る|back|タイトル|title/i;
+  const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
+  const cpuBtn=homeBtns.find(b=>{
+   const txt=(b.textContent||'')+' '+(b.id||'');
+   return !excludeRe.test(txt)&&preferRe.test(txt);
+  })||homeBtns.find(b=>{
+   const txt=(b.textContent||'')+' '+(b.id||'');
+   return !excludeRe.test(txt);
+  });
+
+  if(cpuBtn){
+   cpuBtn.click();
+   // もしステージ選択画面（#stages）を経由する仕様だった場合は自動でランダムステージを選んで開始する
+   setTimeout(()=>{
+    const stagesEl=getEl('stages');
+    if(stagesEl&&stagesEl.classList.contains('on')){
+     const stageBtns=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage]'));
+     if(stageBtns.length){
+      stageBtns[Math.floor(Math.random()*stageBtns.length)].click();
+     }
+     setTimeout(()=>{
+      const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
+       .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close/i.test((b.textContent||'')+' '+(b.id||'')));
+      if(actionBtns.length)actionBtns[actionBtns.length-1].click();
+     },50);
+    }
+   },50);
+  }
+ }
+
  let asyncSearchRunning=false;
  async function startAsyncRandomMatch(){
   if(asyncSearchRunning)return;
@@ -3211,21 +3256,23 @@ onlineUi();
 
   await new Promise(r=>setTimeout(r,450));
 
-  asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
+  pendingAsyncOpponent=pool[Math.floor(Math.random()*pool.length)];
   asyncSearchRunning=false;
 
-  // 元のリアルタイムオンライン状態を解除して通常のバトルエンジンで開始
-  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
-  try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
-  try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
-  try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
-
+  // オンラインパネルを閉じる（閉じるボタンがあればそれを押して元の状態も綺麗にする）
   const overlay=getEl('onlineOverlay');
-  if(overlay)overlay.style.display='none';
-
-  if(typeof startBattle==='function'){
-   startBattle('adaptive',false);
+  if(overlay){
+   const closeBtn=Array.from(overlay.querySelectorAll('button'))
+    .find(b=>/閉|close|戻|back|cancel|キャンセル/i.test((b.textContent||'')+' '+(b.id||'')));
+   if(closeBtn){
+    closeBtn.click();
+   }else{
+    overlay.style.display='none';
+   }
   }
+
+  // 元のゲームの正規CPU対戦フローでバトル開始（直後に相手装備が適用される）
+  setTimeout(startViaNormalCpuFlow,30);
  }
 
  function isRoomOrCloseButton(btn){
@@ -3235,7 +3282,6 @@ onlineUi();
   return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
  }
 
- // オンラインパネル内のランダム対戦ボタンクリックを横取り（DOMの書き換えは行わない）
  document.addEventListener('click',e=>{
   const overlay=getEl('onlineOverlay');
   if(!overlay||overlay.style.display==='none')return;
