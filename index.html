@@ -3317,6 +3317,22 @@ onlineUi();
  getEl('clear')?.addEventListener('click',()=>{if(typeof resetArmed==='undefined'||!resetArmed)playSfx('detach');});
 
  /* --------------------------------------------------------------------------
+    非同期対戦の相手装備をバトルへ適用する共通関数
+    -------------------------------------------------------------------------- */
+ function applyAsyncOpponentToBattle(b,opp){
+  if(!b||!b.b||!opp)return;
+  const dObj=typeof defs!=='undefined'?defs:{};
+  const gItems=(opp.items||[]).map(it=>{
+   const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
+   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+  });
+  b.b.items=gItems;
+  b.b.initialItems=gItems.map(i=>({...i}));
+  if(opp.color)b.b.color=opp.color;
+  if(opp.orn)b.b.orn=opp.orn;
+ }
+
+ /* --------------------------------------------------------------------------
     バトル開始・更新・描画フック
     -------------------------------------------------------------------------- */
  try{
@@ -3339,17 +3355,8 @@ onlineUi();
       applyTrainingAiStyle(battle.b);
      }
      if(asyncOpponent&&battle.b){
-      const opp=asyncOpponent;
+      applyAsyncOpponentToBattle(battle,asyncOpponent);
       asyncOpponent=null;
-      const dObj=typeof defs!=='undefined'?defs:{};
-      const gItems=(opp.items||[]).map(it=>{
-       const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-       return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-      });
-      battle.b.items=gItems;
-      battle.b.initialItems=gItems.map(i=>({...i}));
-      if(opp.color)battle.b.color=opp.color;
-      if(opp.orn)battle.b.orn=opp.orn;
      }
      const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage;
      if(getEl('battlelog')){
@@ -3471,6 +3478,29 @@ onlineUi();
   ]);
  }
 
+ function cleanupRealtimeOnlineState(){
+  try{
+   if(typeof onlineDb!=='undefined'&&onlineDb){
+    if(typeof onlineSession!=='undefined'&&onlineSession?.code){
+     onlineDb.ref('rooms/'+onlineSession.code).off();
+    }
+    onlineDb.ref('matchmaking').off();
+    onlineDb.ref('queue').off();
+   }
+  }catch(_){}
+  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
+  try{if(typeof onlineState!=='undefined')onlineState=null;}catch(_){}
+  try{if(typeof onlineRoom!=='undefined')onlineRoom=null;}catch(_){}
+  try{if(typeof onlineWaiting!=='undefined')onlineWaiting=false;}catch(_){}
+  try{if(typeof isOnlineMatch!=='undefined')isOnlineMatch=false;}catch(_){}
+  try{
+   if(typeof onlinePollTimer!=='undefined'&&onlinePollTimer){
+    clearInterval(onlinePollTimer);
+    onlinePollTimer=null;
+   }
+  }catch(_){}
+ }
+
  function getMyBuildSnapshot(){
   const bArr=typeof builds!=='undefined'?builds:[];
   const bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
@@ -3535,6 +3565,7 @@ onlineUi();
   playSfx('decide');
   setOnlineOverlayStatus('対戦相手を探しています...');
 
+  cleanupRealtimeOnlineState();
   await uploadMyEquipmentToNet();
 
   let pool=[];
@@ -3555,30 +3586,48 @@ onlineUi();
    pool=ASYNC_FALLBACK_POOL;
   }
 
-  await new Promise(r=>setTimeout(r,500));
+  await new Promise(r=>setTimeout(r,450));
 
-  asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
+  const picked=pool[Math.floor(Math.random()*pool.length)];
+  asyncOpponent=picked;
   asyncSearchRunning=false;
 
-  // 元のリアルタイムオンライン待機セッションを解除してメニュー強制戻りを防ぐ
-  try{if(typeof onlineSession!=='undefined'&&onlineSession)onlineSession=null;}catch(_){}
+  // 元のリアルタイムオンライン待機状態を完全にクリアして進行停止（フリーズ）を防ぐ
+  cleanupRealtimeOnlineState();
+
+  // 通常のCPU対戦モードとして確実に初期化してバトル開始
   try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
   try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
   try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
+  try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
 
   const overlay=getEl('onlineOverlay');
   if(overlay)overlay.style.display='none';
 
-  // 直後の誤った go('home') 呼び出しをブロック
   blockReturnHomeUntil=Date.now()+1500;
 
-  if(typeof startBattle==='function')startBattle('adaptive');
-
-  // 確実にバトル画面へ遷移させる
-  const curScreen=typeof screen!=='undefined'?screen:'';
-  if(curScreen!=='battle'&&!getEl('battle')?.classList.contains('on')){
-   navigateTo('battle');
+  try{
+   if(typeof startBattle==='function'){
+    startBattle('adaptive',false);
+   }
+  }catch(err){
+   console.error('startBattle error:',err);
   }
+
+  // startBattleがconst定義等でフックされなかった場合も相手装備を確実に適用
+  if(typeof battle!=='undefined'&&battle&&battle.b&&asyncOpponent){
+   applyAsyncOpponentToBattle(battle,asyncOpponent);
+   asyncOpponent=null;
+  }
+
+  // ポーズ・終了フラグが残っていれば解除してバトル進行を保証
+  if(typeof battle!=='undefined'&&battle){
+   battle.paused=false;
+   battle.finished=false;
+  }
+  if(typeof paused!=='undefined'){try{paused=false;}catch(_){}}
+
+  navigateTo('battle');
  }
 
  // 部屋作成・部屋参加・閉じる系のボタン判定
@@ -3596,7 +3645,6 @@ onlineUi();
   overlay.querySelectorAll('button').forEach(btn=>{
    if(isRoomOrCloseButton(btn))return;
    if(btn.dataset.saAsyncReplaced)return;
-   // 元のインライン onclick や既存イベントリスナーを完全に消去するためクローン置換
    const cloned=btn.cloneNode(true);
    cloned.dataset.saAsyncReplaced='1';
    cloned.type='button';
@@ -3609,7 +3657,7 @@ onlineUi();
   });
  }
 
- // キャプチャフェーズでも二重にガードし、元処理の発火を100%防ぐ
+ // キャプチャフェーズでもガードし、元処理の発火を100%防ぐ
  document.addEventListener('click',e=>{
   const overlay=getEl('onlineOverlay');
   if(!overlay||overlay.style.display==='none')return;
@@ -3622,7 +3670,7 @@ onlineUi();
   startAsyncRandomMatch();
  },true);
 
- // 元のグローバル関数（もし存在すれば）も非同期マッチングへ誘導
+ // 元のグローバル関数（存在すれば）も非同期マッチングへ誘導
  ['startRandomMatch','findRandomMatch','joinRandomMatch','onlineRandomMatch','matchRandom'].forEach(fnName=>{
   try{
    if(typeof window[fnName]==='function'){
@@ -3662,7 +3710,6 @@ onlineUi();
     画面遷移（go）の安全なラッパー
     -------------------------------------------------------------------------- */
  function navigateTo(next){
-  // マッチング開始直後の誤ったメニュー戻り（go('home')）をブロック
   if(next==='home'&&Date.now()<blockReturnHomeUntil){
    next='battle';
   }
