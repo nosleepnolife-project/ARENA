@@ -3436,8 +3436,8 @@ onlineUi();
  },1200);
 
  /* --------------------------------------------------------------------------
-    オンラインパネル（#onlineOverlay）のリアルタイムマッチングを
-    非同期ランダムゴースト対戦に置き換え（部屋作成・参加はそのまま維持）
+    オンラインパネル（#onlineOverlay）のランダムマッチングを
+    非同期ゴースト対戦に完全置き換え（部屋作成・参加はそのまま維持）
     -------------------------------------------------------------------------- */
  const ASYNC_FALLBACK_POOL=[
   {
@@ -3463,6 +3463,13 @@ onlineUi();
    ]
   }
  ];
+
+ function withTimeout(promise,ms=1500){
+  return Promise.race([
+   promise,
+   new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))
+  ]);
+ }
 
  function getMyBuildSnapshot(){
   const bArr=typeof builds!=='undefined'?builds:[];
@@ -3492,13 +3499,15 @@ onlineUi();
   const snap=getMyBuildSnapshot();
   if(!snap.items.length)return false;
   try{
-   if(typeof connectFirebaseOnline==='function')await connectFirebaseOnline();
+   if(typeof connectFirebaseOnline==='function'){
+    await withTimeout(connectFirebaseOnline(),1500);
+   }
    if(typeof onlineDb!=='undefined'&&onlineDb){
     const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
     const payload=typeof onlineFirebaseSafe==='function'
      ?onlineFirebaseSafe({...snap,uid})
      :{...snap,uid};
-    await onlineDb.ref('ghosts/'+uid).set(payload);
+    await withTimeout(onlineDb.ref('ghosts/'+uid).set(payload),1500);
     return true;
    }
   }catch(e){}
@@ -3518,11 +3527,13 @@ onlineUi();
  }
 
  let asyncSearchRunning=false;
+ let blockReturnHomeUntil=0;
+
  async function startAsyncRandomMatch(){
   if(asyncSearchRunning)return;
   asyncSearchRunning=true;
   playSfx('decide');
-  setOnlineOverlayStatus('自分の装備をアップロードして対戦相手を探しています...');
+  setOnlineOverlayStatus('対戦相手を探しています...');
 
   await uploadMyEquipmentToNet();
 
@@ -3530,7 +3541,7 @@ onlineUi();
   try{
    if(typeof onlineDb!=='undefined'&&onlineDb){
     const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const res=await onlineDb.ref('ghosts').limitToLast(50).get();
+    const res=await withTimeout(onlineDb.ref('ghosts').limitToLast(50).get(),1500);
     const val=res.val()||{};
     const all=Object.entries(val)
      .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
@@ -3544,67 +3555,87 @@ onlineUi();
    pool=ASYNC_FALLBACK_POOL;
   }
 
-  // 元々のオンラインマッチング風の自然な間（0.65秒）
-  await new Promise(r=>setTimeout(r,650));
+  await new Promise(r=>setTimeout(r,500));
 
   asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
   asyncSearchRunning=false;
 
-  const overlay=getEl('onlineOverlay');
-  if(overlay)overlay.style.display='none';
-
+  // 元のリアルタイムオンライン待機セッションを解除してメニュー強制戻りを防ぐ
+  try{if(typeof onlineSession!=='undefined'&&onlineSession)onlineSession=null;}catch(_){}
   try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
   try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
   try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
+
+  const overlay=getEl('onlineOverlay');
+  if(overlay)overlay.style.display='none';
+
+  // 直後の誤った go('home') 呼び出しをブロック
+  blockReturnHomeUntil=Date.now()+1500;
+
   if(typeof startBattle==='function')startBattle('adaptive');
+
+  // 確実にバトル画面へ遷移させる
+  const curScreen=typeof screen!=='undefined'?screen:'';
+  if(curScreen!=='battle'&&!getEl('battle')?.classList.contains('on')){
+   navigateTo('battle');
+  }
  }
+
+ // 部屋作成・部屋参加・閉じる系のボタン判定
+ function isRoomOrCloseButton(btn){
+  if(!btn)return true;
+  const txt=(btn.textContent||'').trim();
+  const id=(btn.id||'').toLowerCase();
+  return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
+ }
+
+ // パネル内のランダムマッチング系ボタンから元の onclick / リスナーを除去して差し替え
+ function neutralizeOriginalMatchButtons(){
+  const overlay=getEl('onlineOverlay');
+  if(!overlay)return;
+  overlay.querySelectorAll('button').forEach(btn=>{
+   if(isRoomOrCloseButton(btn))return;
+   if(btn.dataset.saAsyncReplaced)return;
+   // 元のインライン onclick や既存イベントリスナーを完全に消去するためクローン置換
+   const cloned=btn.cloneNode(true);
+   cloned.dataset.saAsyncReplaced='1';
+   cloned.type='button';
+   cloned.onclick=e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    startAsyncRandomMatch();
+   };
+   btn.replaceWith(cloned);
+  });
+ }
+
+ // キャプチャフェーズでも二重にガードし、元処理の発火を100%防ぐ
+ document.addEventListener('click',e=>{
+  const overlay=getEl('onlineOverlay');
+  if(!overlay||overlay.style.display==='none')return;
+  const btn=e.target?.closest('#onlineOverlay button');
+  if(!btn)return;
+  if(isRoomOrCloseButton(btn))return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  startAsyncRandomMatch();
+ },true);
+
+ // 元のグローバル関数（もし存在すれば）も非同期マッチングへ誘導
+ ['startRandomMatch','findRandomMatch','joinRandomMatch','onlineRandomMatch','matchRandom'].forEach(fnName=>{
+  try{
+   if(typeof window[fnName]==='function'){
+    window[fnName]=startAsyncRandomMatch;
+   }
+  }catch(_){}
+ });
 
  function patchOnlineOverlayForAsync(){
   const overlay=getEl('onlineOverlay');
   if(!overlay)return;
-
-  // パネルが開かれたら自動的に現在の装備をネットへ上げる
   uploadMyEquipmentToNet();
-
-  // 元のボタン群を走査し、「部屋を作る／部屋に入る／閉じる」はそのまま残し、
-  // リアルタイムランダムマッチングボタンのみ非同期ランダム対戦に差し替える
-  const buttons=Array.from(overlay.querySelectorAll('button'));
-  let hookedRandom=false;
-
-  buttons.forEach(btn=>{
-   if(btn.dataset.saAsyncHooked)return;
-   const txt=(btn.textContent||'').trim();
-   const id=(btn.id||'').toLowerCase();
-
-   // 部屋作成・部屋参加・キャンセル・閉じる系は一切触らない
-   const isRoomOrClose=/部屋|ルーム|room|create|join|作|入|コード|code|閉|close|戻|cancel|キャンセル/i.test(txt+' '+id);
-   if(isRoomOrClose)return;
-
-   // ランダム対戦・マッチング系ボタンをフック
-   const isRandomMatch=/ランダム|マッチ|対戦|quick|random|match|find|探|開始/i.test(txt+' '+id);
-   if(isRandomMatch){
-    btn.dataset.saAsyncHooked='1';
-    hookedRandom=true;
-    btn.addEventListener('click',e=>{
-     e.preventDefault();
-     e.stopImmediatePropagation();
-     startAsyncRandomMatch();
-    },true);
-   }
-  });
-
-  // 万一ランダム対戦ボタンが見つからなかった場合のみ1つ追加
-  if(!hookedRandom&&!getEl('saAsyncMatchBtn')){
-   const container=buttons[0]?.parentElement||overlay.querySelector('.panel,.card,div');
-   if(container){
-    const b=document.createElement('button');
-    b.id='saAsyncMatchBtn';
-    b.type='button';
-    b.textContent='ランダム対戦（装備アップロード＆マッチング）';
-    b.onclick=startAsyncRandomMatch;
-    container.prepend(b);
-   }
-  }
+  neutralizeOriginalMatchButtons();
  }
 
  try{
@@ -3617,19 +3648,24 @@ onlineUi();
   }
  }catch(e){}
 
- // メニューからオンラインボタンが押されたときにも確実にフックを適用
- document.addEventListener('click',e=>{
-  const t=e.target?.closest('button');
-  if(!t)return;
-  if(t.id==='homeOnline'||/オンライン/.test(t.textContent||'')){
-   setTimeout(patchOnlineOverlayForAsync,0);
-  }
- });
+ // パネル内のDOMが動的に書き換わった場合も自動追従
+ const onlineEl=getEl('onlineOverlay');
+ if(onlineEl&&typeof MutationObserver!=='undefined'){
+  new MutationObserver(()=>{
+   if(onlineEl.style.display!=='none'){
+    neutralizeOriginalMatchButtons();
+   }
+  }).observe(onlineEl,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+ }
 
  /* --------------------------------------------------------------------------
     画面遷移（go）の安全なラッパー
     -------------------------------------------------------------------------- */
  function navigateTo(next){
+  // マッチング開始直後の誤ったメニュー戻り（go('home')）をブロック
+  if(next==='home'&&Date.now()<blockReturnHomeUntil){
+   next='battle';
+  }
   if(next!=='battle')exitBattleFullscreen();
   if(typeof origGoFn==='function'){
    try{
