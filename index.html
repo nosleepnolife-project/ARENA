@@ -2579,6 +2579,7 @@ onlineUi();
 
  let randomStageMode=false;
  let trainingStyle='balanced';
+ let isTrainingModeActive=false;
  let asyncOpponent=null;
  let dqTitleIndex=0;
 
@@ -2760,111 +2761,29 @@ onlineUi();
   o.connect(g);g.connect(ctx.destination);
   o.start(t);o.stop(t+dur+0.01);
  }
- function noiseBurst(ctx,dur,freq,gain=0.045,delay=0){
-  const t=ctx.currentTime+delay;
-  const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
-  const buf=ctx.createBuffer(1,len,ctx.sampleRate);
-  const data=buf.getChannelData(0);
-  for(let i=0;i<len;i++)data[i]=(Math.random()*2-1)*(1-i/len);
-  const src=ctx.createBufferSource();
-  const flt=ctx.createBiquadFilter();
-  const g=ctx.createGain();
-  src.buffer=buf;
-  flt.type='bandpass';flt.frequency.setValueAtTime(freq,t);
-  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  src.connect(flt);flt.connect(g);g.connect(ctx.destination);
-  src.start(t);src.stop(t+dur+0.01);
- }
 
  function playSfx(type){
   const ctx=ensureAudio();
   if(!ctx)return;
   try{
    switch(type){
-    case 'attack': case 'hit':
-     tone(ctx,'sawtooth',240,85,0.12,0.055);
-     noiseBurst(ctx,0.07,900,0.035);
-     break;
-    case 'heavy':
-     tone(ctx,'sawtooth',135,38,0.24,0.075);
-     tone(ctx,'triangle',95,32,0.26,0.06,0.02);
-     noiseBurst(ctx,0.14,420,0.05);
-     break;
-    case 'clash':
-     tone(ctx,'triangle',1180,420,0.16,0.055);
-     tone(ctx,'sine',1760,920,0.20,0.04,0.015);
-     break;
-    case 'guard':
-     tone(ctx,'square',320,140,0.10,0.045);
-     tone(ctx,'triangle',190,110,0.12,0.05);
-     break;
-    case 'break':
-     tone(ctx,'sawtooth',310,45,0.26,0.065);
-     noiseBurst(ctx,0.22,1200,0.06);
-     tone(ctx,'square',160,40,0.20,0.04,0.05);
-     break;
-    case 'restore':
-     tone(ctx,'sine',440,660,0.11,0.05,0);
-     tone(ctx,'sine',660,880,0.11,0.05,0.08);
-     tone(ctx,'triangle',880,1320,0.18,0.055,0.16);
-     break;
-    case 'heal':
-     tone(ctx,'sine',523,784,0.15,0.045,0);
-     tone(ctx,'sine',659,1046,0.20,0.045,0.07);
-     break;
-    case 'superjump':
-     tone(ctx,'triangle',210,880,0.26,0.055);
-     tone(ctx,'sine',320,1180,0.22,0.035,0.04);
-     break;
-    case 'gun':
-     tone(ctx,'square',920,160,0.08,0.045);
-     noiseBurst(ctx,0.06,2200,0.04);
-     break;
-    case 'warp':
-     tone(ctx,'sine',340,1280,0.14,0.045,0);
-     tone(ctx,'sawtooth',1280,420,0.16,0.04,0.10);
-     break;
-    case 'swap':
-     tone(ctx,'triangle',420,840,0.10,0.045,0);
-     tone(ctx,'triangle',840,420,0.11,0.045,0.09);
-     break;
-    case 'stun':
-     tone(ctx,'sine',480,320,0.09,0.045,0);
-     tone(ctx,'sine',520,300,0.09,0.045,0.09);
-     tone(ctx,'sine',460,260,0.10,0.045,0.18);
-     break;
-    case 'wind':
-     noiseBurst(ctx,0.26,520,0.045);
-     tone(ctx,'triangle',240,560,0.24,0.03);
-     break;
-    case 'warning':
-     tone(ctx,'square',740,560,0.10,0.045,0);
-     tone(ctx,'square',740,560,0.10,0.045,0.14);
-     break;
-    case 'attach':
-     tone(ctx,'sine',480,760,0.08,0.045);
-     tone(ctx,'triangle',760,960,0.06,0.035,0.04);
-     break;
-    case 'detach':
-     tone(ctx,'triangle',520,210,0.11,0.045);
-     break;
-    case 'victory':
-     tone(ctx,'triangle',523,523,0.11,0.055,0);
-     tone(ctx,'triangle',659,659,0.11,0.055,0.11);
-     tone(ctx,'triangle',784,784,0.11,0.055,0.22);
-     tone(ctx,'triangle',1046,1174,0.32,0.065,0.33);
-     break;
-    case 'defeat':
-     tone(ctx,'sawtooth',349,330,0.16,0.045,0);
-     tone(ctx,'sawtooth',311,293,0.16,0.045,0.16);
-     tone(ctx,'sawtooth',261,130,0.34,0.05,0.32);
-     break;
     case 'cursor':
      tone(ctx,'square',660,740,0.045,0.035);
      break;
     case 'decide':
      tone(ctx,'square',587,880,0.06,0.04,0);
      tone(ctx,'square',880,1174,0.10,0.045,0.055);
+     break;
+    case 'restore':
+     tone(ctx,'sine',440,660,0.11,0.05,0);
+     tone(ctx,'sine',660,880,0.11,0.05,0.08);
+     tone(ctx,'triangle',880,1320,0.18,0.055,0.16);
+     break;
+    case 'attach':
+     tone(ctx,'sine',480,760,0.08,0.045);
+     break;
+    case 'detach':
+     tone(ctx,'triangle',520,210,0.11,0.045);
      break;
     default:
      tone(ctx,'sine',620,880,0.07,0.03);
@@ -2874,7 +2793,7 @@ onlineUi();
  try{if(typeof sfx==='function')sfx=playSfx;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    キャラクター見た目改善（全頭飾り描画・暗色時コントラスト調整）
+    キャラクター描画（タイトルエンブレム用）
     -------------------------------------------------------------------------- */
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -2885,8 +2804,7 @@ onlineUi();
  }
 
  function drawOrnamentVector(c,dec,ink){
-  const defaultOrn=typeof orn!=='undefined'?orn:'moon';
-  const kind=dec||defaultOrn||'moon';
+  const kind=dec||'moon';
   c.save();
   c.translate(4,-66);
   c.lineJoin='round';c.lineCap='round';
@@ -2921,7 +2839,6 @@ onlineUi();
    c.moveTo(0,11);c.quadraticCurveTo(-14,0,-6,-13);
    c.quadraticCurveTo(6,-12,11,2);c.quadraticCurveTo(5,10,0,11);
    c.closePath();c.fill();c.stroke();
-   c.beginPath();c.moveTo(-2,8);c.lineTo(4,-6);c.stroke();
   }else if(kind==='diamond'){
    c.fillStyle='#6be4ff';
    c.beginPath();
@@ -2930,35 +2847,22 @@ onlineUi();
   }else if(kind==='sun'){
    c.fillStyle='#ffb84d';
    c.beginPath();c.arc(0,0,8.5,0,Math.PI*2);c.fill();c.stroke();
-   for(let i=0;i<8;i++){
-    const a=i*Math.PI/4;
-    c.beginPath();c.moveTo(Math.cos(a)*11,Math.sin(a)*11);c.lineTo(Math.cos(a)*15,Math.sin(a)*15);c.stroke();
-   }
   }else if(kind==='flame'){
    c.fillStyle='#ff7448';
    c.beginPath();
-   c.moveTo(0,-15);
-   c.quadraticCurveTo(14,-3,9,10);
-   c.quadraticCurveTo(0,15,-9,10);
-   c.quadraticCurveTo(-14,-2,0,-15);
+   c.moveTo(0,-15);c.quadraticCurveTo(14,-3,9,10);
+   c.quadraticCurveTo(0,15,-9,10);c.quadraticCurveTo(-14,-2,0,-15);
    c.closePath();c.fill();c.stroke();
-   c.fillStyle='#ffe375';
-   c.beginPath();c.arc(0,4,4.5,0,Math.PI*2);c.fill();
   }else if(kind==='cloud'){
    c.fillStyle='#eef8ff';
-   c.beginPath();
-   c.arc(-6,3,6.5,0,Math.PI*2);
-   c.arc(2,0,8,0,Math.PI*2);
-   c.arc(9,4,6,0,Math.PI*2);
+   c.beginPath();c.arc(-6,3,6.5,0,Math.PI*2);c.arc(2,0,8,0,Math.PI*2);c.arc(9,4,6,0,Math.PI*2);
    c.fill();c.stroke();
   }
   c.restore();
  }
 
  function customSprite(c,x,y,size,fill,dec){
-  const defaultColor=typeof color!=='undefined'?color:'#ffffff';
-  const defaultOrn=typeof orn!=='undefined'?orn:'moon';
-  const bodyCol=fill||defaultColor||'#ffffff';
+  const bodyCol=fill||'#ffffff';
   const dark=isDarkHex(bodyCol);
   const ink=dark?'#f4f8ff':'#102e53';
   const faceInk=dark?'#ffffff':'#102e53';
@@ -2993,15 +2897,7 @@ onlineUi();
   c.fill();
   c.stroke();
 
-  if(dark){
-   c.save();
-   c.strokeStyle='rgba(170,215,255,0.45)';
-   c.lineWidth=1.5;
-   c.stroke();
-   c.restore();
-  }
-
-  drawOrnamentVector(c,dec||defaultOrn,ink);
+  drawOrnamentVector(c,dec||'moon',ink);
 
   c.fillStyle=faceInk;
   c.strokeStyle=faceInk;
@@ -3024,104 +2920,45 @@ onlineUi();
  try{if(typeof sprite==='function')sprite=customSprite;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    ランダムステージ（全25種）
+    セーブデータ読み取り（グローバル変数 ＋ localStorage 両対応）
     -------------------------------------------------------------------------- */
- try{
-  if(typeof renderStages==='function'){
-   const origRenderStages=renderStages;
-   renderStages=function(){
-    origRenderStages();
-    const grid=getEl('stageGrid');
-    if(!grid||getEl('stageRandomPick'))return;
-    const rndBtn=document.createElement('button');
-    rndBtn.id='stageRandomPick';
-    rndBtn.className='stage-pick'+(randomStageMode?' sel':'');
-    rndBtn.style.cssText='--stage-sky:#3b2d71;--stage-ground:#1b4f72';
-    rndBtn.innerHTML='<span class="stage-preview">🎲</span>ランダムステージ<small>全25ステージから毎回ランダム選択</small>';
-    rndBtn.onclick=()=>{
-     randomStageMode=true;
-     if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
-     playSfx('decide');
-     renderStages();
-    };
-    grid.prepend(rndBtn);
-    grid.querySelectorAll('[data-stage]').forEach(btn=>{
-     const curSt=typeof stageKey!=='undefined'?stageKey:'';
-     btn.classList.toggle('sel',!randomStageMode&&btn.dataset.stage===curSt);
-     btn.addEventListener('click',()=>{randomStageMode=false;});
-    });
-   };
-  }
- }catch(e){}
+ function readPlayerSaveData(){
+  let bArr=typeof builds!=='undefined'?builds:null;
+  let bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
+  let curColor=typeof color!=='undefined'?color:null;
+  let curOrn=typeof orn!=='undefined'?orn:null;
+  let upg=typeof upgrades!=='undefined'?upgrades:null;
 
- /* --------------------------------------------------------------------------
-    装備復元アイテム & 足場ステージでのスーパージャンプ禁止
-    -------------------------------------------------------------------------- */
- function stageHasPlatforms(b){
-  if(!b)return false;
-  if(typeof stages==='object'&&stages&&(stages[b.stage]?.layout||0)!==0)return true;
-  return (b.terrain||[]).some(o=>o&&!o.broken&&(o.type==='platform'||o.type==='bridge'||o.type==='moving'||o.isPlatform));
- }
-
- function stepRestoreAndCustomPickups(b){
-  if(!b||b.finished)return;
-  if(b.powerup&&b.powerup.kind==='superjump'&&stageHasPlatforms(b)){
-   b.powerup.kind='restore';
-  }
-  if(!b.powerup)return;
-  for(const f of [b.a,b.b]){
-   if(Math.hypot(f.x-b.powerup.x,f.y-b.powerup.y)<72){
-    const kind=b.powerup.kind;
-    const other=f===b.a?b.b:b.a;
-    if(kind==='restore'){
-     if(Array.isArray(f.initialItems)&&f.initialItems.length){
-      f.items=f.initialItems.map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}));
-     }else{
-      for(const it of f.items)it.hp=it.maxHp;
+  if(!bArr||!curColor){
+   try{
+    for(let i=0;i<localStorage.length;i++){
+     const k=localStorage.key(i);
+     if(!k)continue;
+     const raw=localStorage.getItem(k);
+     if(!raw||raw[0]!=='{')continue;
+     const obj=JSON.parse(raw);
+     if(obj&&Array.isArray(obj.builds)){
+      bArr=bArr||obj.builds;
+      if(typeof obj.buildIndex==='number')bIdx=obj.buildIndex;
+      curColor=curColor||obj.color;
+      curOrn=curOrn||obj.orn;
+      upg=upg||obj.upgrades;
+      break;
      }
-     const maxHp=f.maxHp||100;
-     f.hp=Math.min(maxHp,f.hp+12);
-     b.effects.push({x:f.x,y:f.y-102,text:'装備復元！HP+12',t:1.0});
-     for(let j=0;j<14;j++){
-      const ang=Math.PI*2*j/14,sp=70+Math.random()*130;
-      b.particles.push({x:f.x,y:f.y-25,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,t:0.55,color:'#6ef7b2'});
-     }
-     playSfx('restore');
-     b.powerup=null;
-     return;
-    }else if(kind==='heal'){
-     const maxHp=f.maxHp||100;
-     f.hp=Math.min(maxHp,f.hp+24);
-     b.effects.push({x:f.x,y:f.y-100,text:'HP回復！',t:.85});
-     playSfx('heal');
-     b.powerup=null;
-     return;
-    }else if(kind==='superjump'){
-     f.vy=-475;f.windCooldown=2.5;
-     b.effects.push({x:f.x,y:f.y-100,text:'スーパージャンプ！',t:.85});
-     playSfx('superjump');
-     b.powerup=null;
-     return;
-    }else if(kind==='swap'){
-     const tmp=f.x;f.x=other.x;other.x=tmp;f.vx*=-1;other.vx*=-1;
-     b.effects.push({x:f.x,y:f.y-100,text:'位置交換！',t:.85});
-     playSfx('swap');
-     b.powerup=null;
-     return;
-    }else if(kind==='shock'){
-     other.vx+=(other.x>f.x?1:-1)*350;other.vy=-210;
-     if(typeof damage==='function')damage(other,7);
-     b.effects.push({x:f.x,y:f.y-100,text:'衝撃波！',t:.85});
-     playSfx('heavy');
-     b.powerup=null;
-     return;
     }
-   }
+   }catch(_){}
   }
+  return {
+   builds:Array.isArray(bArr)?bArr:[[]],
+   buildIndex:Number.isFinite(bIdx)?bIdx:0,
+   color:curColor||'#ffffff',
+   orn:curOrn||'moon',
+   upgrades:upg||{}
+  };
  }
 
  /* --------------------------------------------------------------------------
-    スマホ全画面切替 ＋ トレーニング（攻撃タイプ・防御タイプ・バランスタイプ）
+    スマホ全画面切替 ＋ トレーニング（バランスタイプ・攻撃タイプ・防御タイプ）
     -------------------------------------------------------------------------- */
  function enterBattleFullscreen(){
   const el=getEl('battle');
@@ -3159,55 +2996,36 @@ onlineUi();
   fighter.aiSwitchAt=Number.POSITIVE_INFINITY;
  }
 
- function resetTrainingSession(){
-  if(typeof battle==='undefined'||!battle||typeof gameMode==='undefined'||gameMode!=='training')return;
-  const bArr=typeof builds!=='undefined'?builds:[];
-  const bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
-  const upg=typeof upgrades!=='undefined'?upgrades:{};
-  const dObj=typeof defs!=='undefined'?defs:{};
-
-  const pItems=(bArr[bIdx]||[]).map(it=>{
-   const bonus=(upg[it.type]||0)*5;
-   const mhp=(dObj[it.type]?.hp||24)+bonus;
-   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-  });
-  const eItems=typeof cpuItems==='function'
-   ?cpuItems('adaptive',battle.level||0).map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}))
-   :[];
-
-  battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
-  battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
-  battle.a.initialItems=pItems.map(i=>({...i}));
-  battle.a.cool=0;battle.a.stun=0;battle.a.stunMeter=0;battle.a.clashCool=0;
-  battle.a.onPlatform=null;battle.a.hurtGlow=0;battle.a.hurtJolt=0;
-  battle.a.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};
-
-  battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
-  battle.b.hp=battle.b.maxHp||100;battle.b.items=eItems;
-  battle.b.initialItems=eItems.map(i=>({...i}));
-  battle.b.cool=0;battle.b.stun=0;battle.b.stunMeter=0;battle.b.clashCool=0;
-  battle.b.onPlatform=null;battle.b.hurtGlow=0;battle.b.hurtJolt=0;
-  battle.b.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};
-  applyTrainingAiStyle(battle.b);
-
-  battle.time=0;
-  battle.powerup=null;
-  battle.nextPowerup=5;
-  battle.powerupCount=0;
-  battle.bullets=[];
-  battle.effects=[];
-  battle.particles=[];
-  battle.hitBursts=[];
-  battle.warning=null;
-  battle.event=null;
-  if(typeof initTerrain==='function')initTerrain(battle);
-  if(battle.camera){
-   battle.camera.shake=0;battle.camera.flash=0;battle.camera.slow=0;
-   battle.camera.x=480;battle.camera.y=220;battle.camera.scale=1.25;
+ function triggerTrainingReset(){
+  // グローバル変数が見える場合は直接リセット
+  if(typeof battle!=='undefined'&&battle&&battle.a&&battle.b){
+   const save=readPlayerSaveData();
+   const dObj=typeof defs!=='undefined'?defs:{};
+   const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
+    const bonus=(save.upgrades[it.type]||0)*5;
+    const mhp=(dObj[it.type]?.hp||24)+bonus;
+    return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+   });
+   battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
+   battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
+   battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
+   battle.b.hp=battle.b.maxHp||100;
+   applyTrainingAiStyle(battle.b);
+   battle.time=0;
+   playSfx('restore');
+   return;
   }
-  const stName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage;
-  if(getEl('battlelog'))getEl('battlelog').textContent='トレーニング（リセット完了） ／ ステージ：'+stName;
-  playSfx('restore');
+  // IIFE内の場合は「戦闘を終了」→ 再度トレーニング開始で安全にリセット
+  const quitBtn=Array.from(getEl('battle')?.querySelectorAll('button')||[])
+   .find(b=>/終了|戻る|やめる|quit|back/i.test((b.textContent||'')+' '+(b.id||'')));
+  if(quitBtn){
+   quitBtn.click();
+   setTimeout(()=>{
+    const trBtn=Array.from(getEl('home')?.querySelectorAll('button')||[])
+     .find(b=>/トレーニング|training/i.test((b.textContent||'')+' '+(b.id||'')));
+    if(trBtn)trBtn.click();
+   },120);
+  }
  }
 
  (function setupBattleBarControls(){
@@ -3241,210 +3059,25 @@ onlineUi();
   getEl('trainingAiSelect').value=trainingStyle;
   getEl('trainingAiSelect').onchange=e=>{
    trainingStyle=e.target.value;
-   if(typeof battle!=='undefined'&&battle?.b&&typeof gameMode!=='undefined'&&gameMode==='training'){
+   if(typeof battle!=='undefined'&&battle?.b){
     applyTrainingAiStyle(battle.b);
    }
    playSfx('cursor');
   };
-  getEl('trainingResetBtn').onclick=resetTrainingSession;
+  getEl('trainingResetBtn').onclick=triggerTrainingReset;
  })();
 
- /* --------------------------------------------------------------------------
-    効果音フック
-    -------------------------------------------------------------------------- */
- try{
-  if(typeof hit==='function'){
-   const origHit=hit;
-   hit=function(att,def,it,shield){
-    const beforeHp=def.hp;
-    origHit(att,def,it,shield);
-    const dealt=beforeHp-def.hp;
-    if(shield)playSfx('guard');
-    else if(it.type==='hammer'||it.type==='blade'||dealt>=16)playSfx('heavy');
-    else playSfx('attack');
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof clashWeapons==='function'){
-   const origClashWeapons=clashWeapons;
-   clashWeapons=function(b,dt){
-    const prevCool=b.a.clashCool;
-    origClashWeapons(b,dt);
-    if(prevCool<=0&&b.a.clashCool>0)playSfx('clash');
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof applyStun==='function'){
-   const origApplyStun=applyStun;
-   applyStun=function(f,amount){
-    const wasStunned=(f.stun||0)>0;
-    origApplyStun(f,amount);
-    if(!wasStunned&&(f.stun||0)>0)playSfx('stun');
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof destroy==='function'){
-   const origDestroy=destroy;
-   destroy=function(f,it){
-    origDestroy(f,it);
-    playSfx('break');
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof finish==='function'){
-   const origFinish=finish;
-   finish=function(){
-    const win=typeof battle!=='undefined'&&battle&&battle.a.hp>battle.b.hp;
-    origFinish();
-    playSfx(win?'victory':'defeat');
-    exitBattleFullscreen();
-   };
-  }
- }catch(e){}
-
- getEl('editor')?.addEventListener('pointerdown',()=>{
-  setTimeout(()=>{if(typeof selected!=='undefined'&&selected)playSfx('attach');},0);
- });
- getEl('remove')?.addEventListener('click',()=>playSfx('detach'));
- getEl('clear')?.addEventListener('click',()=>{if(typeof resetArmed==='undefined'||!resetArmed)playSfx('detach');});
-
- /* --------------------------------------------------------------------------
-    非同期対戦の相手装備をバトルへ適用する共通関数
-    -------------------------------------------------------------------------- */
- function applyAsyncOpponentToBattle(b,opp){
-  if(!b||!b.b||!opp)return;
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const gItems=(opp.items||[]).map(it=>{
-   const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-  });
-  b.b.items=gItems;
-  b.b.initialItems=gItems.map(i=>({...i}));
-  if(opp.color)b.b.color=opp.color;
-  if(opp.orn)b.b.orn=opp.orn;
+ function syncTrainingControlsVisibility(){
+  const trWrap=getEl('trainingBarControls');
+  if(!trWrap)return;
+  const battleVisible=getEl('battle')?.classList.contains('on');
+  const gmIsTr=(typeof gameMode!=='undefined'&&gameMode==='training')||isTrainingModeActive;
+  trWrap.style.display=(battleVisible&&gmIsTr)?'inline-flex':'none';
  }
 
  /* --------------------------------------------------------------------------
-    バトル開始・更新・描画フック
-    -------------------------------------------------------------------------- */
- try{
-  if(typeof startBattle==='function'){
-   const origStartBattle=startBattle;
-   startBattle=function(kind='adaptive',continuation=false){
-    const gm=typeof gameMode!=='undefined'?gameMode:'';
-    if(gm==='tournament'||randomStageMode||asyncOpponent){
-     if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
-    }else if(gm==='online'&&typeof onlineSession!=='undefined'&&onlineSession?.isHost){
-     if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
-     if(typeof onlineDb!=='undefined'&&onlineDb&&onlineSession.code){
-      onlineDb.ref('rooms/'+onlineSession.code).update({stage:stageKey}).catch(()=>{});
-     }
-    }
-    origStartBattle(kind,continuation);
-
-    if(typeof battle!=='undefined'&&battle){
-     if(gm==='training'&&battle.b){
-      applyTrainingAiStyle(battle.b);
-     }
-     if(asyncOpponent&&battle.b){
-      applyAsyncOpponentToBattle(battle,asyncOpponent);
-      asyncOpponent=null;
-     }
-     const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage;
-     if(getEl('battlelog')){
-      getEl('battlelog').textContent=getEl('battlelog').textContent+' ／ ステージ：'+stageName;
-     }
-    }
-    if(isMobile())enterBattleFullscreen();
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof update==='function'){
-   const origUpdate=update;
-   update=function(dt){
-    const b=typeof battle!=='undefined'?battle:null;
-    const hadWarning=!!b?.warning;
-    const prevPowerupCount=b?.powerupCount||0;
-    const prevBullets=b?.bullets?.length||0;
-    const prevWarpA=b?.a?.warpCooldown||0;
-    const prevWarpB=b?.b?.warpCooldown||0;
-    const prevWindA=b?.a?.windCooldown||0;
-    const prevWindB=b?.b?.windCooldown||0;
-
-    if(b)stepRestoreAndCustomPickups(b);
-    origUpdate(dt);
-
-    if(!b)return;
-    if(!hadWarning&&b.warning)playSfx('warning');
-    if((b.bullets?.length||0)>prevBullets)playSfx('gun');
-    if((b.a?.warpCooldown||0)>prevWarpA||(b.b?.warpCooldown||0)>prevWarpB)playSfx('warp');
-    if((b.a?.windCooldown||0)>prevWindA||(b.b?.windCooldown||0)>prevWindB)playSfx('wind');
-
-    if(b.powerupCount>prevPowerupCount&&b.powerup){
-     const pool=stageHasPlatforms(b)?['swap','heal','shock','restore']:['swap','superjump','heal','shock','restore'];
-     b.powerup.kind=pool[(b.powerupCount-1)%pool.length];
-    }
-   };
-  }
- }catch(e){}
-
- try{
-  if(typeof drawBattle==='function'){
-   const origDrawBattleFn=drawBattle;
-   drawBattle=function(){
-    origDrawBattleFn();
-    const b=typeof battle!=='undefined'?battle:null;
-    const arena=getEl('arena');
-    if(!b||!arena)return;
-    if(b.powerup&&b.powerup.kind==='restore'){
-     const c=arena.getContext('2d');
-     const cam=b.camera||{x:480,y:220,scale:1.25};
-     c.save();
-     c.translate(480,220);c.scale(cam.scale,cam.scale);c.translate(-cam.x,-cam.y);
-     const p=b.powerup,py=p.y+Math.sin(b.time*5)*8;
-     c.translate(p.x,py);
-     c.fillStyle='#59e8a5';
-     c.strokeStyle='#0c3b28';
-     c.lineWidth=3;
-     c.beginPath();c.arc(0,0,26,0,Math.PI*2);c.fill();c.stroke();
-     c.fillStyle='#09281b';
-     c.font='bold 13px system-ui';
-     c.textAlign='center';c.textBaseline='middle';
-     c.fillText('復元',0,1);
-     c.restore();
-    }
-   };
-  }
- }catch(e){}
-
- setInterval(()=>{
-  if(typeof gameMode!=='undefined'&&gameMode==='online'&&typeof onlineSession!=='undefined'&&onlineSession&&!onlineSession.isHost&&typeof onlineDb!=='undefined'&&onlineDb&&onlineSession.code&&typeof battle!=='undefined'&&battle){
-   onlineDb.ref('rooms/'+onlineSession.code+'/stage').get().then(snap=>{
-    const st=snap.val();
-    if(st&&typeof stages==='object'&&stages[st]&&battle.stage!==st){
-     battle.stage=st;
-     if(typeof initTerrain==='function')initTerrain(battle);
-     if(getEl('battlelog')){
-      getEl('battlelog').textContent='オンライン対戦 ／ ステージ：'+stages[st].name;
-     }
-    }
-   }).catch(()=>{});
-  }
- },1200);
-
- /* --------------------------------------------------------------------------
     オンラインパネル（#onlineOverlay）のランダムマッチングを
-    非同期ゴースト対戦に完全置き換え（部屋作成・参加はそのまま維持）
+    非同期ゴースト対戦に置き換え（部屋作成・参加はそのまま維持）
     -------------------------------------------------------------------------- */
  const ASYNC_FALLBACK_POOL=[
   {
@@ -3478,44 +3111,6 @@ onlineUi();
   ]);
  }
 
- function cleanupRealtimeOnlineState(){
-  try{
-   if(typeof onlineDb!=='undefined'&&onlineDb){
-    if(typeof onlineSession!=='undefined'&&onlineSession?.code){
-     onlineDb.ref('rooms/'+onlineSession.code).off();
-    }
-    onlineDb.ref('matchmaking').off();
-    onlineDb.ref('queue').off();
-   }
-  }catch(_){}
-  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
-  try{if(typeof onlineState!=='undefined')onlineState=null;}catch(_){}
-  try{if(typeof onlineRoom!=='undefined')onlineRoom=null;}catch(_){}
-  try{if(typeof onlineWaiting!=='undefined')onlineWaiting=false;}catch(_){}
-  try{if(typeof isOnlineMatch!=='undefined')isOnlineMatch=false;}catch(_){}
-  try{
-   if(typeof onlinePollTimer!=='undefined'&&onlinePollTimer){
-    clearInterval(onlinePollTimer);
-    onlinePollTimer=null;
-   }
-  }catch(_){}
- }
-
- function getMyBuildSnapshot(){
-  const bArr=typeof builds!=='undefined'?builds:[];
-  const bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
-  const upg=typeof upgrades!=='undefined'?upgrades:{};
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const curColor=typeof color!=='undefined'?color:'#ffffff';
-  const curOrn=typeof orn!=='undefined'?orn:'moon';
-  const items=(bArr[bIdx]||[]).map(it=>{
-   const bonus=(upg[it.type]||0)*5;
-   const mhp=(dObj[it.type]?.hp||24)+bonus;
-   return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
-  });
-  return {items,color:curColor,orn:curOrn,updatedAt:Date.now()};
- }
-
  function getClientSlotId(){
   let cid=localStorage.getItem('sa_async_slot_id');
   if(!cid){
@@ -3525,54 +3120,127 @@ onlineUi();
   return cid;
  }
 
+ function getFirebaseDb(){
+  if(typeof onlineDb!=='undefined'&&onlineDb)return onlineDb;
+  try{
+   if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database){
+    return firebase.database();
+   }
+  }catch(_){}
+  return null;
+ }
+
  async function uploadMyEquipmentToNet(){
-  const snap=getMyBuildSnapshot();
-  if(!snap.items.length)return false;
+  const save=readPlayerSaveData();
+  const dObj=typeof defs!=='undefined'?defs:{};
+  const items=(save.builds[save.buildIndex]||[]).map(it=>{
+   const bonus=(save.upgrades[it.type]||0)*5;
+   const mhp=(dObj[it.type]?.hp||24)+bonus;
+   return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
+  });
+  if(!items.length)return false;
+
   try{
    if(typeof connectFirebaseOnline==='function'){
     await withTimeout(connectFirebaseOnline(),1500);
    }
-   if(typeof onlineDb!=='undefined'&&onlineDb){
+   const db=getFirebaseDb();
+   if(db){
     const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const payload=typeof onlineFirebaseSafe==='function'
-     ?onlineFirebaseSafe({...snap,uid})
-     :{...snap,uid};
-    await withTimeout(onlineDb.ref('ghosts/'+uid).set(payload),1500);
+    const payload={uid,items,color:save.color,orn:save.orn,updatedAt:Date.now()};
+    await withTimeout(db.ref('ghosts/'+uid).set(payload),1500);
     return true;
    }
-  }catch(e){}
+  }catch(_){}
   return false;
  }
 
  function setOnlineOverlayStatus(msg){
+  const overlay=getEl('onlineOverlay');
+  if(!overlay)return;
   const candidates=[
    getEl('onlineStatus'),
    getEl('onlineMsg'),
    getEl('onlineLog'),
-   getEl('onlineOverlay')?.querySelector('[role="status"]'),
-   getEl('onlineOverlay')?.querySelector('.status'),
-   getEl('onlineOverlay')?.querySelector('p')
+   overlay.querySelector('[role="status"]'),
+   overlay.querySelector('.status'),
+   overlay.querySelector('p')
   ].filter(Boolean);
   if(candidates.length)candidates[0].textContent=msg;
  }
 
- let asyncSearchRunning=false;
- let blockReturnHomeUntil=0;
+ function launchRealBattleViaGameFlow(){
+  // 1. グローバル関数 startBattle が存在する場合はそれを使用
+  if(typeof startBattle==='function'){
+   try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
+   try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
+   try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
+   try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
+   try{
+    startBattle('adaptive',false);
+    if(typeof battle!=='undefined'&&battle){
+     if(battle.b&&asyncOpponent){
+      const dObj=typeof defs!=='undefined'?defs:{};
+      const gItems=(asyncOpponent.items||[]).map(it=>{
+       const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
+       return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+      });
+      battle.b.items=gItems;
+      battle.b.initialItems=gItems.map(i=>({...i}));
+      if(asyncOpponent.color)battle.b.color=asyncOpponent.color;
+      if(asyncOpponent.orn)battle.b.orn=asyncOpponent.orn;
+     }
+     asyncOpponent=null;
+     if(isMobile())enterBattleFullscreen();
+     return;
+    }
+   }catch(_){}
+  }
 
+  // 2. ゲーム本体がIIFE（閉じたスコープ）の場合：本体の正規DOMボタン操作で確実にバトルを開始する
+  const homeBtns=Array.from(getEl('home')?.querySelectorAll('button')||[]);
+  const singleBtn=homeBtns.find(b=>{
+   const t=(b.textContent||'')+' '+(b.id||'');
+   return /1人|ひとり|cpu|シングル|single|クイック|quick|バトル|battle/i.test(t)&&!/オンライン|online|トレーニング|training|トーナメント|tourney/i.test(t);
+  });
+
+  if(singleBtn){
+   singleBtn.click();
+   setTimeout(()=>{
+    const stageBtns=Array.from(getEl('stages')?.querySelectorAll('.stage-pick, [data-stage]')||[]);
+    if(stageBtns.length){
+     const pickedStage=stageBtns[Math.floor(Math.random()*stageBtns.length)];
+     pickedStage.click();
+    }
+    setTimeout(()=>{
+     const startBtns=Array.from(getEl('stages')?.querySelectorAll('button')||[])
+      .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage);
+     const goBtn=startBtns.find(b=>/開始|戦う|start|battle|決定|go/i.test((b.textContent||'')+' '+(b.id||'')))||startBtns[startBtns.length-1];
+     if(goBtn&&!/戻|back|閉じる|close/i.test((goBtn.textContent||'')+' '+(goBtn.id||''))){
+      goBtn.click();
+     }
+     if(isMobile())enterBattleFullscreen();
+    },60);
+   },60);
+  }
+ }
+
+ let asyncSearchRunning=false;
  async function startAsyncRandomMatch(){
   if(asyncSearchRunning)return;
   asyncSearchRunning=true;
+  isTrainingModeActive=false;
   playSfx('decide');
   setOnlineOverlayStatus('対戦相手を探しています...');
 
-  cleanupRealtimeOnlineState();
   await uploadMyEquipmentToNet();
 
   let pool=[];
   try{
-   if(typeof onlineDb!=='undefined'&&onlineDb){
+   const db=getFirebaseDb();
+   if(db){
     const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const res=await withTimeout(onlineDb.ref('ghosts').limitToLast(50).get(),1500);
+    const res=await withTimeout(db.ref('ghosts').limitToLast(50).get(),1500);
     const val=res.val()||{};
     const all=Object.entries(val)
      .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
@@ -3580,7 +3248,7 @@ onlineUi();
     const others=all.filter(g=>g.uid!==myUid);
     pool=others.length?others:all;
    }
-  }catch(e){}
+  }catch(_){}
 
   if(!pool.length){
    pool=ASYNC_FALLBACK_POOL;
@@ -3588,49 +3256,15 @@ onlineUi();
 
   await new Promise(r=>setTimeout(r,450));
 
-  const picked=pool[Math.floor(Math.random()*pool.length)];
-  asyncOpponent=picked;
+  asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
   asyncSearchRunning=false;
-
-  // 元のリアルタイムオンライン待機状態を完全にクリアして進行停止（フリーズ）を防ぐ
-  cleanupRealtimeOnlineState();
-
-  // 通常のCPU対戦モードとして確実に初期化してバトル開始
-  try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
-  try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
-  try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
-  try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
 
   const overlay=getEl('onlineOverlay');
   if(overlay)overlay.style.display='none';
 
-  blockReturnHomeUntil=Date.now()+1500;
-
-  try{
-   if(typeof startBattle==='function'){
-    startBattle('adaptive',false);
-   }
-  }catch(err){
-   console.error('startBattle error:',err);
-  }
-
-  // startBattleがconst定義等でフックされなかった場合も相手装備を確実に適用
-  if(typeof battle!=='undefined'&&battle&&battle.b&&asyncOpponent){
-   applyAsyncOpponentToBattle(battle,asyncOpponent);
-   asyncOpponent=null;
-  }
-
-  // ポーズ・終了フラグが残っていれば解除してバトル進行を保証
-  if(typeof battle!=='undefined'&&battle){
-   battle.paused=false;
-   battle.finished=false;
-  }
-  if(typeof paused!=='undefined'){try{paused=false;}catch(_){}}
-
-  navigateTo('battle');
+  launchRealBattleViaGameFlow();
  }
 
- // 部屋作成・部屋参加・閉じる系のボタン判定
  function isRoomOrCloseButton(btn){
   if(!btn)return true;
   const txt=(btn.textContent||'').trim();
@@ -3638,7 +3272,6 @@ onlineUi();
   return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
  }
 
- // パネル内のランダムマッチング系ボタンから元の onclick / リスナーを除去して差し替え
  function neutralizeOriginalMatchButtons(){
   const overlay=getEl('onlineOverlay');
   if(!overlay)return;
@@ -3657,103 +3290,82 @@ onlineUi();
   });
  }
 
- // キャプチャフェーズでもガードし、元処理の発火を100%防ぐ
  document.addEventListener('click',e=>{
-  const overlay=getEl('onlineOverlay');
-  if(!overlay||overlay.style.display==='none')return;
-  const btn=e.target?.closest('#onlineOverlay button');
+  const btn=e.target?.closest('button');
   if(!btn)return;
-  if(isRoomOrCloseButton(btn))return;
-  e.preventDefault();
-  e.stopPropagation();
-  e.stopImmediatePropagation();
-  startAsyncRandomMatch();
+
+  // メニュー選択状態を追跡（トレーニング判定用）
+  if(btn.closest('#home')){
+   const label=(btn.textContent||'')+' '+(btn.id||'');
+   isTrainingModeActive=/トレーニング|training/i.test(label);
+   setTimeout(syncTrainingControlsVisibility,80);
+  }
+
+  // オンラインパネル内のランダムマッチングボタンをフック
+  const overlay=getEl('onlineOverlay');
+  if(overlay&&overlay.style.display!=='none'&&btn.closest('#onlineOverlay')){
+   if(!isRoomOrCloseButton(btn)){
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    startAsyncRandomMatch();
+   }
+  }
  },true);
 
- // 元のグローバル関数（存在すれば）も非同期マッチングへ誘導
- ['startRandomMatch','findRandomMatch','joinRandomMatch','onlineRandomMatch','matchRandom'].forEach(fnName=>{
-  try{
-   if(typeof window[fnName]==='function'){
-    window[fnName]=startAsyncRandomMatch;
-   }
-  }catch(_){}
- });
-
- function patchOnlineOverlayForAsync(){
-  const overlay=getEl('onlineOverlay');
-  if(!overlay)return;
-  uploadMyEquipmentToNet();
-  neutralizeOriginalMatchButtons();
- }
-
- try{
-  if(typeof openOnlinePanel==='function'){
-   const origOpenOnline=openOnlinePanel;
-   openOnlinePanel=function(){
-    origOpenOnline();
-    patchOnlineOverlayForAsync();
-   };
-  }
- }catch(e){}
-
- // パネル内のDOMが動的に書き換わった場合も自動追従
  const onlineEl=getEl('onlineOverlay');
  if(onlineEl&&typeof MutationObserver!=='undefined'){
   new MutationObserver(()=>{
    if(onlineEl.style.display!=='none'){
+    uploadMyEquipmentToNet();
     neutralizeOriginalMatchButtons();
    }
   }).observe(onlineEl,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
  }
 
- /* --------------------------------------------------------------------------
-    画面遷移（go）の安全なラッパー
-    -------------------------------------------------------------------------- */
- function navigateTo(next){
-  if(next==='home'&&Date.now()<blockReturnHomeUntil){
-   next='battle';
-  }
-  if(next!=='battle')exitBattleFullscreen();
-  if(typeof origGoFn==='function'){
-   try{
-    origGoFn(next);
-   }catch(e){
-    console.warn('go fallback:',e);
+ // 画面切り替えの監視（#battle表示時のトレーニングUI・スマホ全画面解除）
+ document.querySelectorAll('.screen').forEach(sc=>{
+  if(typeof MutationObserver==='undefined')return;
+  new MutationObserver(()=>{
+   syncTrainingControlsVisibility();
+   if(sc.id==='battle'&&!sc.classList.contains('on')){
+    exitBattleFullscreen();
    }
-  }
-  const target=getEl(next);
-  if(target&&!target.classList.contains('on')){
-   document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id===next));
-   try{if(typeof screen!=='undefined')screen=next;}catch(_){}
-  }
-  if(next==='title')renderDqTitleScreen();
-  if(next==='equip'&&typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
-  if(next==='options'&&typeof renderOptions==='function'){try{renderOptions();}catch(_){}}
-  if(getEl('trainingBarControls')){
-   const gm=typeof gameMode!=='undefined'?gameMode:'';
-   getEl('trainingBarControls').style.display=(next==='battle'&&gm==='training')?'inline-flex':'none';
-  }
- }
-
- let origGoFn=null;
- try{
-  if(typeof go==='function'){
-   origGoFn=go;
-   go=navigateTo;
-  }
- }catch(e){}
+   if(sc.id==='title'&&sc.classList.contains('on')){
+    renderDqTitleScreen();
+   }
+  }).observe(sc,{attributes:true,attributeFilter:['class']});
+ });
 
  /* --------------------------------------------------------------------------
     タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ
     -------------------------------------------------------------------------- */
+ function goToScreenByDom(targetId){
+  if(typeof go==='function'){
+   try{go(targetId);return;}catch(_){}
+  }
+  // #title上の既存ボタンを探してクリック
+  const titleBtns=Array.from(getEl('title')?.querySelectorAll('button')||[])
+   .filter(b=>!b.closest('.dq-title-wrap'));
+  if(targetId==='options'){
+   const optBtn=titleBtns.find(b=>/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
+   if(optBtn){optBtn.click();return;}
+  }else{
+   const startBtn=titleBtns.find(b=>!/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
+   if(startBtn){startBtn.click();return;}
+  }
+  // フォールバック
+  document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id===targetId));
+ }
+
  const DQ_TITLE_COMMANDS=[
   {
    label:'はじめる',
-   action:()=>navigateTo('home')
+   action:()=>goToScreenByDom('home')
   },
   {
    label:'せってい',
-   action:()=>navigateTo('options')
+   action:()=>goToScreenByDom('options')
   }
  ];
 
@@ -3762,9 +3374,8 @@ onlineUi();
   if(!cv)return;
   const c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height);
-  const curColor=typeof color!=='undefined'?color:'#ffffff';
-  const curOrn=typeof orn!=='undefined'?orn:'moon';
-  customSprite(c,cv.width/2,cv.height/2+7,58,curColor,curOrn);
+  const save=readPlayerSaveData();
+  customSprite(c,cv.width/2,cv.height/2+7,58,save.color,save.orn);
  }
 
  function updateDqTitleSelection(){
@@ -3840,20 +3451,9 @@ onlineUi();
   updateDqTitleSelection();
  }
 
- try{
-  if(typeof drawTitle==='function'){
-   const origDrawTitle=drawTitle;
-   drawTitle=function(){
-    try{origDrawTitle();}catch(e){}
-    renderDqTitleScreen();
-   };
-  }
- }catch(e){}
-
  document.addEventListener('keydown',e=>{
   const titleEl=getEl('title');
-  const isTitleActive=(typeof screen!=='undefined'&&screen==='title')||titleEl?.classList.contains('on');
-  if(!isTitleActive)return;
+  if(!titleEl?.classList.contains('on'))return;
   if(getEl('onlineOverlay')?.style.display==='flex')return;
   if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'){
    e.preventDefault();
@@ -3872,10 +3472,9 @@ onlineUi();
   }
  });
 
- // 初期描画の反映
+ // 初期描画
  renderDqTitleScreen();
- if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
- if(typeof renderOptions==='function'){try{renderOptions();}catch(_){}}
+ syncTrainingControlsVisibility();
 })();
 </script>
 </body></html>
