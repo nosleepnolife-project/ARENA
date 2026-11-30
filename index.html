@@ -2563,7 +2563,7 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA 統合アップデート（タイトル画面ドラクエ化 ＋ フリーズ完全防止版）
+   SLEEP ARENA 統合アップデート
    ============================================================================ */
 (()=>{
  if(window.__saUnifiedPatchApplied)return;
@@ -2579,33 +2579,32 @@ onlineUi();
 
  let randomStageMode=false;
  let trainingStyle='balanced';
- let ghostOpponent=null;
+ let asyncOpponent=null;
  let dqTitleIndex=0;
- let lastTitleMsgCache='';
 
  /* --------------------------------------------------------------------------
-    スタイル定義（ドラクエ風タイトル画面・GHOST ARENA・スマホ拡大表示）
+    スタイル定義
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
   .screen.on{
    opacity:1;
-   animation:saSlideFade .22s ease-out;
+   animation:saSlideFade .2s ease-out;
   }
   @keyframes saSlideFade{
-   from{opacity:0;transform:translateY(10px)}
+   from{opacity:0;transform:translateY(8px)}
    to{opacity:1;transform:none}
   }
 
-  /* タイトル画面（#title）：dq-ready付与後のみドラクエ風レイアウトを適用 */
+  /* タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ */
   #title.dq-ready.on,
   #title.screen.dq-ready.on{
-   background:radial-gradient(circle at 50% 24%,#18305c 0%,#091226 60%,#04070f 100%)!important;
+   background:radial-gradient(circle at 50% 28%,#18305c 0%,#091226 62%,#04070f 100%)!important;
    display:flex!important;
    flex-direction:column;
    align-items:center;
    justify-content:center;
-   padding:18px 14px!important;
+   padding:20px 16px!important;
    min-height:100dvh;
    box-sizing:border-box;
    position:relative;
@@ -2619,33 +2618,31 @@ onlineUi();
    inset:0;
    pointer-events:none;
    background-image:
-    radial-gradient(2px 2px at 12% 18%,#ffffffcc 50%,transparent 100%),
-    radial-gradient(2px 2px at 28% 34%,#ffe98acc 50%,transparent 100%),
-    radial-gradient(1.5px 1.5px at 44% 12%,#ffffffaa 50%,transparent 100%),
-    radial-gradient(2px 2px at 67% 22%,#9be2ffcc 50%,transparent 100%),
-    radial-gradient(1.5px 1.5px at 83% 15%,#ffffffcc 50%,transparent 100%),
-    radial-gradient(2px 2px at 90% 42%,#ffe98aaa 50%,transparent 100%),
-    radial-gradient(1.5px 1.5px at 18% 72%,#9be2ffaa 50%,transparent 100%),
-    radial-gradient(2px 2px at 78% 78%,#ffffffaa 50%,transparent 100%);
+    radial-gradient(2px 2px at 14% 20%,#ffffffcc 50%,transparent 100%),
+    radial-gradient(2px 2px at 30% 35%,#ffe98acc 50%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 46% 14%,#ffffffaa 50%,transparent 100%),
+    radial-gradient(2px 2px at 68% 24%,#9be2ffcc 50%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 84% 16%,#ffffffcc 50%,transparent 100%),
+    radial-gradient(2px 2px at 20% 74%,#9be2ffaa 50%,transparent 100%),
+    radial-gradient(2px 2px at 80% 78%,#ffffffaa 50%,transparent 100%);
   }
   .dq-title-wrap{
    position:relative;
    z-index:5;
-   width:min(540px,95vw);
+   width:min(420px,92vw);
    display:flex;
    flex-direction:column;
    align-items:center;
-   gap:14px;
+   gap:22px;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",monospace,sans-serif;
   }
   .dq-logo-area{
    text-align:center;
-   margin-bottom:2px;
   }
   .dq-emblem{
    width:86px;
    height:86px;
-   margin:0 auto 8px;
+   margin:0 auto 12px;
    background:#070b14;
    border:3px solid #ffffff;
    border-radius:12px;
@@ -2656,7 +2653,7 @@ onlineUi();
   }
   .dq-main-logo{
    margin:0;
-   font-size:clamp(30px,7vw,48px);
+   font-size:clamp(30px,7vw,46px);
    font-weight:900;
    letter-spacing:4px;
    line-height:1.1;
@@ -2664,14 +2661,6 @@ onlineUi();
    -webkit-background-clip:text;
    -webkit-text-fill-color:transparent;
    filter:drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,76,.35));
-  }
-  .dq-sub-logo{
-   margin:6px 0 0;
-   font-size:13px;
-   font-weight:800;
-   letter-spacing:4px;
-   color:#cde6ff;
-   text-shadow:1px 1px 0 #000;
   }
   .dq-window{
    width:100%;
@@ -2689,18 +2678,18 @@ onlineUi();
    padding:0;
    display:flex;
    flex-direction:column;
-   gap:8px;
+   gap:10px;
   }
   .dq-item{
    display:flex;
    align-items:center;
-   gap:10px;
-   padding:11px 14px;
+   gap:12px;
+   padding:12px 16px;
    border-radius:7px;
    border:2px solid transparent;
-   font-size:clamp(17px,3.8vw,21px);
+   font-size:clamp(18px,4vw,22px);
    font-weight:900;
-   letter-spacing:1.5px;
+   letter-spacing:2px;
    cursor:pointer;
    user-select:none;
    transition:background .12s,border-color .12s;
@@ -2723,56 +2712,6 @@ onlineUi();
    animation:dqBlink .75s steps(2,end) infinite;
   }
   @keyframes dqBlink{50%{opacity:.3}}
-  .dq-item .dq-tag{
-   margin-left:auto;
-   font-size:11px;
-   padding:2px 8px;
-   border:1px solid #8fb4d8;
-   border-radius:4px;
-   color:#bfe3ff;
-   letter-spacing:0;
-  }
-  .dq-guide{
-   margin-top:12px;
-   padding-top:10px;
-   border-top:2px solid #ffffff55;
-   text-align:center;
-   font-size:12px;
-   color:#d8ecff;
-   letter-spacing:1.5px;
-  }
-  .dq-msg-box{
-   font-size:14px;
-   line-height:1.7;
-   color:#f2f8ff;
-   min-height:68px;
-  }
-  .dq-msg-box strong{color:#ffe66d}
-
-  /* GHOST ARENA モーダル */
-  #ghostModal{
-   position:fixed;inset:0;z-index:10050;
-   background:rgba(5,12,24,.88);backdrop-filter:blur(6px);
-   display:none;align-items:center;justify-content:center;padding:14px;
-  }
-  .ghost-card{
-   width:min(760px,100%);max-height:90dvh;overflow-y:auto;
-   background:linear-gradient(180deg,#122940 0%,#0b1b2c 100%);
-   border:2px solid #59c8ee;border-radius:16px;padding:18px;
-   color:#f0f7ff;box-shadow:0 20px 50px rgba(0,0,0,.7);
-  }
-  .ghost-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-  @media(max-width:680px){.ghost-grid{grid-template-columns:1fr}}
-  .ghost-box{background:#091827;border:1px solid #2c6a92;border-radius:12px;padding:12px}
-  .ghost-roster{display:grid;gap:8px;max-height:310px;overflow-y:auto;margin-top:8px}
-  .ghost-row{
-   display:flex;align-items:center;gap:10px;padding:9px 11px;
-   background:#10283f;border:1px solid #357ca6;border-radius:10px;
-  }
-  .ghost-row canvas{background:#183550;border-radius:8px;border:1px solid #4e9bc7;flex-shrink:0}
-  .ghost-meta{flex:1;min-width:0;font-size:12px;line-height:1.45}
-  .ghost-meta b{font-size:14px;color:#ffe47a;display:block}
-  .ghost-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;background:#1f4e73;color:#bfe8ff;margin-right:4px}
 
   /* スマートフォン対応・全画面・拡大表示（はみ出し防止） */
   #battle.sa-mobile-fs{
@@ -2797,7 +2736,7 @@ onlineUi();
  document.head.appendChild(patchStyle);
 
  /* --------------------------------------------------------------------------
-    効果音の強化（Web Audio API・外部ファイル不要・18種類 + UI音）
+    効果音（Web Audio API）
     -------------------------------------------------------------------------- */
  function ensureAudio(){
   if(typeof soundOn!=='undefined'&&!soundOn)return null;
@@ -2935,7 +2874,7 @@ onlineUi();
  try{if(typeof sfx==='function')sfx=playSfx;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    キャラクター見た目改善（カラー統一・全頭飾り描画・暗色時コントラスト自動調整）
+    キャラクター見た目改善（全頭飾り描画・暗色時コントラスト調整）
     -------------------------------------------------------------------------- */
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -3085,7 +3024,7 @@ onlineUi();
  try{if(typeof sprite==='function')sprite=customSprite;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    ランダムステージ（全25種・トーナメント各戦・オンライン同期・ログ表示）
+    ランダムステージ（全25種）
     -------------------------------------------------------------------------- */
  try{
   if(typeof renderStages==='function'){
@@ -3116,7 +3055,7 @@ onlineUi();
  }catch(e){}
 
  /* --------------------------------------------------------------------------
-    装備復元アイテム & 足場ステージでのスーパージャンプ出現禁止
+    装備復元アイテム & 足場ステージでのスーパージャンプ禁止
     -------------------------------------------------------------------------- */
  function stageHasPlatforms(b){
   if(!b)return false;
@@ -3182,7 +3121,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    スマホ全画面切替ボタン ＋ トレーニングCPU方針＆練習リセット
+    スマホ全画面切替 ＋ トレーニング（攻撃タイプ・防御タイプ・バランスタイプ）
     -------------------------------------------------------------------------- */
  function enterBattleFullscreen(){
   const el=getEl('battle');
@@ -3289,11 +3228,11 @@ onlineUi();
   trWrap.id='trainingBarControls';
   trWrap.style.cssText='display:none;align-items:center;gap:6px;flex-wrap:wrap';
   trWrap.innerHTML=`
-   <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px">CPU方針
+   <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px">CPUタイプ
     <select id="trainingAiSelect" style="background:#102b44;border:1px solid #4fb4e8;border-radius:6px;padding:4px 6px">
-     <option value="balanced">バランス型</option>
-     <option value="offense">攻撃重視</option>
-     <option value="defense">防御重視</option>
+     <option value="balanced">バランスタイプ</option>
+     <option value="offense">攻撃タイプ</option>
+     <option value="defense">防御タイプ</option>
     </select>
    </label>
    <button type="button" id="trainingResetBtn">練習をリセット</button>
@@ -3311,7 +3250,7 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    効果音のゲームイベント連動フック（すべて個別に安全保護）
+    効果音フック
     -------------------------------------------------------------------------- */
  try{
   if(typeof hit==='function'){
@@ -3378,14 +3317,14 @@ onlineUi();
  getEl('clear')?.addEventListener('click',()=>{if(typeof resetArmed==='undefined'||!resetArmed)playSfx('detach');});
 
  /* --------------------------------------------------------------------------
-    バトル開始・更新・描画の統合フック
+    バトル開始・更新・描画フック
     -------------------------------------------------------------------------- */
  try{
   if(typeof startBattle==='function'){
    const origStartBattle=startBattle;
    startBattle=function(kind='adaptive',continuation=false){
     const gm=typeof gameMode!=='undefined'?gameMode:'';
-    if(gm==='tournament'||randomStageMode||gm==='ghost'){
+    if(gm==='tournament'||randomStageMode||asyncOpponent){
      if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
     }else if(gm==='online'&&typeof onlineSession!=='undefined'&&onlineSession?.isHost){
      if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
@@ -3399,24 +3338,22 @@ onlineUi();
      if(gm==='training'&&battle.b){
       applyTrainingAiStyle(battle.b);
      }
-     if(gm==='ghost'&&ghostOpponent&&battle.b){
+     if(asyncOpponent&&battle.b){
+      const opp=asyncOpponent;
+      asyncOpponent=null;
       const dObj=typeof defs!=='undefined'?defs:{};
-      const gItems=(ghostOpponent.items||[]).map(it=>{
+      const gItems=(opp.items||[]).map(it=>{
        const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
        return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
       });
       battle.b.items=gItems;
       battle.b.initialItems=gItems.map(i=>({...i}));
-      battle.b.color=ghostOpponent.color||'#ffc1c8';
-      battle.b.orn=ghostOpponent.orn||'star';
-      const gStyle=ghostOpponent.aiStyle||'balanced';
-      battle.b.aiStyle=gStyle==='offense'?'rush':gStyle==='defense'?'guard':'counter';
-      battle.b.aiSwitchAt=Number.POSITIVE_INFINITY;
+      if(opp.color)battle.b.color=opp.color;
+      if(opp.orn)battle.b.orn=opp.orn;
      }
      const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage;
-     const prefix=gm==='ghost'&&ghostOpponent?`GHOST対戦 vs ${ghostOpponent.name} ／ `:'';
      if(getEl('battlelog')){
-      getEl('battlelog').textContent=prefix+getEl('battlelog').textContent+' ／ ステージ：'+stageName;
+      getEl('battlelog').textContent=getEl('battlelog').textContent+' ／ ステージ：'+stageName;
      }
     }
     if(isMobile())enterBattleFullscreen();
@@ -3499,272 +3436,198 @@ onlineUi();
  },1200);
 
  /* --------------------------------------------------------------------------
-    GHOST ARENA（オンライン＆ローカル登録・一覧選択・公式ライバル常設）
+    オンラインパネル（#onlineOverlay）のリアルタイムマッチングを
+    非同期ランダムゴースト対戦に置き換え（部屋作成・参加はそのまま維持）
     -------------------------------------------------------------------------- */
- try{if(typeof MODES==='object'&&MODES)MODES.ghost='GHOST ARENA';}catch(e){}
- const GHOST_LOCAL_KEY='sleep_arena_ghosts_v2';
- const OFFICIAL_RIVALS=[
+ const ASYNC_FALLBACK_POOL=[
   {
-   id:'official-paladin',name:'【公式】白銀の守護騎士',author:'OFFICIAL RIVAL',color:'#d5e2e8',orn:'diamond',aiStyle:'defense',
+   color:'#d5e2e8',orn:'diamond',
    items:[
     {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
-    {id:2,type:'shield',parent:'body',x:52,y:38,angle:35,hp:36,maxHp:36},
-    {id:3,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
-    {id:4,type:'weight',parent:'body',x:-56,y:25,angle:155,hp:42,maxHp:42}
+    {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
+    {id:3,type:'weight',parent:'body',x:-56,y:25,angle:155,hp:42,maxHp:42}
    ]
   },
   {
-   id:'official-berserker',name:'【公式】紅蓮の重撃王',author:'OFFICIAL RIVAL',color:'#f5a09e',orn:'flame',aiStyle:'offense',
+   color:'#f5a09e',orn:'flame',
    items:[
     {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
-    {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22},
-    {id:3,type:'connector',parent:'body',x:45,y:-46,angle:-45,hp:17,maxHp:17},
-    {id:4,type:'hammer',parent:3,x:75,y:-76,angle:-30,hp:27,maxHp:27}
+    {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
    ]
   },
   {
-   id:'official-sniper',name:'【公式】蒼穹の狙撃羊',author:'OFFICIAL RIVAL',color:'#8bd0fa',orn:'moon',aiStyle:'balanced',
+   color:'#8bd0fa',orn:'moon',
    items:[
     {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
-    {id:2,type:'gun',parent:'body',x:62,y:20,angle:10,hp:20,maxHp:20},
-    {id:3,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
+    {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
    ]
   }
  ];
 
- let remoteGhostsCache=[];
-
- function loadLocalGhosts(){
-  try{
-   const arr=JSON.parse(localStorage.getItem(GHOST_LOCAL_KEY)||'[]');
-   return Array.isArray(arr)?arr:[];
-  }catch(e){return [];}
- }
- function saveLocalGhosts(list){
-  try{localStorage.setItem(GHOST_LOCAL_KEY,JSON.stringify(list.slice(0,40)));}catch(e){}
- }
-
- function ensureGhostModal(){
-  if(getEl('ghostModal'))return;
-  const modal=document.createElement('div');
-  modal.id='ghostModal';
-  modal.innerHTML=`
-   <div class="ghost-card">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #357ca6;padding-bottom:10px">
-     <h2 style="margin:0;font-size:21px">👻 GHOST ARENA（非同期ゴースト対戦）</h2>
-     <button type="button" id="ghostCloseBtn">閉じる</button>
-    </div>
-    <div class="ghost-grid">
-     <div class="ghost-box">
-      <h3 style="margin:0 0 8px;font-size:15px;color:#ffe47a">自分のBUILDをゴースト登録</h3>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-       <canvas id="myGhostPreview" width="84" height="84" style="background:#17344f;border-radius:10px;border:1px solid #4e9bc7"></canvas>
-       <div style="font-size:12px;line-height:1.6">
-        <div>使用中: <b>BUILD <span id="ghostBuildNum">1</span></b>（<span id="ghostPartCount">0</span>パーツ）</div>
-        <div>カラー・頭飾り・強化Lvを自動保存</div>
-       </div>
-      </div>
-      <label style="display:block;font-size:12px;margin-bottom:6px">ゴースト名
-       <input id="ghostNameInput" type="text" maxlength="18" placeholder="例：スリープチャンプ" style="width:100%;padding:7px;margin-top:3px;background:#102940;color:#fff;border:1px solid #4a90b8;border-radius:6px">
-      </label>
-      <label style="display:block;font-size:12px;margin-bottom:10px">CPU行動方針
-       <select id="ghostAiPolicy" style="width:100%;padding:7px;margin-top:3px;background:#102940;color:#fff;border:1px solid #4a90b8;border-radius:6px">
-        <option value="balanced">バランス型</option>
-        <option value="offense">攻撃重視</option>
-        <option value="defense">防御重視</option>
-       </select>
-      </label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-       <button type="button" id="ghostRegisterBtn" style="flex:1;background:#186c9c">📤 現在のBUILDを登録</button>
-       <button type="button" id="ghostRefreshBtn">🔄 一覧更新</button>
-      </div>
-      <p id="ghostStatusMsg" role="status" style="margin:8px 0 0;font-size:12px;color:#bde6ff;line-height:1.5">オンライン＆ローカル保存に対応。未登録でも公式ライバルと対戦できます。</p>
-     </div>
-     <div class="ghost-box">
-      <h3 style="margin:0 0 4px;font-size:15px;color:#8ef5c2">対戦するゴーストを選択</h3>
-      <div style="font-size:11px;color:#a9cde3">オンライン登録・端末保存・公式ライバルから選んで対戦</div>
-      <div id="ghostRosterList" class="ghost-roster"></div>
-     </div>
-    </div>
-   </div>
-  `;
-  document.body.appendChild(modal);
-  getEl('ghostCloseBtn').onclick=()=>{modal.style.display='none';};
-  getEl('ghostRegisterBtn').onclick=registerMyGhost;
-  getEl('ghostRefreshBtn').onclick=()=>refreshGhostRoster(true);
- }
-
- function drawMiniGhostSprite(canvas,gCol,gOrn){
-  if(!canvas)return;
-  const c=canvas.getContext('2d');
-  c.clearRect(0,0,canvas.width,canvas.height);
-  customSprite(c,canvas.width/2,canvas.height/2+6,56,gCol||'#ffffff',gOrn||'moon');
- }
-
- function styleLabel(st){
-  return st==='offense'?'攻撃重視':st==='defense'?'防御重視':'バランス型';
- }
-
- function renderGhostRoster(){
-  const listEl=getEl('ghostRosterList');
-  if(!listEl)return;
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const locals=loadLocalGhosts().map(g=>({...g,source:'ローカル保存'}));
-  const remotes=remoteGhostsCache.map(g=>({...g,source:'オンライン'}));
-  const officials=OFFICIAL_RIVALS.map(g=>({...g,source:'公式ライバル'}));
-  const merged=[...remotes,...locals,...officials];
-
-  listEl.innerHTML=merged.map((g,idx)=>{
-   const itemNames=(g.items||[]).map(it=>dObj[it.type]?.name||it.type).join('・')||'素手';
-   return `
-    <div class="ghost-row">
-     <canvas data-ghost-cv="${idx}" width="58" height="58"></canvas>
-     <div class="ghost-meta">
-      <b>${g.name||'GHOST'}</b>
-      <span class="ghost-badge">${g.source}</span>
-      <span class="ghost-badge">${styleLabel(g.aiStyle)}</span>
-      <div style="color:#cfe6f7;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${itemNames}</div>
-     </div>
-     <button type="button" data-ghost-fight="${idx}" style="padding:7px 10px;font-size:12px;background:#8c3252">対戦</button>
-    </div>
-   `;
-  }).join('');
-
-  merged.forEach((g,idx)=>{
-   const cv=listEl.querySelector(`[data-ghost-cv="${idx}"]`);
-   drawMiniGhostSprite(cv,g.color,g.orn);
-   const btn=listEl.querySelector(`[data-ghost-fight="${idx}"]`);
-   if(btn){
-    btn.onclick=()=>{
-     ghostOpponent=g;
-     if(typeof gameMode!=='undefined')gameMode='ghost';
-     if(typeof matchWins!=='undefined')matchWins=[0,0];
-     if(typeof matchRound!=='undefined')matchRound=0;
-     getEl('ghostModal').style.display='none';
-     playSfx('decide');
-     if(typeof startBattle==='function')startBattle('adaptive');
-    };
-   }
-  });
- }
-
- async function refreshGhostRoster(showToast=false){
-  if(showToast&&getEl('ghostStatusMsg'))getEl('ghostStatusMsg').textContent='オンラインゴーストを取得中…';
-  try{
-   if(typeof connectFirebaseOnline==='function')await connectFirebaseOnline();
-   if(typeof onlineDb!=='undefined'&&onlineDb){
-    const snap=await onlineDb.ref('ghosts').limitToLast(30).get();
-    const val=snap.val()||{};
-    remoteGhostsCache=Object.values(val)
-     .filter(g=>g&&Array.isArray(g.items)&&g.items.length>0)
-     .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-    if(showToast&&getEl('ghostStatusMsg')){
-     getEl('ghostStatusMsg').textContent=`オンラインゴースト ${remoteGhostsCache.length}件を読み込みました。`;
-    }
-   }
-  }catch(e){
-   if(showToast&&getEl('ghostStatusMsg')){
-    getEl('ghostStatusMsg').textContent='オンライン取得に失敗しましたが、ローカル保存＆公式ライバルと対戦できます。';
-   }
-  }
-  renderGhostRoster();
- }
-
- async function registerMyGhost(){
+ function getMyBuildSnapshot(){
   const bArr=typeof builds!=='undefined'?builds:[];
   const bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
   const upg=typeof upgrades!=='undefined'?upgrades:{};
   const dObj=typeof defs!=='undefined'?defs:{};
   const curColor=typeof color!=='undefined'?color:'#ffffff';
   const curOrn=typeof orn!=='undefined'?orn:'moon';
-
-  const curItems=(bArr[bIdx]||[]).map(it=>{
+  const items=(bArr[bIdx]||[]).map(it=>{
    const bonus=(upg[it.type]||0)*5;
    const mhp=(dObj[it.type]?.hp||24)+bonus;
    return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
   });
-  if(!curItems.length){
-   getEl('ghostStatusMsg').textContent='装備が0個です。「装備・BUILD」でパーツを配置してから登録してください。';
-   return;
+  return {items,color:curColor,orn:curOrn,updatedAt:Date.now()};
+ }
+
+ function getClientSlotId(){
+  let cid=localStorage.getItem('sa_async_slot_id');
+  if(!cid){
+   cid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+   try{localStorage.setItem('sa_async_slot_id',cid);}catch(e){}
   }
-  const rawName=(getEl('ghostNameInput')?.value||'').trim();
-  const gName=rawName||('GHOST-'+Math.random().toString(36).slice(2,6).toUpperCase());
-  const aiStyle=getEl('ghostAiPolicy')?.value||'balanced';
-  const gid='g_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-  const record={id:gid,name:gName,items:curItems,color:curColor,orn:curOrn,aiStyle,createdAt:Date.now()};
+  return cid;
+ }
 
-  const locals=loadLocalGhosts();
-  locals.unshift(record);
-  saveLocalGhosts(locals);
-  renderGhostRoster();
-  playSfx('restore');
-  getEl('ghostStatusMsg').textContent=`「${gName}」をローカルに保存しました。Firebaseへ登録中…`;
-
+ async function uploadMyEquipmentToNet(){
+  const snap=getMyBuildSnapshot();
+  if(!snap.items.length)return false;
   try{
    if(typeof connectFirebaseOnline==='function')await connectFirebaseOnline();
    if(typeof onlineDb!=='undefined'&&onlineDb){
-    const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||gid;
+    const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
     const payload=typeof onlineFirebaseSafe==='function'
-     ?onlineFirebaseSafe({...record,uid})
-     :{...record,uid};
-    await onlineDb.ref('ghosts/'+gid).set(payload);
-    getEl('ghostStatusMsg').textContent=`「${gName}」をオンライン（Firebase）と端末の両方に登録しました！`;
-    await refreshGhostRoster(false);
-   }else{
-    getEl('ghostStatusMsg').textContent=`「${gName}」をローカル保存しました（オフラインモードでも対戦可能）。`;
+     ?onlineFirebaseSafe({...snap,uid})
+     :{...snap,uid};
+    await onlineDb.ref('ghosts/'+uid).set(payload);
+    return true;
    }
-  }catch(e){
-   getEl('ghostStatusMsg').textContent=`ローカル保存完了！（オンライン登録はスキップ：${e?.message||'接続不可'}）`;
+  }catch(e){}
+  return false;
+ }
+
+ function setOnlineOverlayStatus(msg){
+  const candidates=[
+   getEl('onlineStatus'),
+   getEl('onlineMsg'),
+   getEl('onlineLog'),
+   getEl('onlineOverlay')?.querySelector('[role="status"]'),
+   getEl('onlineOverlay')?.querySelector('.status'),
+   getEl('onlineOverlay')?.querySelector('p')
+  ].filter(Boolean);
+  if(candidates.length)candidates[0].textContent=msg;
+ }
+
+ let asyncSearchRunning=false;
+ async function startAsyncRandomMatch(){
+  if(asyncSearchRunning)return;
+  asyncSearchRunning=true;
+  playSfx('decide');
+  setOnlineOverlayStatus('自分の装備をアップロードして対戦相手を探しています...');
+
+  await uploadMyEquipmentToNet();
+
+  let pool=[];
+  try{
+   if(typeof onlineDb!=='undefined'&&onlineDb){
+    const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
+    const res=await onlineDb.ref('ghosts').limitToLast(50).get();
+    const val=res.val()||{};
+    const all=Object.entries(val)
+     .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
+     .map(([k,g])=>({...g,uid:g.uid||k}));
+    const others=all.filter(g=>g.uid!==myUid);
+    pool=others.length?others:all;
+   }
+  }catch(e){}
+
+  if(!pool.length){
+   pool=ASYNC_FALLBACK_POOL;
+  }
+
+  // 元々のオンラインマッチング風の自然な間（0.65秒）
+  await new Promise(r=>setTimeout(r,650));
+
+  asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
+  asyncSearchRunning=false;
+
+  const overlay=getEl('onlineOverlay');
+  if(overlay)overlay.style.display='none';
+
+  try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
+  try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
+  try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
+  if(typeof startBattle==='function')startBattle('adaptive');
+ }
+
+ function patchOnlineOverlayForAsync(){
+  const overlay=getEl('onlineOverlay');
+  if(!overlay)return;
+
+  // パネルが開かれたら自動的に現在の装備をネットへ上げる
+  uploadMyEquipmentToNet();
+
+  // 元のボタン群を走査し、「部屋を作る／部屋に入る／閉じる」はそのまま残し、
+  // リアルタイムランダムマッチングボタンのみ非同期ランダム対戦に差し替える
+  const buttons=Array.from(overlay.querySelectorAll('button'));
+  let hookedRandom=false;
+
+  buttons.forEach(btn=>{
+   if(btn.dataset.saAsyncHooked)return;
+   const txt=(btn.textContent||'').trim();
+   const id=(btn.id||'').toLowerCase();
+
+   // 部屋作成・部屋参加・キャンセル・閉じる系は一切触らない
+   const isRoomOrClose=/部屋|ルーム|room|create|join|作|入|コード|code|閉|close|戻|cancel|キャンセル/i.test(txt+' '+id);
+   if(isRoomOrClose)return;
+
+   // ランダム対戦・マッチング系ボタンをフック
+   const isRandomMatch=/ランダム|マッチ|対戦|quick|random|match|find|探|開始/i.test(txt+' '+id);
+   if(isRandomMatch){
+    btn.dataset.saAsyncHooked='1';
+    hookedRandom=true;
+    btn.addEventListener('click',e=>{
+     e.preventDefault();
+     e.stopImmediatePropagation();
+     startAsyncRandomMatch();
+    },true);
+   }
+  });
+
+  // 万一ランダム対戦ボタンが見つからなかった場合のみ1つ追加
+  if(!hookedRandom&&!getEl('saAsyncMatchBtn')){
+   const container=buttons[0]?.parentElement||overlay.querySelector('.panel,.card,div');
+   if(container){
+    const b=document.createElement('button');
+    b.id='saAsyncMatchBtn';
+    b.type='button';
+    b.textContent='ランダム対戦（装備アップロード＆マッチング）';
+    b.onclick=startAsyncRandomMatch;
+    container.prepend(b);
+   }
   }
  }
 
- function openGhostArena(){
-  ensureGhostModal();
-  const bArr=typeof builds!=='undefined'?builds:[];
-  const bIdx=typeof buildIndex!=='undefined'?buildIndex:0;
-  const curColor=typeof color!=='undefined'?color:'#ffffff';
-  const curOrn=typeof orn!=='undefined'?orn:'moon';
-  getEl('ghostBuildNum').textContent=String(bIdx+1);
-  getEl('ghostPartCount').textContent=String((bArr[bIdx]||[]).length);
-  drawMiniGhostSprite(getEl('myGhostPreview'),curColor,curOrn);
-  getEl('ghostModal').style.display='flex';
-  renderGhostRoster();
-  refreshGhostRoster(false);
- }
+ try{
+  if(typeof openOnlinePanel==='function'){
+   const origOpenOnline=openOnlinePanel;
+   openOnlinePanel=function(){
+    origOpenOnline();
+    patchOnlineOverlayForAsync();
+   };
+  }
+ }catch(e){}
+
+ // メニューからオンラインボタンが押されたときにも確実にフックを適用
+ document.addEventListener('click',e=>{
+  const t=e.target?.closest('button');
+  if(!t)return;
+  if(t.id==='homeOnline'||/オンライン/.test(t.textContent||'')){
+   setTimeout(patchOnlineOverlayForAsync,0);
+  }
+ });
 
  /* --------------------------------------------------------------------------
-    メニュー画面（#home）を元の画面に戻し、追加ボタンをメニューに統合
-    -------------------------------------------------------------------------- */
- function ensureHomeMenuRestored(){
-  const home=getEl('home');
-  if(!home)return;
-  home.querySelectorAll('.dq-wrap').forEach(el=>el.remove());
-  home.style.opacity='1';
-  home.style.pointerEvents='auto';
-
-  const menu=home.querySelector('.menu');
-  if(!menu)return;
-
-  if(!getEl('homeGhost')){
-   const gb=document.createElement('button');
-   gb.className='menu-item';
-   gb.id='homeGhost';
-   gb.innerHTML='<div class="menu-icon">👻</div>GHOST ARENA';
-   gb.addEventListener('click',()=>{playSfx('decide');openGhostArena();});
-   menu.appendChild(gb);
-  }
-  if(!getEl('homeOnline')&&typeof openOnlinePanel==='function'){
-   const ob=document.createElement('button');
-   ob.className='menu-item';
-   ob.id='homeOnline';
-   ob.innerHTML='<div class="menu-icon blue">🌐</div>オンライン対戦';
-   ob.addEventListener('click',()=>{playSfx('decide');openOnlinePanel();});
-   menu.appendChild(ob);
-  }
- }
-
- /* --------------------------------------------------------------------------
-    画面遷移（go）の安全なラッパー（黒画面フリーズを完全防止）
+    画面遷移（go）の安全なラッパー
     -------------------------------------------------------------------------- */
  function navigateTo(next){
   if(next!=='battle')exitBattleFullscreen();
@@ -3775,14 +3638,12 @@ onlineUi();
     console.warn('go fallback:',e);
    }
   }
-  // 念のため対象画面が確実に表示状態になるように保証
   const target=getEl(next);
   if(target&&!target.classList.contains('on')){
    document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id===next));
    try{if(typeof screen!=='undefined')screen=next;}catch(_){}
   }
   if(next==='title')renderDqTitleScreen();
-  if(next==='home')ensureHomeMenuRestored();
   if(next==='equip'&&typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
   if(next==='options'&&typeof renderOptions==='function'){try{renderOptions();}catch(_){}}
   if(getEl('trainingBarControls')){
@@ -3800,38 +3661,18 @@ onlineUi();
  }catch(e){}
 
  /* --------------------------------------------------------------------------
-    タイトル画面（#title）をドラクエ風の選択式コマンド画面へ刷新
+    タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ
     -------------------------------------------------------------------------- */
  const DQ_TITLE_COMMANDS=[
   {
-   label:'ぼうけんを はじめる',
-   tag:'MENU',
+   label:'はじめる',
    action:()=>navigateTo('home')
   },
   {
-   label:'クイックバトル',
-   tag:'BATTLE',
-   action:()=>{
-    try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
-    try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
-    try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
-    navigateTo('stages');
-   }
-  },
-  {
    label:'せってい',
-   tag:'OPTION',
    action:()=>navigateTo('options')
   }
  ];
-
- function getDqTitleMessage(){
-  const wins=(typeof cpuWins!=='undefined'&&Number.isFinite(cpuWins))?cpuWins:0;
-  const bIdx=(typeof buildIndex!=='undefined'&&Number.isFinite(buildIndex))?buildIndex:0;
-  const bArr=typeof builds!=='undefined'?builds:[];
-  const pCount=(bArr[bIdx]||[]).length;
-  return `＊「ようこそ <strong>SLEEP ARENA</strong> の せかいへ！<br> つう算しょうり：<strong>${wins}かい</strong> ／ BUILD ${bIdx+1}（そうび ${pCount}こ）」`;
- }
 
  function drawDqTitleEmblem(){
   const cv=getEl('dqTitleEmblemCanvas');
@@ -3851,11 +3692,6 @@ onlineUi();
    el.classList.toggle('active',active);
    el.setAttribute('aria-selected',String(active));
   });
-  const msgHtml=getDqTitleMessage();
-  if(msgHtml!==lastTitleMsgCache&&getEl('dqTitleMsgBox')){
-   getEl('dqTitleMsgBox').innerHTML=msgHtml;
-   lastTitleMsgCache=msgHtml;
-  }
   drawDqTitleEmblem();
  }
 
@@ -3879,13 +3715,10 @@ onlineUi();
       <canvas id="dqTitleEmblemCanvas" width="76" height="76"></canvas>
      </div>
      <h1 class="dq-main-logo">SLEEP ARENA</h1>
-     <p class="dq-sub-logo">〜 ねむりの とうぎじょう 〜</p>
     </div>
     <div class="dq-window">
-     <ul class="dq-list" id="dqTitleCommandList" role="listbox" aria-label="タイトルコマンド"></ul>
-     <div class="dq-guide">↑↓ / タップで選択 決定で進む</div>
+     <ul class="dq-list" id="dqTitleCommandList" role="listbox" aria-label="メニュー"></ul>
     </div>
-    <div class="dq-window dq-msg-box" id="dqTitleMsgBox"></div>
    `;
    titleEl.appendChild(wrap);
   }
@@ -3893,13 +3726,11 @@ onlineUi();
   const listEl=getEl('dqTitleCommandList');
   if(!listEl)return;
 
-  // 毎フレームのinnerHTML再生成によるクリック無効化を防ぐため、初回のみ構築
   if(listEl.children.length!==DQ_TITLE_COMMANDS.length){
    listEl.innerHTML=DQ_TITLE_COMMANDS.map((cmd,i)=>`
     <li class="dq-item ${i===dqTitleIndex?'active':''}" data-dq-title-idx="${i}" role="option" aria-selected="${i===dqTitleIndex}">
      <span class="dq-cursor">▶</span>
      <span>${cmd.label}</span>
-     <span class="dq-tag">${cmd.tag}</span>
     </li>
    `).join('');
 
@@ -3922,7 +3753,6 @@ onlineUi();
    });
   }
 
-  // UIの準備が完了してから従来のタイトル要素を隠す
   titleEl.classList.add('dq-ready');
   updateDqTitleSelection();
  }
@@ -3941,7 +3771,6 @@ onlineUi();
   const titleEl=getEl('title');
   const isTitleActive=(typeof screen!=='undefined'&&screen==='title')||titleEl?.classList.contains('on');
   if(!isTitleActive)return;
-  if(getEl('ghostModal')?.style.display==='flex')return;
   if(getEl('onlineOverlay')?.style.display==='flex')return;
   if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'){
    e.preventDefault();
@@ -3961,7 +3790,6 @@ onlineUi();
  });
 
  // 初期描画の反映
- ensureHomeMenuRestored();
  renderDqTitleScreen();
  if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
  if(typeof renderOptions==='function'){try{renderOptions();}catch(_){}}
