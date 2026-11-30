@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA 統合アップデート
+   SLEEP ARENA 統合アップデート（軽量・安定版）
    ============================================================================ */
 (()=>{
- if(window.__saUnifiedPatchApplied)return;
- window.__saUnifiedPatchApplied=true;
+ if(window.__saStablePatchApplied)return;
+ window.__saStablePatchApplied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2577,9 +2577,7 @@ onlineUi();
   return keys[Math.floor(Math.random()*keys.length)]||'grass';
  };
 
- let randomStageMode=false;
  let trainingStyle='balanced';
- let isTrainingModeActive=false;
  let asyncOpponent=null;
  let dqTitleIndex=0;
 
@@ -2588,15 +2586,6 @@ onlineUi();
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
-  .screen.on{
-   opacity:1;
-   animation:saSlideFade .2s ease-out;
-  }
-  @keyframes saSlideFade{
-   from{opacity:0;transform:translateY(8px)}
-   to{opacity:1;transform:none}
-  }
-
   /* タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ */
   #title.dq-ready.on,
   #title.screen.dq-ready.on{
@@ -2714,7 +2703,7 @@ onlineUi();
   }
   @keyframes dqBlink{50%{opacity:.3}}
 
-  /* スマートフォン対応・全画面・拡大表示（はみ出し防止） */
+  /* スマートフォン対応・バトル画面レイアウト */
   #battle.sa-mobile-fs{
    position:fixed!important;inset:0!important;z-index:9990!important;
    width:100vw!important;height:100dvh!important;margin:0!important;padding:6px!important;
@@ -2746,7 +2735,7 @@ onlineUi();
    if(typeof audioCtx!=='undefined')audioCtx=window.__saAudioCtx;
    if(window.__saAudioCtx.state==='suspended')window.__saAudioCtx.resume();
    return window.__saAudioCtx;
-  }catch(e){return null;}
+  }catch(_){return null;}
  }
  function tone(ctx,type,f0,f1,dur,gain=0.05,delay=0){
   const t=ctx.currentTime+delay;
@@ -2779,21 +2768,14 @@ onlineUi();
      tone(ctx,'sine',660,880,0.11,0.05,0.08);
      tone(ctx,'triangle',880,1320,0.18,0.055,0.16);
      break;
-    case 'attach':
-     tone(ctx,'sine',480,760,0.08,0.045);
-     break;
-    case 'detach':
-     tone(ctx,'triangle',520,210,0.11,0.045);
-     break;
     default:
      tone(ctx,'sine',620,880,0.07,0.03);
    }
-  }catch(e){}
+  }catch(_){}
  }
- try{if(typeof sfx==='function')sfx=playSfx;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    キャラクター描画（タイトルエンブレム用）
+    キャラクター描画（タイトルアイコン用）
     -------------------------------------------------------------------------- */
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -2861,7 +2843,7 @@ onlineUi();
   c.restore();
  }
 
- function customSprite(c,x,y,size,fill,dec){
+ function drawMiniSprite(c,x,y,size,fill,dec){
   const bodyCol=fill||'#ffffff';
   const dark=isDarkHex(bodyCol);
   const ink=dark?'#f4f8ff':'#102e53';
@@ -2917,10 +2899,9 @@ onlineUi();
 
   c.restore();
  }
- try{if(typeof sprite==='function')sprite=customSprite;}catch(e){}
 
  /* --------------------------------------------------------------------------
-    セーブデータ読み取り（グローバル変数 ＋ localStorage 両対応）
+    セーブデータ読み取り
     -------------------------------------------------------------------------- */
  function readPlayerSaveData(){
   let bArr=typeof builds!=='undefined'?builds:null;
@@ -2966,7 +2947,7 @@ onlineUi();
   el.classList.add('sa-mobile-fs');
   const req=el.requestFullscreen||el.webkitRequestFullscreen;
   if(req&&!document.fullscreenElement){
-   try{const p=req.call(el);if(p&&p.catch)p.catch(()=>{});}catch(e){}
+   try{const p=req.call(el);if(p&&p.catch)p.catch(()=>{});}catch(_){}
   }
   if(getEl('arenaFullscreen'))getEl('arenaFullscreen').textContent='⤢ 全画面解除';
  }
@@ -2975,14 +2956,10 @@ onlineUi();
   if(el)el.classList.remove('sa-mobile-fs');
   if(document.fullscreenElement){
    const ex=document.exitFullscreen||document.webkitExitFullscreen;
-   if(ex){try{ex.call(document);}catch(e){}}
+   if(ex){try{ex.call(document);}catch(_){}}
   }
   if(getEl('arenaFullscreen'))getEl('arenaFullscreen').textContent='⛶ 全画面';
  }
- document.addEventListener('fullscreenchange',()=>{
-  const active=!!document.fullscreenElement||getEl('battle')?.classList.contains('sa-mobile-fs');
-  if(getEl('arenaFullscreen'))getEl('arenaFullscreen').textContent=active?'⤢ 全画面解除':'⛶ 全画面';
- });
 
  function applyTrainingAiStyle(fighter){
   if(!fighter)return;
@@ -2993,39 +2970,41 @@ onlineUi();
   }else{
    fighter.aiStyle='counter';
   }
-  fighter.aiSwitchAt=Number.POSITIVE_INFINITY;
+  fighter.aiSwitchAt=999999;
  }
 
- function triggerTrainingReset(){
-  // グローバル変数が見える場合は直接リセット
-  if(typeof battle!=='undefined'&&battle&&battle.a&&battle.b){
-   const save=readPlayerSaveData();
-   const dObj=typeof defs!=='undefined'?defs:{};
-   const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
-    const bonus=(save.upgrades[it.type]||0)*5;
-    const mhp=(dObj[it.type]?.hp||24)+bonus;
-    return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-   });
-   battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
-   battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
-   battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
-   battle.b.hp=battle.b.maxHp||100;
-   applyTrainingAiStyle(battle.b);
-   battle.time=0;
-   playSfx('restore');
-   return;
-  }
-  // IIFE内の場合は「戦闘を終了」→ 再度トレーニング開始で安全にリセット
-  const quitBtn=Array.from(getEl('battle')?.querySelectorAll('button')||[])
-   .find(b=>/終了|戻る|やめる|quit|back/i.test((b.textContent||'')+' '+(b.id||'')));
-  if(quitBtn){
-   quitBtn.click();
-   setTimeout(()=>{
-    const trBtn=Array.from(getEl('home')?.querySelectorAll('button')||[])
-     .find(b=>/トレーニング|training/i.test((b.textContent||'')+' '+(b.id||'')));
-    if(trBtn)trBtn.click();
-   },120);
-  }
+ function resetTrainingSession(){
+  if(typeof battle==='undefined'||!battle||typeof gameMode==='undefined'||gameMode!=='training')return;
+  const save=readPlayerSaveData();
+  const dObj=typeof defs!=='undefined'?defs:{};
+
+  const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
+   const bonus=(save.upgrades[it.type]||0)*5;
+   const mhp=(dObj[it.type]?.hp||24)+bonus;
+   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+  });
+  const eItems=typeof cpuItems==='function'
+   ?cpuItems('adaptive',battle.level||0).map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}))
+   :[];
+
+  battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
+  battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
+  battle.a.initialItems=pItems.map(i=>({...i}));
+  battle.a.cool=0;battle.a.stun=0;battle.a.stunMeter=0;battle.a.clashCool=0;
+
+  battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
+  battle.b.hp=battle.b.maxHp||100;battle.b.items=eItems;
+  battle.b.initialItems=eItems.map(i=>({...i}));
+  battle.b.cool=0;battle.b.stun=0;battle.b.stunMeter=0;battle.b.clashCool=0;
+  applyTrainingAiStyle(battle.b);
+
+  battle.time=0;
+  battle.powerup=null;
+  battle.bullets=[];
+  battle.effects=[];
+  battle.particles=[];
+  if(typeof initTerrain==='function'){try{initTerrain(battle);}catch(_){}}
+  playSfx('restore');
  }
 
  (function setupBattleBarControls(){
@@ -3064,16 +3043,56 @@ onlineUi();
    }
    playSfx('cursor');
   };
-  getEl('trainingResetBtn').onclick=triggerTrainingReset;
+  getEl('trainingResetBtn').onclick=resetTrainingSession;
  })();
 
- function syncTrainingControlsVisibility(){
-  const trWrap=getEl('trainingBarControls');
-  if(!trWrap)return;
-  const battleVisible=getEl('battle')?.classList.contains('on');
-  const gmIsTr=(typeof gameMode!=='undefined'&&gameMode==='training')||isTrainingModeActive;
-  trWrap.style.display=(battleVisible&&gmIsTr)?'inline-flex':'none';
- }
+ /* --------------------------------------------------------------------------
+    バトル開始・更新フック
+    -------------------------------------------------------------------------- */
+ try{
+  if(typeof startBattle==='function'){
+   const origStartBattle=startBattle;
+   startBattle=function(kind='adaptive',continuation=false){
+    const gm=typeof gameMode!=='undefined'?gameMode:'';
+    if(asyncOpponent){
+     try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
+    }
+    origStartBattle(kind,continuation);
+
+    if(typeof battle!=='undefined'&&battle&&battle.b){
+     if(gm==='training'){
+      applyTrainingAiStyle(battle.b);
+     }
+     if(asyncOpponent){
+      const opp=asyncOpponent;
+      asyncOpponent=null;
+      const dObj=typeof defs!=='undefined'?defs:{};
+      const gItems=(opp.items||[]).map(it=>{
+       const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
+       return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+      });
+      battle.b.items=gItems;
+      battle.b.initialItems=gItems.map(i=>({...i}));
+      if(opp.color)battle.b.color=opp.color;
+      if(opp.orn)battle.b.orn=opp.orn;
+     }
+    }
+    if(isMobile())enterBattleFullscreen();
+   };
+  }
+ }catch(_){}
+
+ try{
+  if(typeof update==='function'){
+   const origUpdate=update;
+   update=function(dt){
+    if(typeof gameMode!=='undefined'&&gameMode==='training'&&typeof battle!=='undefined'&&battle?.b){
+     applyTrainingAiStyle(battle.b);
+    }
+    origUpdate(dt);
+   };
+  }
+ }catch(_){}
 
  /* --------------------------------------------------------------------------
     オンラインパネル（#onlineOverlay）のランダムマッチングを
@@ -3104,7 +3123,7 @@ onlineUi();
   }
  ];
 
- function withTimeout(promise,ms=1500){
+ function withTimeout(promise,ms=1200){
   return Promise.race([
    promise,
    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))
@@ -3115,7 +3134,7 @@ onlineUi();
   let cid=localStorage.getItem('sa_async_slot_id');
   if(!cid){
    cid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-   try{localStorage.setItem('sa_async_slot_id',cid);}catch(e){}
+   try{localStorage.setItem('sa_async_slot_id',cid);}catch(_){}
   }
   return cid;
  }
@@ -3142,13 +3161,13 @@ onlineUi();
 
   try{
    if(typeof connectFirebaseOnline==='function'){
-    await withTimeout(connectFirebaseOnline(),1500);
+    await withTimeout(connectFirebaseOnline(),1200);
    }
    const db=getFirebaseDb();
    if(db){
     const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
     const payload={uid,items,color:save.color,orn:save.orn,updatedAt:Date.now()};
-    await withTimeout(db.ref('ghosts/'+uid).set(payload),1500);
+    await withTimeout(db.ref('ghosts/'+uid).set(payload),1200);
     return true;
    }
   }catch(_){}
@@ -3158,78 +3177,14 @@ onlineUi();
  function setOnlineOverlayStatus(msg){
   const overlay=getEl('onlineOverlay');
   if(!overlay)return;
-  const candidates=[
-   getEl('onlineStatus'),
-   getEl('onlineMsg'),
-   getEl('onlineLog'),
-   overlay.querySelector('[role="status"]'),
-   overlay.querySelector('.status'),
-   overlay.querySelector('p')
-  ].filter(Boolean);
-  if(candidates.length)candidates[0].textContent=msg;
- }
-
- function launchRealBattleViaGameFlow(){
-  // 1. グローバル関数 startBattle が存在する場合はそれを使用
-  if(typeof startBattle==='function'){
-   try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
-   try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
-   try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
-   try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
-   try{
-    startBattle('adaptive',false);
-    if(typeof battle!=='undefined'&&battle){
-     if(battle.b&&asyncOpponent){
-      const dObj=typeof defs!=='undefined'?defs:{};
-      const gItems=(asyncOpponent.items||[]).map(it=>{
-       const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-       return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-      });
-      battle.b.items=gItems;
-      battle.b.initialItems=gItems.map(i=>({...i}));
-      if(asyncOpponent.color)battle.b.color=asyncOpponent.color;
-      if(asyncOpponent.orn)battle.b.orn=asyncOpponent.orn;
-     }
-     asyncOpponent=null;
-     if(isMobile())enterBattleFullscreen();
-     return;
-    }
-   }catch(_){}
-  }
-
-  // 2. ゲーム本体がIIFE（閉じたスコープ）の場合：本体の正規DOMボタン操作で確実にバトルを開始する
-  const homeBtns=Array.from(getEl('home')?.querySelectorAll('button')||[]);
-  const singleBtn=homeBtns.find(b=>{
-   const t=(b.textContent||'')+' '+(b.id||'');
-   return /1人|ひとり|cpu|シングル|single|クイック|quick|バトル|battle/i.test(t)&&!/オンライン|online|トレーニング|training|トーナメント|tourney/i.test(t);
-  });
-
-  if(singleBtn){
-   singleBtn.click();
-   setTimeout(()=>{
-    const stageBtns=Array.from(getEl('stages')?.querySelectorAll('.stage-pick, [data-stage]')||[]);
-    if(stageBtns.length){
-     const pickedStage=stageBtns[Math.floor(Math.random()*stageBtns.length)];
-     pickedStage.click();
-    }
-    setTimeout(()=>{
-     const startBtns=Array.from(getEl('stages')?.querySelectorAll('button')||[])
-      .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage);
-     const goBtn=startBtns.find(b=>/開始|戦う|start|battle|決定|go/i.test((b.textContent||'')+' '+(b.id||'')))||startBtns[startBtns.length-1];
-     if(goBtn&&!/戻|back|閉じる|close/i.test((goBtn.textContent||'')+' '+(goBtn.id||''))){
-      goBtn.click();
-     }
-     if(isMobile())enterBattleFullscreen();
-    },60);
-   },60);
-  }
+  const target=getEl('onlineStatus')||getEl('onlineMsg')||getEl('onlineLog')||overlay.querySelector('[role="status"]')||overlay.querySelector('p');
+  if(target)target.textContent=msg;
  }
 
  let asyncSearchRunning=false;
  async function startAsyncRandomMatch(){
   if(asyncSearchRunning)return;
   asyncSearchRunning=true;
-  isTrainingModeActive=false;
   playSfx('decide');
   setOnlineOverlayStatus('対戦相手を探しています...');
 
@@ -3240,7 +3195,7 @@ onlineUi();
    const db=getFirebaseDb();
    if(db){
     const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const res=await withTimeout(db.ref('ghosts').limitToLast(50).get(),1500);
+    const res=await withTimeout(db.ref('ghosts').limitToLast(50).get(),1200);
     const val=res.val()||{};
     const all=Object.entries(val)
      .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
@@ -3259,10 +3214,18 @@ onlineUi();
   asyncOpponent=pool[Math.floor(Math.random()*pool.length)];
   asyncSearchRunning=false;
 
+  // 元のリアルタイムオンライン状態を解除して通常のバトルエンジンで開始
+  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
+  try{if(typeof gameMode!=='undefined')gameMode='single';}catch(_){}
+  try{if(typeof matchWins!=='undefined')matchWins=[0,0];}catch(_){}
+  try{if(typeof matchRound!=='undefined')matchRound=0;}catch(_){}
+
   const overlay=getEl('onlineOverlay');
   if(overlay)overlay.style.display='none';
 
-  launchRealBattleViaGameFlow();
+  if(typeof startBattle==='function'){
+   startBattle('adaptive',false);
+  }
  }
 
  function isRoomOrCloseButton(btn){
@@ -3272,100 +3235,62 @@ onlineUi();
   return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
  }
 
- function neutralizeOriginalMatchButtons(){
-  const overlay=getEl('onlineOverlay');
-  if(!overlay)return;
-  overlay.querySelectorAll('button').forEach(btn=>{
-   if(isRoomOrCloseButton(btn))return;
-   if(btn.dataset.saAsyncReplaced)return;
-   const cloned=btn.cloneNode(true);
-   cloned.dataset.saAsyncReplaced='1';
-   cloned.type='button';
-   cloned.onclick=e=>{
-    e.preventDefault();
-    e.stopPropagation();
-    startAsyncRandomMatch();
-   };
-   btn.replaceWith(cloned);
-  });
- }
-
+ // オンラインパネル内のランダム対戦ボタンクリックを横取り（DOMの書き換えは行わない）
  document.addEventListener('click',e=>{
-  const btn=e.target?.closest('button');
-  if(!btn)return;
-
-  // メニュー選択状態を追跡（トレーニング判定用）
-  if(btn.closest('#home')){
-   const label=(btn.textContent||'')+' '+(btn.id||'');
-   isTrainingModeActive=/トレーニング|training/i.test(label);
-   setTimeout(syncTrainingControlsVisibility,80);
-  }
-
-  // オンラインパネル内のランダムマッチングボタンをフック
   const overlay=getEl('onlineOverlay');
-  if(overlay&&overlay.style.display!=='none'&&btn.closest('#onlineOverlay')){
-   if(!isRoomOrCloseButton(btn)){
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    startAsyncRandomMatch();
-   }
-  }
+  if(!overlay||overlay.style.display==='none')return;
+  const btn=e.target?.closest('#onlineOverlay button');
+  if(!btn)return;
+  if(isRoomOrCloseButton(btn))return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  startAsyncRandomMatch();
  },true);
 
- const onlineEl=getEl('onlineOverlay');
- if(onlineEl&&typeof MutationObserver!=='undefined'){
-  new MutationObserver(()=>{
-   if(onlineEl.style.display!=='none'){
+ try{
+  if(typeof openOnlinePanel==='function'){
+   const origOpenOnline=openOnlinePanel;
+   openOnlinePanel=function(){
+    origOpenOnline();
     uploadMyEquipmentToNet();
-    neutralizeOriginalMatchButtons();
-   }
-  }).observe(onlineEl,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
- }
+   };
+  }
+ }catch(_){}
 
- // 画面切り替えの監視（#battle表示時のトレーニングUI・スマホ全画面解除）
- document.querySelectorAll('.screen').forEach(sc=>{
-  if(typeof MutationObserver==='undefined')return;
-  new MutationObserver(()=>{
-   syncTrainingControlsVisibility();
-   if(sc.id==='battle'&&!sc.classList.contains('on')){
-    exitBattleFullscreen();
-   }
-   if(sc.id==='title'&&sc.classList.contains('on')){
-    renderDqTitleScreen();
-   }
-  }).observe(sc,{attributes:true,attributeFilter:['class']});
- });
+ /* --------------------------------------------------------------------------
+    画面遷移（go）の安全なフック
+    -------------------------------------------------------------------------- */
+ try{
+  if(typeof go==='function'){
+   const origGo=go;
+   go=function(next){
+    if(next!=='battle')exitBattleFullscreen();
+    origGo(next);
+    if(next==='title')renderDqTitleScreen();
+    if(getEl('trainingBarControls')){
+     const gm=typeof gameMode!=='undefined'?gameMode:'';
+     getEl('trainingBarControls').style.display=(next==='battle'&&gm==='training')?'inline-flex':'none';
+    }
+   };
+  }
+ }catch(_){}
 
  /* --------------------------------------------------------------------------
     タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ
     -------------------------------------------------------------------------- */
- function goToScreenByDom(targetId){
-  if(typeof go==='function'){
-   try{go(targetId);return;}catch(_){}
-  }
-  // #title上の既存ボタンを探してクリック
-  const titleBtns=Array.from(getEl('title')?.querySelectorAll('button')||[])
-   .filter(b=>!b.closest('.dq-title-wrap'));
-  if(targetId==='options'){
-   const optBtn=titleBtns.find(b=>/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
-   if(optBtn){optBtn.click();return;}
-  }else{
-   const startBtn=titleBtns.find(b=>!/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
-   if(startBtn){startBtn.click();return;}
-  }
-  // フォールバック
-  document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id===targetId));
- }
-
  const DQ_TITLE_COMMANDS=[
   {
    label:'はじめる',
-   action:()=>goToScreenByDom('home')
+   action:()=>{
+    if(typeof go==='function')go('home');
+   }
   },
   {
    label:'せってい',
-   action:()=>goToScreenByDom('options')
+   action:()=>{
+    if(typeof go==='function')go('options');
+   }
   }
  ];
 
@@ -3375,7 +3300,7 @@ onlineUi();
   const c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height);
   const save=readPlayerSaveData();
-  customSprite(c,cv.width/2,cv.height/2+7,58,save.color,save.orn);
+  drawMiniSprite(c,cv.width/2,cv.height/2+7,58,save.color,save.orn);
  }
 
  function updateDqTitleSelection(){
@@ -3447,7 +3372,9 @@ onlineUi();
    });
   }
 
-  titleEl.classList.add('dq-ready');
+  if(!titleEl.classList.contains('dq-ready')){
+   titleEl.classList.add('dq-ready');
+  }
   updateDqTitleSelection();
  }
 
@@ -3472,9 +3399,8 @@ onlineUi();
   }
  });
 
- // 初期描画
+ // 初期表示（1回のみ実行）
  renderDqTitleScreen();
- syncTrainingControlsVisibility();
 })();
 </script>
 </body></html>
