@@ -2566,19 +2566,14 @@ onlineUi();
    SLEEP ARENA 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saFixedPatchApplied)return;
- window.__saFixedPatchApplied=true;
+ if(window.__saUnifiedEngineApplied)return;
+ window.__saUnifiedEngineApplied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
- const getStageKeys=()=>typeof stages==='object'&&stages?Object.keys(stages):['grass'];
- const pickRandomStage=()=>{
-  const keys=getStageKeys();
-  return keys[Math.floor(Math.random()*keys.length)]||'grass';
- };
 
  let trainingStyle='balanced';
- let pendingAsyncOpponent=null;
+ let isTrainingActive=false;
  let dqTitleIndex=0;
 
  /* --------------------------------------------------------------------------
@@ -2600,8 +2595,13 @@ onlineUi();
    position:relative;
    overflow-y:auto;
   }
+  /* 元の要素はイベント発火を維持したまま画面外へ退避 */
   #title.dq-ready > :not(.dq-title-wrap):not(.dq-stars){
-   display:none!important;
+   position:fixed!important;
+   left:-9999px!important;
+   top:-9999px!important;
+   opacity:0!important;
+   pointer-events:none!important;
   }
   .dq-stars{
    position:absolute;
@@ -2973,38 +2973,60 @@ onlineUi();
   fighter.aiSwitchAt=999999;
  }
 
+ function updateTrainingBarVisibility(){
+  const trWrap=getEl('trainingBarControls');
+  if(!trWrap)return;
+  const isBattleOn=getEl('battle')?.classList.contains('on');
+  const gmIsTraining=(typeof gameMode!=='undefined'&&gameMode==='training')||isTrainingActive;
+  trWrap.style.display=(isBattleOn&&gmIsTraining)?'inline-flex':'none';
+ }
+
  function resetTrainingSession(){
-  if(typeof battle==='undefined'||!battle||typeof gameMode==='undefined'||gameMode!=='training')return;
-  const save=readPlayerSaveData();
-  const dObj=typeof defs!=='undefined'?defs:{};
+  if(typeof battle!=='undefined'&&battle&&battle.a&&battle.b){
+   const save=readPlayerSaveData();
+   const dObj=typeof defs!=='undefined'?defs:{};
 
-  const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
-   const bonus=(save.upgrades[it.type]||0)*5;
-   const mhp=(dObj[it.type]?.hp||24)+bonus;
-   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-  });
-  const eItems=typeof cpuItems==='function'
-   ?cpuItems('adaptive',battle.level||0).map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}))
-   :[];
+   const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
+    const bonus=(save.upgrades[it.type]||0)*5;
+    const mhp=(dObj[it.type]?.hp||24)+bonus;
+    return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+   });
+   const eItems=typeof cpuItems==='function'
+    ?cpuItems('adaptive',battle.level||0).map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}))
+    :[];
 
-  battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
-  battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
-  battle.a.initialItems=pItems.map(i=>({...i}));
-  battle.a.cool=0;battle.a.stun=0;battle.a.stunMeter=0;battle.a.clashCool=0;
+   battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
+   battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
+   battle.a.initialItems=pItems.map(i=>({...i}));
+   battle.a.cool=0;battle.a.stun=0;battle.a.stunMeter=0;battle.a.clashCool=0;
 
-  battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
-  battle.b.hp=battle.b.maxHp||100;battle.b.items=eItems;
-  battle.b.initialItems=eItems.map(i=>({...i}));
-  battle.b.cool=0;battle.b.stun=0;battle.b.stunMeter=0;battle.b.clashCool=0;
-  applyTrainingAiStyle(battle.b);
+   battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
+   battle.b.hp=battle.b.maxHp||100;battle.b.items=eItems;
+   battle.b.initialItems=eItems.map(i=>({...i}));
+   battle.b.cool=0;battle.b.stun=0;battle.b.stunMeter=0;battle.b.clashCool=0;
+   applyTrainingAiStyle(battle.b);
 
-  battle.time=0;
-  battle.powerup=null;
-  battle.bullets=[];
-  battle.effects=[];
-  battle.particles=[];
-  if(typeof initTerrain==='function'){try{initTerrain(battle);}catch(_){}}
-  playSfx('restore');
+   battle.time=0;
+   battle.powerup=null;
+   battle.bullets=[];
+   battle.effects=[];
+   battle.particles=[];
+   if(typeof initTerrain==='function'){try{initTerrain(battle);}catch(_){}}
+   playSfx('restore');
+   return;
+  }
+
+  // クロージャ内の場合は終了ボタン経由でトレーニング再開始
+  const quitBtn=Array.from(getEl('battle')?.querySelectorAll('button')||[])
+   .find(b=>/終了|戻る|やめる|quit|back/i.test((b.textContent||'')+' '+(b.id||'')));
+  if(quitBtn){
+   quitBtn.click();
+   setTimeout(()=>{
+    const trBtn=Array.from(getEl('home')?.querySelectorAll('button')||[])
+     .find(b=>/トレーニング|training/i.test((b.textContent||'')+' '+(b.id||'')));
+    if(trBtn)trBtn.click();
+   },80);
+  }
  }
 
  (function setupBattleBarControls(){
@@ -3047,69 +3069,14 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    バトル開始・更新フック（元のモード・描画を壊さずに相手装備のみ差し替え）
+    非同期ゴースト対戦（Firebase Realtime Database レベルで連動）
+    - 「部屋を作る」「部屋に入る」は一切干渉しない
+    - ランダム対戦ボタンを押した時のみ、自分の装備を ghosts/{uid} に上げ、
+      ネット上の装備プールからランダムで1体を仮想ゲストとして参戦させる
     -------------------------------------------------------------------------- */
- function applyAsyncOpponentIfPending(){
-  if(!pendingAsyncOpponent)return;
-  if(typeof battle==='undefined'||!battle||!battle.b)return;
-  const opp=pendingAsyncOpponent;
-  pendingAsyncOpponent=null;
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const gItems=(opp.items||[]).map(it=>{
-   const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-  });
-  battle.b.items=gItems;
-  battle.b.initialItems=gItems.map(i=>({...i}));
-  if(opp.color)battle.b.color=opp.color;
-  if(opp.orn)battle.b.orn=opp.orn;
-  const logEl=getEl('battlelog');
-  if(logEl){
-   const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage||'';
-   logEl.textContent='オンライン対戦（非同期）'+(stageName?' ／ ステージ：'+stageName:'');
-  }
- }
-
- try{
-  if(typeof startBattle==='function'){
-   const origStartBattle=startBattle;
-   startBattle=function(kind='adaptive',continuation=false){
-    const gm=typeof gameMode!=='undefined'?gameMode:'';
-    if(pendingAsyncOpponent){
-     try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
-    }
-    origStartBattle(kind,continuation);
-    if(gm==='training'&&typeof battle!=='undefined'&&battle?.b){
-     applyTrainingAiStyle(battle.b);
-    }
-    applyAsyncOpponentIfPending();
-    if(isMobile())enterBattleFullscreen();
-   };
-  }
- }catch(_){}
-
- try{
-  if(typeof update==='function'){
-   const origUpdate=update;
-   update=function(dt){
-    if(typeof gameMode!=='undefined'&&gameMode==='training'&&typeof battle!=='undefined'&&battle?.b){
-     applyTrainingAiStyle(battle.b);
-    }
-    if(pendingAsyncOpponent){
-     applyAsyncOpponentIfPending();
-    }
-    origUpdate(dt);
-   };
-  }
- }catch(_){}
-
- /* --------------------------------------------------------------------------
-    オンラインパネル（#onlineOverlay）のランダムマッチングを
-    非同期ゴースト対戦に置き換え（部屋作成・参加はそのまま維持）
-    -------------------------------------------------------------------------- */
- const ASYNC_FALLBACK_POOL=[
+ const ASYNC_FALLBACK_GHOSTS=[
   {
-   color:'#d5e2e8',orn:'diamond',
+   uid:'ghost_knight',name:'ナイトゴースト',color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
    items:[
     {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
     {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
@@ -3117,14 +3084,14 @@ onlineUi();
    ]
   },
   {
-   color:'#f5a09e',orn:'flame',
+   uid:'ghost_berserk',name:'ブレイズゴースト',color:'#f5a09e',orn:'flame',hp:100,maxHp:100,
    items:[
     {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
     {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
    ]
   },
   {
-   color:'#8bd0fa',orn:'moon',
+   uid:'ghost_ranger',name:'ムーンガンナー',color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
    items:[
     {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
     {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
@@ -3132,11 +3099,19 @@ onlineUi();
   }
  ];
 
- function withTimeout(promise,ms=1200){
-  return Promise.race([
-   promise,
-   new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))
-  ]);
+ let asyncRandomActive=false;
+ let activeGhostSimTimer=null;
+ let activeGhostRoomCode=null;
+ let latestHostSnapshot=null;
+
+ function stopGhostSimulation(){
+  if(activeGhostSimTimer){
+   clearInterval(activeGhostSimTimer);
+   activeGhostSimTimer=null;
+  }
+  activeGhostRoomCode=null;
+  latestHostSnapshot=null;
+  asyncRandomActive=false;
  }
 
  function getClientSlotId(){
@@ -3148,7 +3123,7 @@ onlineUi();
   return cid;
  }
 
- function getFirebaseDb(){
+ function getFirebaseDatabaseInstance(){
   if(typeof onlineDb!=='undefined'&&onlineDb)return onlineDb;
   try{
    if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database){
@@ -3158,7 +3133,7 @@ onlineUi();
   return null;
  }
 
- async function uploadMyEquipmentToNet(){
+ function buildLocalPlayerGhostPayload(){
   const save=readPlayerSaveData();
   const dObj=typeof defs!=='undefined'?defs:{};
   const items=(save.builds[save.buildIndex]||[]).map(it=>{
@@ -3166,114 +3141,208 @@ onlineUi();
    const mhp=(dObj[it.type]?.hp||24)+bonus;
    return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
   });
-  if(!items.length)return false;
+  const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
+  return {uid,items,color:save.color,orn:save.orn,hp:100,maxHp:100,updatedAt:Date.now()};
+ }
 
+ async function uploadGhostToFirebase(db,customPayload){
+  if(!db)return;
+  const payload=customPayload||buildLocalPlayerGhostPayload();
+  if(!payload.items||!payload.items.length)return;
+  const uid=payload.uid||getClientSlotId();
   try{
-   if(typeof connectFirebaseOnline==='function'){
-    await withTimeout(connectFirebaseOnline(),1200);
-   }
-   const db=getFirebaseDb();
-   if(db){
-    const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const payload={uid,items,color:save.color,orn:save.orn,updatedAt:Date.now()};
-    await withTimeout(db.ref('ghosts/'+uid).set(payload),1200);
-    return true;
-   }
+   await db.ref('ghosts/'+uid).set({
+    uid,
+    items:payload.items,
+    color:payload.color||'#ffffff',
+    orn:payload.orn||'moon',
+    hp:payload.maxHp||100,
+    maxHp:payload.maxHp||100,
+    updatedAt:Date.now()
+   });
   }catch(_){}
-  return false;
  }
 
- function setOnlineOverlayStatus(msg){
-  const overlay=getEl('onlineOverlay');
-  if(!overlay)return;
-  const target=getEl('onlineStatus')||getEl('onlineMsg')||getEl('onlineLog')||overlay.querySelector('[role="status"]')||overlay.querySelector('p');
-  if(target)target.textContent=msg;
- }
-
- // 元のゲームの正規CPU対戦フロー（ボタンクリック）を使って安全にバトル開始する
- function startViaNormalCpuFlow(){
-  const homeEl=getEl('home');
-  if(!homeEl)return;
-  const homeBtns=Array.from(homeEl.querySelectorAll('button'));
-  // オンライン・トレーニング・装備・設定・トーナメント等を除いた通常対戦ボタンを探す
-  const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|戻る|back|タイトル|title/i;
-  const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
-  const cpuBtn=homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt)&&preferRe.test(txt);
-  })||homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt);
-  });
-
-  if(cpuBtn){
-   cpuBtn.click();
-   // もしステージ選択画面（#stages）を経由する仕様だった場合は自動でランダムステージを選んで開始する
-   setTimeout(()=>{
-    const stagesEl=getEl('stages');
-    if(stagesEl&&stagesEl.classList.contains('on')){
-     const stageBtns=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage]'));
-     if(stageBtns.length){
-      stageBtns[Math.floor(Math.random()*stageBtns.length)].click();
-     }
-     setTimeout(()=>{
-      const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
-       .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close/i.test((b.textContent||'')+' '+(b.id||'')));
-      if(actionBtns.length)actionBtns[actionBtns.length-1].click();
-     },50);
-    }
-   },50);
-  }
- }
-
- let asyncSearchRunning=false;
- async function startAsyncRandomMatch(){
-  if(asyncSearchRunning)return;
-  asyncSearchRunning=true;
-  playSfx('decide');
-  setOnlineOverlayStatus('対戦相手を探しています...');
-
-  await uploadMyEquipmentToNet();
-
-  let pool=[];
-  try{
-   const db=getFirebaseDb();
-   if(db){
-    const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-    const res=await withTimeout(db.ref('ghosts').limitToLast(50).get(),1200);
-    const val=res.val()||{};
+ async function pickRandomGhostFromFirebase(db,excludeUid){
+  if(db){
+   try{
+    const snap=await Promise.race([
+     db.ref('ghosts').limitToLast(50).get(),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1200))
+    ]);
+    const val=snap.val()||{};
     const all=Object.entries(val)
      .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
      .map(([k,g])=>({...g,uid:g.uid||k}));
-    const others=all.filter(g=>g.uid!==myUid);
-    pool=others.length?others:all;
-   }
+    const others=excludeUid?all.filter(g=>g.uid!==excludeUid):all;
+    const pool=others.length?others:all;
+    if(pool.length){
+     return pool[Math.floor(Math.random()*pool.length)];
+    }
+   }catch(_){}
+  }
+  return ASYNC_FALLBACK_GHOSTS[Math.floor(Math.random()*ASYNC_FALLBACK_GHOSTS.length)];
+ }
+
+ function startVirtualGuestLoop(db,roomCode,ghost){
+  stopGhostSimulation();
+  asyncRandomActive=true;
+  activeGhostRoomCode=roomCode;
+
+  const ghostState={
+   uid:ghost.uid||'ghost_op',
+   name:ghost.name||'ゴースト',
+   color:ghost.color||'#d5e2e8',
+   orn:ghost.orn||'moon',
+   items:(ghost.items||[]).map(it=>({...it,hp:it.maxHp||it.hp||24,maxHp:it.maxHp||it.hp||24})),
+   x:800,
+   y:290,
+   vx:0,
+   vy:0,
+   hp:ghost.maxHp||100,
+   maxHp:ghost.maxHp||100,
+   ready:true
+  };
+
+  // 1. 仮想ゲストを部屋に参加させる（元々のオンライン対戦の開始トリガーを発火）
+  try{
+   db.ref('rooms/'+roomCode).update({
+    guest:ghostState,
+    status:'battle',
+    started:true,
+    updatedAt:Date.now()
+   }).catch(()=>{});
   }catch(_){}
 
-  if(!pool.length){
-   pool=ASYNC_FALLBACK_POOL;
-  }
-
-  await new Promise(r=>setTimeout(r,450));
-
-  pendingAsyncOpponent=pool[Math.floor(Math.random()*pool.length)];
-  asyncSearchRunning=false;
-
-  // オンラインパネルを閉じる（閉じるボタンがあればそれを押して元の状態も綺麗にする）
-  const overlay=getEl('onlineOverlay');
-  if(overlay){
-   const closeBtn=Array.from(overlay.querySelectorAll('button'))
-    .find(b=>/閉|close|戻|back|cancel|キャンセル/i.test((b.textContent||'')+' '+(b.id||'')));
-   if(closeBtn){
-    closeBtn.click();
-   }else{
-    overlay.style.display='none';
+  // 2. バトル中の仮想ゲストの移動・攻撃同期（部屋が存在する間のみ動作）
+  let t=0;
+  activeGhostSimTimer=setInterval(()=>{
+   if(!asyncRandomActive||activeGhostRoomCode!==roomCode){
+    stopGhostSimulation();
+    return;
    }
+   t+=0.08;
+   const targetX=latestHostSnapshot?.x??220;
+   const targetY=latestHostSnapshot?.y??290;
+   const dx=targetX-ghostState.x;
+   const dir=dx===0?0:(dx>0?1:-1);
+   const dist=Math.abs(dx);
+
+   // 相手に向かって間合いを詰め、時折ジャンプ・ステップする
+   const desiredSpeed=dist>140?dir*210:(Math.sin(t*3.2)*120);
+   ghostState.vx=desiredSpeed;
+   ghostState.x=Math.max(90,Math.min(870,ghostState.x+ghostState.vx*0.08));
+
+   if(ghostState.y>=288&&(targetY<ghostState.y-35||Math.sin(t*2.1)>0.88)){
+    ghostState.vy=-340;
+   }
+   ghostState.vy+=980*0.08;
+   ghostState.y+=ghostState.vy*0.08;
+   if(ghostState.y>=290){
+    ghostState.y=290;
+    ghostState.vy=0;
+   }
+
+   // グローバルスコープに battle が見えている場合は battle.b の装備も同期
+   if(typeof battle!=='undefined'&&battle&&battle.b){
+    if(!battle.b.__ghostApplied){
+     battle.b.__ghostApplied=true;
+     battle.b.items=ghostState.items.map(it=>({...it}));
+     battle.b.initialItems=ghostState.items.map(it=>({...it}));
+     battle.b.color=ghostState.color;
+     battle.b.orn=ghostState.orn;
+    }
+   }
+
+   try{
+    db.ref('rooms/'+roomCode+'/guest').update({
+     x:ghostState.x,
+     y:ghostState.y,
+     vx:ghostState.vx,
+     vy:ghostState.vy,
+     updatedAt:Date.now()
+    }).catch(()=>{});
+   }catch(_){}
+  },80);
+ }
+
+ // Firebase Realtime Database の Reference メソッドをフックして
+ // ランダム対戦モード時のみ、自分の装備を ghosts に上げ、待機中の部屋へ即座に仮想ゲストを参加させる
+ function installFirebaseAsyncInterceptor(){
+  if(window.__saFbHooked)return;
+  if(typeof firebase==='undefined'||!firebase?.database?.Reference?.prototype)return;
+  window.__saFbHooked=true;
+
+  const RefProto=firebase.database.Reference.prototype;
+  const origSet=RefProto.set;
+  const origUpdate=RefProto.update;
+  const origGet=RefProto.get;
+  const origOnce=RefProto.once;
+
+  function extractRoomCode(ref){
+   const p=String(ref?.path?.toString?.()||ref?.key||'');
+   const m=p.match(/rooms\/([^/]+)/);
+   return m?m[1]:null;
   }
 
-  // 元のゲームの正規CPU対戦フローでバトル開始（直後に相手装備が適用される）
-  setTimeout(startViaNormalCpuFlow,30);
+  // ランダム対戦検索時に古い待機部屋を拾わないようにする
+  RefProto.get=function(...args){
+   const p=String(this?.path?.toString?.()||'');
+   if(asyncRandomActive&&(p.endsWith('/rooms')||p==='rooms')){
+    return Promise.resolve({val:()=>null,exists:()=>false});
+   }
+   return origGet.apply(this,args);
+  };
+
+  RefProto.once=function(eventType,...args){
+   const p=String(this?.path?.toString?.()||'');
+   if(asyncRandomActive&&eventType==='value'&&(p.endsWith('/rooms')||p==='rooms')){
+    const snap={val:()=>null,exists:()=>false};
+    if(typeof args[0]==='function')args[0](snap);
+    return Promise.resolve(snap);
+   }
+   return origOnce.apply(this,[eventType,...args]);
+  };
+
+  RefProto.set=function(val,...args){
+   const res=origSet.apply(this,[val,...args]);
+   if(asyncRandomActive&&val&&typeof val==='object'){
+    const code=extractRoomCode(this);
+    if(code&&activeGhostRoomCode!==code){
+     const hostObj=val.host||val;
+     if(Array.isArray(hostObj.items)){
+      const db=getFirebaseDatabaseInstance();
+      const myUid=hostObj.uid||getClientSlotId();
+      uploadGhostToFirebase(db,hostObj);
+      setTimeout(async()=>{
+       if(!asyncRandomActive)return;
+       const ghost=await pickRandomGhostFromFirebase(db,myUid);
+       if(asyncRandomActive&&db){
+        startVirtualGuestLoop(db,code,ghost);
+       }
+      },550);
+     }
+    }
+   }
+   return res;
+  };
+
+  RefProto.update=function(val,...args){
+   const res=origUpdate.apply(this,[val,...args]);
+   if(asyncRandomActive&&val&&typeof val==='object'){
+    const code=extractRoomCode(this);
+    if(code&&code===activeGhostRoomCode){
+     const h=val.host||val;
+     if(typeof h.x==='number')latestHostSnapshot=h;
+    }
+   }
+   return res;
+  };
  }
+
+ // Firebase SDK が後から初期化される場合もカバー
+ installFirebaseAsyncInterceptor();
+ setTimeout(installFirebaseAsyncInterceptor,500);
 
  function isRoomOrCloseButton(btn){
   if(!btn)return true;
@@ -3282,62 +3351,117 @@ onlineUi();
   return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
  }
 
+ // クリックイベント（キャプチャフェーズで状態をセットし、元のボタン処理はそのまま通す）
  document.addEventListener('click',e=>{
-  const overlay=getEl('onlineOverlay');
-  if(!overlay||overlay.style.display==='none')return;
-  const btn=e.target?.closest('#onlineOverlay button');
+  const btn=e.target?.closest('button');
   if(!btn)return;
-  if(isRoomOrCloseButton(btn))return;
-  e.preventDefault();
-  e.stopPropagation();
-  e.stopImmediatePropagation();
-  startAsyncRandomMatch();
+
+  // 1. ホーム画面でのモード選択追跡
+  if(btn.closest('#home')){
+   const label=(btn.textContent||'')+' '+(btn.id||'');
+   isTrainingActive=/トレーニング|training/i.test(label);
+   if(btn.id==='homeOnline'||/オンライン|online/i.test(label)){
+    installFirebaseAsyncInterceptor();
+    uploadGhostToFirebase(getFirebaseDatabaseInstance());
+   }
+   setTimeout(updateTrainingBarVisibility,80);
+   setTimeout(updateTrainingBarVisibility,250);
+  }
+
+  // 2. オンラインパネル内の操作判別
+  if(btn.closest('#onlineOverlay')){
+   installFirebaseAsyncInterceptor();
+   if(isRoomOrCloseButton(btn)){
+    // 部屋作成・参加・閉じるの場合は非同期ランダムフラグをOFFにする
+    if(!/閉|close|cancel|キャンセル|copy|コピー/i.test((btn.textContent||'')+' '+(btn.id||''))){
+     stopGhostSimulation();
+    }
+   }else{
+    // ランダム対戦ボタンが押された：非同期ゴースト対戦モードを有効化し、元のオンラインUI・マッチング処理をそのまま実行！
+    isTrainingActive=false;
+    asyncRandomActive=true;
+    uploadGhostToFirebase(getFirebaseDatabaseInstance());
+   }
+  }
+
+  // 3. バトル終了ボタンで仮想ゲスト・全画面を終了
+  if(btn.closest('#battle')&&/終了|戻る|やめる|quit|back/i.test((btn.textContent||'')+' '+(btn.id||''))){
+   stopGhostSimulation();
+   exitBattleFullscreen();
+  }
  },true);
 
- try{
-  if(typeof openOnlinePanel==='function'){
-   const origOpenOnline=openOnlinePanel;
-   openOnlinePanel=function(){
-    origOpenOnline();
-    uploadMyEquipmentToNet();
-   };
-  }
- }catch(_){}
-
  /* --------------------------------------------------------------------------
-    画面遷移（go）の安全なフック
+    トレーニングAIの行動バイアス（攻撃タイプ / 防御タイプ / バランスタイプ）
     -------------------------------------------------------------------------- */
- try{
-  if(typeof go==='function'){
-   const origGo=go;
-   go=function(next){
-    if(next!=='battle')exitBattleFullscreen();
-    origGo(next);
-    if(next==='title')renderDqTitleScreen();
-    if(getEl('trainingBarControls')){
-     const gm=typeof gameMode!=='undefined'?gameMode:'';
-     getEl('trainingBarControls').style.display=(next==='battle'&&gm==='training')?'inline-flex':'none';
-    }
-   };
+ const origMathRandom=Math.random;
+ Math.random=function(){
+  const r=origMathRandom();
+  if(isTrainingActive&&getEl('battle')?.classList.contains('on')){
+   if(typeof battle!=='undefined'&&battle?.b){
+    applyTrainingAiStyle(battle.b);
+   }
+   if(trainingStyle==='offense'){
+    // 攻撃行動・前進判定を引きやすくする
+    return r*0.65;
+   }else if(trainingStyle==='defense'){
+    // 防御・回避判定を引きやすくする
+    return Math.min(0.9999,0.35+r*0.65);
+   }
   }
- }catch(_){}
+  return r;
+ };
 
  /* --------------------------------------------------------------------------
     タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ
     -------------------------------------------------------------------------- */
- const DQ_TITLE_COMMANDS=[
-  {
-   label:'はじめる',
-   action:()=>{
-    if(typeof go==='function')go('home');
+ function triggerTitleAction(actionType){
+  const titleEl=getEl('title');
+  const homeEl=getEl('home');
+  const optionsEl=getEl('options');
+
+  if(actionType==='start'){
+   if(typeof go==='function'){
+    try{go('home');}catch(_){}
    }
-  },
-  {
-   label:'せってい',
-   action:()=>{
-    if(typeof go==='function')go('options');
+   if(!homeEl?.classList.contains('on')){
+    const origStartBtn=Array.from(titleEl?.querySelectorAll('button')||[])
+     .find(b=>!b.closest('.dq-title-wrap')&&!/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
+    if(origStartBtn){
+     try{origStartBtn.click();}catch(_){}
+    }
+   }
+   if(!homeEl?.classList.contains('on')){
+    document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id==='home'));
+   }
+  }else if(actionType==='options'){
+   if(typeof go==='function'){
+    try{go('options');}catch(_){}
+   }
+   if(!optionsEl?.classList.contains('on')){
+    const titleOptBtn=Array.from(titleEl?.querySelectorAll('button')||[])
+     .find(b=>!b.closest('.dq-title-wrap')&&/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
+    if(titleOptBtn){
+     try{titleOptBtn.click();}catch(_){}
+    }else{
+     // 元のタイトル画面に設定ボタンが無い場合は一度ホームを経由して設定画面を開く
+     const origStartBtn=Array.from(titleEl?.querySelectorAll('button')||[])
+      .find(b=>!b.closest('.dq-title-wrap'));
+     if(origStartBtn){try{origStartBtn.click();}catch(_){}}
+     const homeOptBtn=getEl('homeOptions')||Array.from(homeEl?.querySelectorAll('button')||[])
+      .find(b=>/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
+     if(homeOptBtn){try{homeOptBtn.click();}catch(_){}}
+    }
+   }
+   if(!optionsEl?.classList.contains('on')){
+    document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id==='options'));
    }
   }
+ }
+
+ const DQ_TITLE_COMMANDS=[
+  {label:'はじめる',action:()=>triggerTitleAction('start')},
+  {label:'せってい',action:()=>triggerTitleAction('options')}
  ];
 
  function drawDqTitleEmblem(){
@@ -3409,6 +3533,7 @@ onlineUi();
      }
     });
     el.addEventListener('click',e=>{
+     e.preventDefault();
      e.stopPropagation();
      dqTitleIndex=idx;
      updateDqTitleSelection();
@@ -3418,9 +3543,7 @@ onlineUi();
    });
   }
 
-  if(!titleEl.classList.contains('dq-ready')){
-   titleEl.classList.add('dq-ready');
-  }
+  titleEl.classList.add('dq-ready');
   updateDqTitleSelection();
  }
 
@@ -3445,7 +3568,7 @@ onlineUi();
   }
  });
 
- // 初期表示（1回のみ実行）
+ // 初期表示
  renderDqTitleScreen();
 })();
 </script>
