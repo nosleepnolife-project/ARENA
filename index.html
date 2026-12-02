@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA 統合アップデート
+   SLEEP ARENA × 睡眠測定 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saUnifiedEngineApplied)return;
- window.__saUnifiedEngineApplied=true;
+ if(window.__saSleepIntegratedApplied)return;
+ window.__saSleepIntegratedApplied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2575,9 +2575,90 @@ onlineUi();
  let trainingStyle='balanced';
  let isTrainingActive=false;
  let dqTitleIndex=0;
+ let currentOpponentProfile={name:'CPU',level:1};
 
  /* --------------------------------------------------------------------------
-    スタイル定義
+    1. 睡眠測定データ管理（既存睡眠アプリ自動検出 ＋ 統合データ保存）
+    -------------------------------------------------------------------------- */
+ const SLEEP_STORAGE_KEY='sa_sleep_integrated_profile_v1';
+
+ function loadSleepProfile(){
+  let profile={
+   nickname:'プレイヤー',
+   level:1,
+   xp:0,
+   lastScore:80,
+   totalHours:0,
+   measuringStart:null,
+   history:[]
+  };
+
+  // 1) 統合プロファイル読み込み
+  try{
+   const saved=localStorage.getItem(SLEEP_STORAGE_KEY);
+   if(saved){
+    const parsed=JSON.parse(saved);
+    if(parsed&&typeof parsed==='object')profile={...profile,...parsed};
+   }
+  }catch(_){}
+
+  // 2) 既存の睡眠測定アプリが localStorage に保存しているデータがあれば自動連携
+  try{
+   for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(!k||k===SLEEP_STORAGE_KEY)continue;
+    const raw=localStorage.getItem(k);
+    if(!raw||raw[0]!=='{')continue;
+    const obj=JSON.parse(raw);
+    if(!obj||typeof obj!=='object')continue;
+    const hasSleepField=('sleepLevel' in obj)||('sleepScore' in obj)||('sleepHistory' in obj)||('sleepLogs' in obj)||/sleep/i.test(k);
+    if(hasSleepField){
+     const extName=obj.nickname||obj.userName||obj.playerName||obj.name;
+     const extLv=Number(obj.sleepLevel||obj.level||obj.lv);
+     const extScore=Number(obj.sleepScore||obj.score);
+     if(extName&&typeof extName==='string'&&profile.nickname==='プレイヤー'){
+      profile.nickname=extName.slice(0,16);
+     }
+     if(Number.isFinite(extLv)&&extLv>profile.level){
+      profile.level=Math.max(1,Math.floor(extLv));
+     }
+     if(Number.isFinite(extScore)&&extScore>0){
+      profile.lastScore=Math.min(100,Math.max(1,Math.round(extScore)));
+     }
+    }
+   }
+  }catch(_){}
+
+  return profile;
+ }
+
+ function saveSleepProfile(profile){
+  try{
+   localStorage.setItem(SLEEP_STORAGE_KEY,JSON.stringify(profile));
+  }catch(_){}
+  syncCostBonusToGame();
+ }
+
+ function getSleepCostBonus(profile=loadSleepProfile()){
+  const lv=Math.max(1,Number(profile.level)||1);
+  return (lv-1)*2; // Lv1:+0, Lv2:+2, Lv3:+4 ...
+ }
+
+ // 外部の睡眠測定スクリプトからも連携できるブリッジ
+ window.SleepArenaSleepBridge={
+  getProfile:loadSleepProfile,
+  sync(data={}){
+   const p=loadSleepProfile();
+   if(data.nickname)p.nickname=String(data.nickname).slice(0,16);
+   if(Number.isFinite(Number(data.level)))p.level=Math.max(1,Math.floor(Number(data.level)));
+   if(Number.isFinite(Number(data.score)))p.lastScore=Math.min(100,Math.max(1,Math.round(Number(data.score))));
+   saveSleepProfile(p);
+   renderSleepScreen();
+  }
+ };
+
+ /* --------------------------------------------------------------------------
+    2. スタイル定義
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
@@ -2595,7 +2676,6 @@ onlineUi();
    position:relative;
    overflow-y:auto;
   }
-  /* 元の要素はイベント発火を維持したまま画面外へ退避 */
   #title.dq-ready > :not(.dq-title-wrap):not(.dq-stars){
    position:fixed!important;
    left:-9999px!important;
@@ -2626,82 +2706,104 @@ onlineUi();
    gap:22px;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",monospace,sans-serif;
   }
-  .dq-logo-area{
-   text-align:center;
-  }
+  .dq-logo-area{text-align:center;}
   .dq-emblem{
-   width:86px;
-   height:86px;
-   margin:0 auto 12px;
-   background:#070b14;
-   border:3px solid #ffffff;
-   border-radius:12px;
+   width:86px;height:86px;margin:0 auto 12px;
+   background:#070b14;border:3px solid #ffffff;border-radius:12px;
    box-shadow:0 0 0 3px #070b14,0 8px 24px rgba(0,0,0,.65),inset 0 0 0 2px #8fb4d8;
-   display:flex;
-   align-items:center;
-   justify-content:center;
+   display:flex;align-items:center;justify-content:center;
   }
   .dq-main-logo{
-   margin:0;
-   font-size:clamp(30px,7vw,46px);
-   font-weight:900;
-   letter-spacing:4px;
-   line-height:1.1;
+   margin:0;font-size:clamp(30px,7vw,46px);font-weight:900;letter-spacing:4px;line-height:1.1;
    background:linear-gradient(180deg,#fff7b2 0%,#ffd24c 52%,#d98a1c 100%);
-   -webkit-background-clip:text;
-   -webkit-text-fill-color:transparent;
+   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
    filter:drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,76,.35));
   }
   .dq-window{
-   width:100%;
-   box-sizing:border-box;
-   background:#070b14;
-   color:#ffffff;
-   border:3px solid #ffffff;
-   border-radius:10px;
+   width:100%;box-sizing:border-box;background:#070b14;color:#ffffff;
+   border:3px solid #ffffff;border-radius:10px;
    box-shadow:0 0 0 3px #070b14,0 14px 36px rgba(0,0,0,.75),inset 0 0 0 2px #8fb4d8;
    padding:16px 20px;
   }
-  .dq-list{
-   list-style:none;
-   margin:0;
-   padding:0;
-   display:flex;
-   flex-direction:column;
-   gap:10px;
-  }
+  .dq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
   .dq-item{
-   display:flex;
-   align-items:center;
-   gap:12px;
-   padding:12px 16px;
-   border-radius:7px;
-   border:2px solid transparent;
-   font-size:clamp(18px,4vw,22px);
-   font-weight:900;
-   letter-spacing:2px;
-   cursor:pointer;
-   user-select:none;
-   transition:background .12s,border-color .12s;
+   display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:7px;
+   border:2px solid transparent;font-size:clamp(18px,4vw,22px);font-weight:900;
+   letter-spacing:2px;cursor:pointer;user-select:none;transition:background .12s,border-color .12s;
   }
-  .dq-item .dq-cursor{
-   display:inline-block;
-   width:22px;
-   color:#ffe66d;
-   opacity:0;
-   transform:translateX(-4px);
-  }
-  .dq-item.active{
-   background:rgba(255,255,255,.13);
-   border-color:#ffffff;
-   color:#ffe66d;
-  }
-  .dq-item.active .dq-cursor{
-   opacity:1;
-   transform:none;
-   animation:dqBlink .75s steps(2,end) infinite;
-  }
+  .dq-item .dq-cursor{display:inline-block;width:22px;color:#ffe66d;opacity:0;transform:translateX(-4px);}
+  .dq-item.active{background:rgba(255,255,255,.13);border-color:#ffffff;color:#ffe66d;}
+  .dq-item.active .dq-cursor{opacity:1;transform:none;animation:dqBlink .75s steps(2,end) infinite;}
   @keyframes dqBlink{50%{opacity:.3}}
+
+  /* 睡眠測定画面（#sleepScreen） */
+  #sleepScreen{
+   display:none;
+   max-width:720px;
+   margin:16px auto;
+   padding:16px;
+   color:#eef7ff;
+   font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
+  }
+  #sleepScreen.on{
+   display:block!important;
+  }
+  .sa-sleep-card{
+   background:linear-gradient(180deg,#0f2342 0%,#081428 100%);
+   border:2px solid #4fa3e3;
+   border-radius:14px;
+   padding:16px;
+   margin-bottom:14px;
+   box-shadow:0 10px 28px rgba(0,0,0,.45);
+  }
+  .sa-sleep-header{
+   display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;
+  }
+  .sa-sleep-grid{
+   display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;
+  }
+  .sa-sleep-stat{
+   background:rgba(255,255,255,.07);border:1px solid rgba(130,195,255,.3);
+   border-radius:10px;padding:10px;text-align:center;
+  }
+  .sa-sleep-stat small{display:block;color:#9cc9f0;font-size:11px;margin-bottom:4px;}
+  .sa-sleep-stat strong{font-size:20px;color:#ffe66d;}
+  .sa-sleep-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+  .sa-sleep-input{
+   background:#071224;color:#fff;border:1px solid #59b4f5;border-radius:8px;
+   padding:8px 12px;font-size:14px;min-width:160px;
+  }
+  .sa-sleep-btn{
+   background:linear-gradient(180deg,#2e7ec7,#1b548f);color:#fff;border:1px solid #7cc4ff;
+   border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px;
+  }
+  .sa-sleep-btn.gold{
+   background:linear-gradient(180deg,#eab308,#b45309);border-color:#fde047;color:#fff;
+  }
+  .sa-sleep-btn.green{
+   background:linear-gradient(180deg,#16a34a,#15803d);border-color:#86efac;color:#fff;
+  }
+
+  /* 装備画面の睡眠レベルコストボーナスバッジ */
+  #saEquipSleepBadge{
+   display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;
+   background:linear-gradient(90deg,#132c52,#1d4278);
+   border:1px solid #60b5ff;color:#fff;border-radius:8px;
+   padding:6px 12px;margin:6px 0;font-size:12px;font-weight:700;
+  }
+
+  /* 非同期ゴースト対戦「決まったよ！」演出カード */
+  #saMatchFoundBanner{
+   margin-top:12px;padding:14px;border-radius:12px;
+   background:linear-gradient(135deg,#173763 0%,#0b1d38 100%);
+   border:2px solid #ffd24c;color:#fff;text-align:center;
+   box-shadow:0 0 24px rgba(255,210,76,.45);
+   animation:saPopIn .28s cubic-bezier(.18,.89,.32,1.28);
+  }
+  @keyframes saPopIn{
+   0%{opacity:0;transform:scale(.82)}
+   100%{opacity:1;transform:scale(1)}
+  }
 
   /* スマートフォン対応・バトル画面レイアウト */
   #battle.sa-mobile-fs{
@@ -2726,7 +2828,7 @@ onlineUi();
  document.head.appendChild(patchStyle);
 
  /* --------------------------------------------------------------------------
-    効果音（Web Audio API）
+    3. 効果音（Web Audio API）
     -------------------------------------------------------------------------- */
  function ensureAudio(){
   if(typeof soundOn!=='undefined'&&!soundOn)return null;
@@ -2763,6 +2865,11 @@ onlineUi();
      tone(ctx,'square',587,880,0.06,0.04,0);
      tone(ctx,'square',880,1174,0.10,0.045,0.055);
      break;
+    case 'found':
+     tone(ctx,'triangle',523,659,0.08,0.05,0);
+     tone(ctx,'triangle',659,784,0.08,0.05,0.07);
+     tone(ctx,'triangle',1046,1318,0.22,0.06,0.14);
+     break;
     case 'restore':
      tone(ctx,'sine',440,660,0.11,0.05,0);
      tone(ctx,'sine',660,880,0.11,0.05,0.08);
@@ -2775,7 +2882,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    キャラクター描画（タイトルエンブレム用）
+    4. キャラクターミニ描画（タイトルアイコン＆マッチング演出用）
     -------------------------------------------------------------------------- */
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -2793,52 +2900,32 @@ onlineUi();
   c.strokeStyle=ink;c.lineWidth=2.4;
   if(kind==='moon'){
    c.fillStyle='#ffd75b';
-   c.beginPath();
-   c.arc(0,0,13,0.45,Math.PI*1.65);
-   c.quadraticCurveTo(-3,-2,0,11.5);
-   c.closePath();c.fill();c.stroke();
+   c.beginPath();c.arc(0,0,13,0.45,Math.PI*1.65);c.quadraticCurveTo(-3,-2,0,11.5);c.closePath();c.fill();c.stroke();
   }else if(kind==='star'){
    c.fillStyle='#ffe259';
    c.beginPath();
    for(let i=0;i<10;i++){
     const r=i%2===0?14:6,a=-Math.PI/2+i*Math.PI/5;
-    if(i===0)c.moveTo(Math.cos(a)*r,Math.sin(a)*r);
-    else c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    if(i===0)c.moveTo(Math.cos(a)*r,Math.sin(a)*r);else c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
    }
    c.closePath();c.fill();c.stroke();
   }else if(kind==='heart'){
    c.fillStyle='#ff6b93';
-   c.beginPath();
-   c.moveTo(0,11);
-   c.bezierCurveTo(-16,1,-15,-12,-5,-12);
-   c.bezierCurveTo(-1,-12,0,-7,0,-5);
-   c.bezierCurveTo(0,-7,1,-12,5,-12);
-   c.bezierCurveTo(15,-12,16,1,0,11);
-   c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,11);c.bezierCurveTo(-16,1,-15,-12,-5,-12);c.bezierCurveTo(-1,-12,0,-7,0,-5);
+   c.bezierCurveTo(0,-7,1,-12,5,-12);c.bezierCurveTo(15,-12,16,1,0,11);c.closePath();c.fill();c.stroke();
   }else if(kind==='leaf'){
    c.fillStyle='#6be38a';
-   c.beginPath();
-   c.moveTo(0,11);c.quadraticCurveTo(-14,0,-6,-13);
-   c.quadraticCurveTo(6,-12,11,2);c.quadraticCurveTo(5,10,0,11);
-   c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,11);c.quadraticCurveTo(-14,0,-6,-13);c.quadraticCurveTo(6,-12,11,2);c.quadraticCurveTo(5,10,0,11);c.closePath();c.fill();c.stroke();
   }else if(kind==='diamond'){
    c.fillStyle='#6be4ff';
-   c.beginPath();
-   c.moveTo(0,-14);c.lineTo(11,0);c.lineTo(0,14);c.lineTo(-11,0);
-   c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,-14);c.lineTo(11,0);c.lineTo(0,14);c.lineTo(-11,0);c.closePath();c.fill();c.stroke();
   }else if(kind==='sun'){
-   c.fillStyle='#ffb84d';
-   c.beginPath();c.arc(0,0,8.5,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle='#ffb84d';c.beginPath();c.arc(0,0,8.5,0,Math.PI*2);c.fill();c.stroke();
   }else if(kind==='flame'){
    c.fillStyle='#ff7448';
-   c.beginPath();
-   c.moveTo(0,-15);c.quadraticCurveTo(14,-3,9,10);
-   c.quadraticCurveTo(0,15,-9,10);c.quadraticCurveTo(-14,-2,0,-15);
-   c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,-15);c.quadraticCurveTo(14,-3,9,10);c.quadraticCurveTo(0,15,-9,10);c.quadraticCurveTo(-14,-2,0,-15);c.closePath();c.fill();c.stroke();
   }else if(kind==='cloud'){
-   c.fillStyle='#eef8ff';
-   c.beginPath();c.arc(-6,3,6.5,0,Math.PI*2);c.arc(2,0,8,0,Math.PI*2);c.arc(9,4,6,0,Math.PI*2);
-   c.fill();c.stroke();
+   c.fillStyle='#eef8ff';c.beginPath();c.arc(-6,3,6.5,0,Math.PI*2);c.arc(2,0,8,0,Math.PI*2);c.arc(9,4,6,0,Math.PI*2);c.fill();c.stroke();
   }
   c.restore();
  }
@@ -2848,60 +2935,31 @@ onlineUi();
   const dark=isDarkHex(bodyCol);
   const ink=dark?'#f4f8ff':'#102e53';
   const faceInk=dark?'#ffffff':'#102e53';
-
   c.save();
   c.translate(x,y);
   const k=size/118;
   c.scale(k,k);
-  c.lineJoin='round';
-  c.lineCap='round';
-
-  c.fillStyle=bodyCol;
-  c.strokeStyle=ink;
-  c.lineWidth=dark?3.4:2.8;
+  c.lineJoin='round';c.lineCap='round';
+  c.fillStyle=bodyCol;c.strokeStyle=ink;c.lineWidth=dark?3.4:2.8;
   c.beginPath();
-  c.moveTo(-53,34);
-  c.quadraticCurveTo(-57,31,-54,22);
-  c.lineTo(-44,-23);
-  c.quadraticCurveTo(-56,-28,-55,-39);
-  c.quadraticCurveTo(-54,-52,-42,-55);
-  c.quadraticCurveTo(-30,-58,-22,-46);
-  c.quadraticCurveTo(-12,-54,0,-54);
-  c.quadraticCurveTo(12,-54,22,-46);
-  c.quadraticCurveTo(30,-58,42,-55);
-  c.quadraticCurveTo(54,-52,55,-39);
-  c.quadraticCurveTo(56,-28,44,-23);
-  c.lineTo(54,22);
-  c.quadraticCurveTo(57,31,53,34);
-  c.quadraticCurveTo(31,53,0,54);
-  c.quadraticCurveTo(-31,53,-53,34);
-  c.closePath();
-  c.fill();
-  c.stroke();
-
+  c.moveTo(-53,34);c.quadraticCurveTo(-57,31,-54,22);c.lineTo(-44,-23);
+  c.quadraticCurveTo(-56,-28,-55,-39);c.quadraticCurveTo(-54,-52,-42,-55);
+  c.quadraticCurveTo(-30,-58,-22,-46);c.quadraticCurveTo(-12,-54,0,-54);
+  c.quadraticCurveTo(12,-54,22,-46);c.quadraticCurveTo(30,-58,42,-55);
+  c.quadraticCurveTo(54,-52,55,-39);c.quadraticCurveTo(56,-28,44,-23);
+  c.lineTo(54,22);c.quadraticCurveTo(57,31,53,34);c.quadraticCurveTo(31,53,0,54);
+  c.quadraticCurveTo(-31,53,-53,34);c.closePath();c.fill();c.stroke();
   drawOrnamentVector(c,dec||'moon',ink);
-
-  c.fillStyle=faceInk;
-  c.strokeStyle=faceInk;
-  c.beginPath();
-  c.arc(-16,-10,3.3,0,Math.PI*2);
-  c.arc(16,-10,3.3,0,Math.PI*2);
-  c.fill();
-  c.beginPath();
-  c.ellipse(0,-1,3.5,2.3,0,0,Math.PI*2);
-  c.fill();
+  c.fillStyle=faceInk;c.strokeStyle=faceInk;
+  c.beginPath();c.arc(-16,-10,3.3,0,Math.PI*2);c.arc(16,-10,3.3,0,Math.PI*2);c.fill();
+  c.beginPath();c.ellipse(0,-1,3.5,2.3,0,0,Math.PI*2);c.fill();
   c.lineWidth=2.2;
-  c.beginPath();
-  c.moveTo(0,1);c.lineTo(0,7);
-  c.moveTo(0,7);c.quadraticCurveTo(-3.5,10,-6.5,8);
-  c.moveTo(0,7);c.quadraticCurveTo(3.5,10,6.5,8);
-  c.stroke();
-
+  c.beginPath();c.moveTo(0,1);c.lineTo(0,7);c.moveTo(0,7);c.quadraticCurveTo(-3.5,10,-6.5,8);c.moveTo(0,7);c.quadraticCurveTo(3.5,10,6.5,8);c.stroke();
   c.restore();
  }
 
  /* --------------------------------------------------------------------------
-    セーブデータ読み取り
+    5. セーブデータ読み取り ＆ 睡眠レベルによる武器コスト上限増加
     -------------------------------------------------------------------------- */
  function readPlayerSaveData(){
   let bArr=typeof builds!=='undefined'?builds:null;
@@ -2914,7 +2972,7 @@ onlineUi();
    try{
     for(let i=0;i<localStorage.length;i++){
      const k=localStorage.key(i);
-     if(!k)continue;
+     if(!k||k===SLEEP_STORAGE_KEY)continue;
      const raw=localStorage.getItem(k);
      if(!raw||raw[0]!=='{')continue;
      const obj=JSON.parse(raw);
@@ -2938,8 +2996,331 @@ onlineUi();
   };
  }
 
+ function syncCostBonusToGame(){
+  const prof=loadSleepProfile();
+  const bonus=getSleepCostBonus(prof);
+  const baseMax=10;
+  const newMax=baseMax+bonus;
+
+  // グローバル変数としてコスト上限が公開されている場合は直接反映
+  ['maxCost','costLimit','MAX_COST','buildCostLimit'].forEach(varName=>{
+   try{
+    if(typeof window[varName]==='number'){
+     window[varName]=Math.max(window[varName],newMax);
+    }
+   }catch(_){}
+  });
+
+  // 装備画面に睡眠レベル・コスト上限ボーナスバッジを表示
+  const equipEl=getEl('equip');
+  if(!equipEl)return;
+  let badge=getEl('saEquipSleepBadge');
+  if(!badge){
+   badge=document.createElement('div');
+   badge.id='saEquipSleepBadge';
+   const targetBar=equipEl.querySelector('.titlebar, .bar, h2, div');
+   if(targetBar&&targetBar.parentElement){
+    targetBar.insertAdjacentElement('afterend',badge);
+   }else{
+    equipEl.prepend(badge);
+   }
+  }
+  badge.innerHTML=`💤 ${escapeHtml(prof.nickname)}（睡眠Lv.${prof.level}）｜ 武器コスト上限 <strong>+${bonus}</strong>（最大 ${newMax}）`;
+ }
+
+ function escapeHtml(str){
+  return String(str||'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+ }
+
+ // 装備画面でのコスト上限判定を睡眠レベルボーナス分拡張（localStorageセーブ経由でも上限拡張）
+ (function hookEquipCostExpansion(){
+  const origSetItem=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,val){
+   if(this===localStorage&&key!==SLEEP_STORAGE_KEY&&typeof val==='string'&&val[0]==='{'){
+    try{
+     const obj=JSON.parse(val);
+     if(obj&&Array.isArray(obj.builds)){
+      const bonus=getSleepCostBonus();
+      if(typeof obj.maxCost==='number')obj.maxCost=Math.max(obj.maxCost,10+bonus);
+      val=JSON.stringify(obj);
+     }
+    }catch(_){}
+   }
+   return origSetItem.call(this,key,val);
+  };
+ })();
+
  /* --------------------------------------------------------------------------
-    スマホ全画面切替 ＋ トレーニング（バランスタイプ・攻撃タイプ・防御タイプ）
+    6. 睡眠測定画面（#sleepScreen）＆ ホームメニュー導線
+    -------------------------------------------------------------------------- */
+ let sleepTimerInterval=null;
+
+ function buildSleepScreen(){
+  if(getEl('sleepScreen'))return;
+  const sec=document.createElement('section');
+  sec.id='sleepScreen';
+  sec.className='screen';
+  sec.innerHTML=`
+   <div class="sa-sleep-card">
+    <div class="sa-sleep-header">
+     <h2 style="margin:0;font-size:20px">💤 睡眠測定 ＆ ステータス</h2>
+     <button type="button" class="sa-sleep-btn" id="saSleepBackBtn">← メニューへ戻る</button>
+    </div>
+
+    <div class="sa-sleep-row">
+     <label style="font-size:13px;font-weight:700">ニックネーム：</label>
+     <input type="text" id="saSleepNicknameInput" class="sa-sleep-input" maxlength="14" placeholder="名前を入力">
+     <button type="button" class="sa-sleep-btn" id="saSleepSaveNameBtn">名前を保存</button>
+    </div>
+
+    <div class="sa-sleep-grid">
+     <div class="sa-sleep-stat"><small>睡眠レベル</small><strong id="saSleepLvVal">Lv.1</strong></div>
+     <div class="sa-sleep-stat"><small>武器コスト上限ボーナス</small><strong id="saSleepCostVal">+0</strong></div>
+     <div class="sa-sleep-stat"><small>最新睡眠スコア</small><strong id="saSleepScoreVal">80点</strong></div>
+     <div class="sa-sleep-stat"><small>次のレベルまで</small><strong id="saSleepNextXpVal">100 XP</strong></div>
+    </div>
+   </div>
+
+   <div class="sa-sleep-card">
+    <h3 style="margin:0 0 8px;font-size:16px">🌙 睡眠を計測する</h3>
+    <p id="saSleepMeasureStatus" style="margin:0 0 10px;font-size:13px;color:#bfe2ff">「おやすみ計測開始」を押して眠り、起きたら「起床して測定完了」を押してください。</p>
+    <div id="saSleepClock" style="font-size:26px;font-weight:900;letter-spacing:2px;color:#ffe66d;margin:8px 0">00:00:00</div>
+    <div class="sa-sleep-row">
+     <button type="button" class="sa-sleep-btn green" id="saSleepStartBtn">🌙 おやすみ計測開始</button>
+     <button type="button" class="sa-sleep-btn gold" id="saSleepStopBtn" style="display:none">☀️ 起床して測定完了</button>
+     <button type="button" class="sa-sleep-btn" id="saSleepQuickDemoBtn">⚡ 7.5時間睡眠を記録（テスト）</button>
+    </div>
+   </div>
+
+   <div class="sa-sleep-card">
+    <h3 style="margin:0 0 8px;font-size:15px">📋 最近の睡眠記録</h3>
+    <div id="saSleepHistoryList" style="font-size:12px;color:#cfe8ff;line-height:1.7">まだ記録がありません</div>
+   </div>
+  `;
+  document.body.appendChild(sec);
+
+  getEl('saSleepBackBtn').onclick=()=>{
+   playSfx('decide');
+   switchScreen('home');
+  };
+
+  getEl('saSleepSaveNameBtn').onclick=()=>{
+   const p=loadSleepProfile();
+   const v=(getEl('saSleepNicknameInput').value||'').trim();
+   p.nickname=v||'プレイヤー';
+   saveSleepProfile(p);
+   playSfx('decide');
+   renderSleepScreen();
+  };
+
+  getEl('saSleepStartBtn').onclick=()=>{
+   const p=loadSleepProfile();
+   p.measuringStart=Date.now();
+   saveSleepProfile(p);
+   playSfx('decide');
+   renderSleepScreen();
+  };
+
+  getEl('saSleepStopBtn').onclick=()=>{
+   const p=loadSleepProfile();
+   if(!p.measuringStart)return;
+   const elapsedSec=Math.max(1,Math.floor((Date.now()-p.measuringStart)/1000));
+   const hours=Math.max(0.1,+(elapsedSec/3600).toFixed(2));
+   // 実時間に応じたスコア算出（短時間テストでも最低65点＋経験値獲得）
+   const score=Math.min(100,Math.max(65,Math.round(65+Math.min(35,elapsedSec/10))));
+   applySleepRecord(p,hours,score);
+  };
+
+  getEl('saSleepQuickDemoBtn').onclick=()=>{
+   const p=loadSleepProfile();
+   const score=85+Math.floor(Math.random()*16);
+   applySleepRecord(p,7.5,score);
+  };
+ }
+
+ function applySleepRecord(p,hours,score){
+  p.measuringStart=null;
+  p.lastScore=score;
+  p.totalHours=+(Number(p.totalHours||0)+hours).toFixed(1);
+  const gainedXp=Math.round(score*1.2);
+  p.xp=(Number(p.xp)||0)+gainedXp;
+  while(p.xp>=100){
+   p.xp-=100;
+   p.level=(Number(p.level)||1)+1;
+  }
+  const now=new Date();
+  const label=`${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} ｜ ${hours}時間 ｜ スコア ${score}点（+${gainedXp}XP）`;
+  p.history=[label,...(p.history||[])].slice(0,6);
+  saveSleepProfile(p);
+  playSfx('restore');
+  renderSleepScreen();
+ }
+
+ function formatDuration(ms){
+  const totalSec=Math.max(0,Math.floor(ms/1000));
+  const h=String(Math.floor(totalSec/3600)).padStart(2,'0');
+  const m=String(Math.floor((totalSec%3600)/60)).padStart(2,'0');
+  const s=String(totalSec%60).padStart(2,'0');
+  return `${h}:${m}:${s}`;
+ }
+
+ function renderSleepScreen(){
+  buildSleepScreen();
+  const p=loadSleepProfile();
+  const bonus=getSleepCostBonus(p);
+
+  const nameInput=getEl('saSleepNicknameInput');
+  if(nameInput&&document.activeElement!==nameInput)nameInput.value=p.nickname;
+  if(getEl('saSleepLvVal'))getEl('saSleepLvVal').textContent=`Lv.${p.level}`;
+  if(getEl('saSleepCostVal'))getEl('saSleepCostVal').textContent=`+${bonus}（最大 ${10+bonus}）`;
+  if(getEl('saSleepScoreVal'))getEl('saSleepScoreVal').textContent=`${p.lastScore}点`;
+  if(getEl('saSleepNextXpVal'))getEl('saSleepNextXpVal').textContent=`${100-(p.xp%100)} XP`;
+
+  const isMeasuring=!!p.measuringStart;
+  if(getEl('saSleepStartBtn'))getEl('saSleepStartBtn').style.display=isMeasuring?'none':'inline-block';
+  if(getEl('saSleepStopBtn'))getEl('saSleepStopBtn').style.display=isMeasuring?'inline-block':'none';
+  if(getEl('saSleepMeasureStatus')){
+   getEl('saSleepMeasureStatus').textContent=isMeasuring
+    ?'計測中... おやすみなさい。起きたら「起床して測定完了」を押してください。'
+    :'「おやすみ計測開始」を押して眠り、起きたら「起床して測定完了」を押してください。';
+  }
+
+  if(sleepTimerInterval){clearInterval(sleepTimerInterval);sleepTimerInterval=null;}
+  if(isMeasuring){
+   const tick=()=>{
+    const cur=loadSleepProfile();
+    if(cur.measuringStart&&getEl('saSleepClock')){
+     getEl('saSleepClock').textContent=formatDuration(Date.now()-cur.measuringStart);
+    }
+   };
+   tick();
+   sleepTimerInterval=setInterval(tick,500);
+  }else if(getEl('saSleepClock')){
+   getEl('saSleepClock').textContent='00:00:00';
+  }
+
+  const histEl=getEl('saSleepHistoryList');
+  if(histEl){
+   histEl.innerHTML=(p.history&&p.history.length)
+    ?p.history.map(item=>`<div>・${escapeHtml(item)}</div>`).join('')
+    :'まだ記録がありません';
+  }
+  syncCostBonusToGame();
+ }
+
+ function injectSleepButtonToHome(){
+  const homeEl=getEl('home');
+  if(!homeEl||getEl('homeSleepMeasureBtn'))return;
+  const sampleBtn=homeEl.querySelector('button');
+  if(!sampleBtn||!sampleBtn.parentElement)return;
+  const btn=document.createElement('button');
+  btn.id='homeSleepMeasureBtn';
+  btn.type='button';
+  btn.className=sampleBtn.className;
+  btn.textContent='💤 睡眠測定';
+  btn.onclick=()=>{
+   playSfx('decide');
+   switchScreen('sleepScreen');
+   renderSleepScreen();
+  };
+  sampleBtn.parentElement.appendChild(btn);
+ }
+
+ /* --------------------------------------------------------------------------
+    7. バトル中のキャラ頭上へのニックネーム描画（Canvas座標自動追従）
+    -------------------------------------------------------------------------- */
+ (function installOverheadNameRenderer(){
+  const proto=CanvasRenderingContext2D.prototype;
+  if(proto.__saNameHooked)return;
+  proto.__saNameHooked=true;
+
+  let trackedLeft={x:200,y:290};
+  let trackedRight={x:760,y:290};
+  let frameEyes=[];
+  let drawScheduled=false;
+
+  function drawOverheadBadge(ctx,x,y,label,isPlayer){
+   const text=String(label||'').trim();
+   if(!text)return;
+   ctx.save();
+   ctx.setTransform(1,0,0,1,0,0);
+   const cw=ctx.canvas.width||960;
+   const ch=ctx.canvas.height||440;
+   const px=Math.max(55,Math.min(cw-55,x));
+   const py=Math.max(24,Math.min(ch-16,y-58));
+
+   ctx.font='bold 13px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+   const tw=ctx.measureText(text).width;
+   const padX=8,boxW=tw+padX*2,boxH=22;
+
+   ctx.fillStyle=isPlayer?'rgba(10,36,72,0.86)':'rgba(64,18,28,0.86)';
+   ctx.strokeStyle=isPlayer?'#63c5ff':'#ff8a8a';
+   ctx.lineWidth=1.5;
+   ctx.beginPath();
+   if(ctx.roundRect)ctx.roundRect(px-boxW/2,py-boxH/2,boxW,boxH,6);
+   else ctx.rect(px-boxW/2,py-boxH/2,boxW,boxH);
+   ctx.fill();
+   ctx.stroke();
+
+   ctx.fillStyle=isPlayer?'#ffffff':'#ffe680';
+   ctx.textAlign='center';
+   ctx.textBaseline='middle';
+   ctx.fillText(text,px,py+0.5);
+   ctx.restore();
+  }
+
+  const origArc=proto.arc;
+  proto.arc=function(x,y,r,...rest){
+   // sprite() 内の左目 arc(-16, -10, 3.3, ...) を検出してキャラのスクリーン座標を取得
+   if(this.canvas&&this.canvas.id==='arena'&&x===-16&&y===-10&&Math.abs(r-3.3)<0.05){
+    try{
+     const m=this.getTransform();
+     const sx=m.e,sy=m.f;
+     if(Number.isFinite(sx)&&Number.isFinite(sy)){
+      if(!frameEyes.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
+       frameEyes.push({x:sx,y:sy});
+      }
+      if(!drawScheduled){
+       drawScheduled=true;
+       const canvasRef=this.canvas;
+       requestAnimationFrame(()=>{
+        drawScheduled=false;
+        const pts=frameEyes.slice();
+        frameEyes=[];
+        if(!pts.length||!getEl('battle')?.classList.contains('on'))return;
+
+        const c=canvasRef.getContext('2d');
+        const myProf=loadSleepProfile();
+        const myLabel=`${myProf.nickname} (Lv.${myProf.level})`;
+        const oppName=currentOpponentProfile?.name||'CPU';
+        const oppLv=currentOpponentProfile?.level;
+        const oppLabel=oppLv?`${oppName} (Lv.${oppLv})`:oppName;
+
+        if(pts.length>=2){
+         // 前フレーム位置との距離で1P・2Pを安定追跡（すれ違い時も入れ替わらない）
+         const d00=Math.hypot(pts[0].x-trackedLeft.x,pts[0].y-trackedLeft.y)+Math.hypot(pts[1].x-trackedRight.x,pts[1].y-trackedRight.y);
+         const d01=Math.hypot(pts[0].x-trackedRight.x,pts[0].y-trackedRight.y)+Math.hypot(pts[1].x-trackedLeft.x,pts[1].y-trackedLeft.y);
+         if(d00<=d01){
+          trackedLeft=pts[0];trackedRight=pts[1];
+         }else{
+          trackedLeft=pts[1];trackedRight=pts[0];
+         }
+         drawOverheadBadge(c,trackedLeft.x,trackedLeft.y,myLabel,true);
+         drawOverheadBadge(c,trackedRight.x,trackedRight.y,oppLabel,false);
+        }else{
+         drawOverheadBadge(c,pts[0].x,pts[0].y,myLabel,true);
+        }
+       });
+      }
+     }
+    }catch(_){}
+   }
+   return origArc.call(this,x,y,r,...rest);
+  };
+ })();
+
+ /* --------------------------------------------------------------------------
+    8. スマホ全画面切替 ＋ トレーニング（バランス・攻撃・防御）
     -------------------------------------------------------------------------- */
  function enterBattleFullscreen(){
   const el=getEl('battle');
@@ -2963,13 +3344,9 @@ onlineUi();
 
  function applyTrainingAiStyle(fighter){
   if(!fighter)return;
-  if(trainingStyle==='offense'){
-   fighter.aiStyle='rush';
-  }else if(trainingStyle==='defense'){
-   fighter.aiStyle='guard';
-  }else{
-   fighter.aiStyle='counter';
-  }
+  if(trainingStyle==='offense')fighter.aiStyle='rush';
+  else if(trainingStyle==='defense')fighter.aiStyle='guard';
+  else fighter.aiStyle='counter';
   fighter.aiSwitchAt=999999;
  }
 
@@ -2982,41 +3359,6 @@ onlineUi();
  }
 
  function resetTrainingSession(){
-  if(typeof battle!=='undefined'&&battle&&battle.a&&battle.b){
-   const save=readPlayerSaveData();
-   const dObj=typeof defs!=='undefined'?defs:{};
-
-   const pItems=(save.builds[save.buildIndex]||[]).map(it=>{
-    const bonus=(save.upgrades[it.type]||0)*5;
-    const mhp=(dObj[it.type]?.hp||24)+bonus;
-    return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-   });
-   const eItems=typeof cpuItems==='function'
-    ?cpuItems('adaptive',battle.level||0).map(it=>({...it,hp:it.maxHp,cool:0,terrainCool:0}))
-    :[];
-
-   battle.a.x=160;battle.a.y=290;battle.a.vx=0;battle.a.vy=0;
-   battle.a.hp=battle.a.maxHp||100;battle.a.items=pItems;
-   battle.a.initialItems=pItems.map(i=>({...i}));
-   battle.a.cool=0;battle.a.stun=0;battle.a.stunMeter=0;battle.a.clashCool=0;
-
-   battle.b.x=800;battle.b.y=290;battle.b.vx=0;battle.b.vy=0;
-   battle.b.hp=battle.b.maxHp||100;battle.b.items=eItems;
-   battle.b.initialItems=eItems.map(i=>({...i}));
-   battle.b.cool=0;battle.b.stun=0;battle.b.stunMeter=0;battle.b.clashCool=0;
-   applyTrainingAiStyle(battle.b);
-
-   battle.time=0;
-   battle.powerup=null;
-   battle.bullets=[];
-   battle.effects=[];
-   battle.particles=[];
-   if(typeof initTerrain==='function'){try{initTerrain(battle);}catch(_){}}
-   playSfx('restore');
-   return;
-  }
-
-  // クロージャ内の場合は終了ボタン経由でトレーニング再開始
   const quitBtn=Array.from(getEl('battle')?.querySelectorAll('button')||[])
    .find(b=>/終了|戻る|やめる|quit|back/i.test((b.textContent||'')+' '+(b.id||'')));
   if(quitBtn){
@@ -3060,23 +3402,29 @@ onlineUi();
   getEl('trainingAiSelect').value=trainingStyle;
   getEl('trainingAiSelect').onchange=e=>{
    trainingStyle=e.target.value;
-   if(typeof battle!=='undefined'&&battle?.b){
-    applyTrainingAiStyle(battle.b);
-   }
+   if(typeof battle!=='undefined'&&battle?.b)applyTrainingAiStyle(battle.b);
    playSfx('cursor');
   };
   getEl('trainingResetBtn').onclick=resetTrainingSession;
  })();
 
+ const origMathRandom=Math.random;
+ Math.random=function(){
+  const r=origMathRandom();
+  if(isTrainingActive&&getEl('battle')?.classList.contains('on')){
+   if(typeof battle!=='undefined'&&battle?.b)applyTrainingAiStyle(battle.b);
+   if(trainingStyle==='offense')return r*0.65;
+   if(trainingStyle==='defense')return Math.min(0.9999,0.35+r*0.65);
+  }
+  return r;
+ };
+
  /* --------------------------------------------------------------------------
-    非同期ゴースト対戦（Firebase Realtime Database レベルで連動）
-    - 「部屋を作る」「部屋に入る」は一切干渉しない
-    - ランダム対戦ボタンを押した時のみ、自分の装備を ghosts/{uid} に上げ、
-      ネット上の装備プールからランダムで1体を仮想ゲストとして参戦させる
+    9. 非同期ゴースト対戦（ネット装備アップロード ＋ 「決まったよ！」演出）
     -------------------------------------------------------------------------- */
  const ASYNC_FALLBACK_GHOSTS=[
   {
-   uid:'ghost_knight',name:'ナイトゴースト',color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
+   uid:'ghost_knight',name:'ナイトスリーパー',level:3,color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
    items:[
     {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
     {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
@@ -3084,14 +3432,14 @@ onlineUi();
    ]
   },
   {
-   uid:'ghost_berserk',name:'ブレイズゴースト',color:'#f5a09e',orn:'flame',hp:100,maxHp:100,
+   uid:'ghost_berserk',name:'ブレイズドリーマー',level:5,color:'#f5a09e',orn:'flame',hp:100,maxHp:100,
    items:[
     {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
     {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
    ]
   },
   {
-   uid:'ghost_ranger',name:'ムーンガンナー',color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
+   uid:'ghost_ranger',name:'ムーンウォーカー',level:2,color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
    items:[
     {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
     {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
@@ -3105,13 +3453,12 @@ onlineUi();
  let latestHostSnapshot=null;
 
  function stopGhostSimulation(){
-  if(activeGhostSimTimer){
-   clearInterval(activeGhostSimTimer);
-   activeGhostSimTimer=null;
-  }
+  if(activeGhostSimTimer){clearInterval(activeGhostSimTimer);activeGhostSimTimer=null;}
   activeGhostRoomCode=null;
   latestHostSnapshot=null;
   asyncRandomActive=false;
+  const oldBanner=getEl('saMatchFoundBanner');
+  if(oldBanner)oldBanner.remove();
  }
 
  function getClientSlotId(){
@@ -3126,15 +3473,14 @@ onlineUi();
  function getFirebaseDatabaseInstance(){
   if(typeof onlineDb!=='undefined'&&onlineDb)return onlineDb;
   try{
-   if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database){
-    return firebase.database();
-   }
+   if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database)return firebase.database();
   }catch(_){}
   return null;
  }
 
  function buildLocalPlayerGhostPayload(){
   const save=readPlayerSaveData();
+  const sleepProf=loadSleepProfile();
   const dObj=typeof defs!=='undefined'?defs:{};
   const items=(save.builds[save.buildIndex]||[]).map(it=>{
    const bonus=(save.upgrades[it.type]||0)*5;
@@ -3142,7 +3488,17 @@ onlineUi();
    return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
   });
   const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-  return {uid,items,color:save.color,orn:save.orn,hp:100,maxHp:100,updatedAt:Date.now()};
+  return {
+   uid,
+   name:sleepProf.nickname||'プレイヤー',
+   level:sleepProf.level||1,
+   items,
+   color:save.color,
+   orn:save.orn,
+   hp:100,
+   maxHp:100,
+   updatedAt:Date.now()
+  };
  }
 
  async function uploadGhostToFirebase(db,customPayload){
@@ -3150,9 +3506,12 @@ onlineUi();
   const payload=customPayload||buildLocalPlayerGhostPayload();
   if(!payload.items||!payload.items.length)return;
   const uid=payload.uid||getClientSlotId();
+  const sleepProf=loadSleepProfile();
   try{
    await db.ref('ghosts/'+uid).set({
     uid,
+    name:payload.name||sleepProf.nickname||'プレイヤー',
+    level:payload.level||sleepProf.level||1,
     items:payload.items,
     color:payload.color||'#ffffff',
     orn:payload.orn||'moon',
@@ -3176,12 +3535,42 @@ onlineUi();
      .map(([k,g])=>({...g,uid:g.uid||k}));
     const others=excludeUid?all.filter(g=>g.uid!==excludeUid):all;
     const pool=others.length?others:all;
-    if(pool.length){
-     return pool[Math.floor(Math.random()*pool.length)];
-    }
+    if(pool.length)return pool[Math.floor(Math.random()*pool.length)];
    }catch(_){}
   }
   return ASYNC_FALLBACK_GHOSTS[Math.floor(Math.random()*ASYNC_FALLBACK_GHOSTS.length)];
+ }
+
+ function showOpponentDecidedEffect(ghost){
+  const overlay=getEl('onlineOverlay');
+  if(!overlay)return;
+  let banner=getEl('saMatchFoundBanner');
+  if(banner)banner.remove();
+
+  banner=document.createElement('div');
+  banner.id='saMatchFoundBanner';
+  const oppName=ghost.name||'ゴーストファイター';
+  const oppLv=ghost.level||1;
+  const itemCount=(ghost.items||[]).length;
+  banner.innerHTML=`
+   <div style="font-size:13px;color:#ffe66d;font-weight:900;letter-spacing:2px;margin-bottom:6px">✨ 対戦相手が決まったよ！ ✨</div>
+   <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+    <canvas id="saFoundGhostCanvas" width="56" height="56" style="background:#071326;border:2px solid #ffe66d;border-radius:10px"></canvas>
+    <div style="text-align:left">
+     <div style="font-size:17px;font-weight:900">${escapeHtml(oppName)}</div>
+     <div style="font-size:12px;color:#bfe2ff">睡眠Lv.${oppLv} ／ 装備パーツ ${itemCount}個</div>
+    </div>
+   </div>
+  `;
+  const panel=overlay.querySelector('.panel,.card,.box,div')||overlay;
+  panel.appendChild(banner);
+
+  const cv=getEl('saFoundGhostCanvas');
+  if(cv){
+   const c=cv.getContext('2d');
+   drawMiniSprite(c,28,33,42,ghost.color||'#d5e2e8',ghost.orn||'moon');
+  }
+  playSfx('found');
  }
 
  function startVirtualGuestLoop(db,roomCode,ghost){
@@ -3189,22 +3578,23 @@ onlineUi();
   asyncRandomActive=true;
   activeGhostRoomCode=roomCode;
 
+  currentOpponentProfile={
+   name:ghost.name||'ゴースト',
+   level:ghost.level||1
+  };
+
   const ghostState={
    uid:ghost.uid||'ghost_op',
    name:ghost.name||'ゴースト',
+   level:ghost.level||1,
    color:ghost.color||'#d5e2e8',
    orn:ghost.orn||'moon',
    items:(ghost.items||[]).map(it=>({...it,hp:it.maxHp||it.hp||24,maxHp:it.maxHp||it.hp||24})),
-   x:800,
-   y:290,
-   vx:0,
-   vy:0,
-   hp:ghost.maxHp||100,
-   maxHp:ghost.maxHp||100,
+   x:800,y:290,vx:0,vy:0,
+   hp:ghost.maxHp||100,maxHp:ghost.maxHp||100,
    ready:true
   };
 
-  // 1. 仮想ゲストを部屋に参加させる（元々のオンライン対戦の開始トリガーを発火）
   try{
    db.ref('rooms/'+roomCode).update({
     guest:ghostState,
@@ -3214,7 +3604,6 @@ onlineUi();
    }).catch(()=>{});
   }catch(_){}
 
-  // 2. バトル中の仮想ゲストの移動・攻撃同期（部屋が存在する間のみ動作）
   let t=0;
   activeGhostSimTimer=setInterval(()=>{
    if(!asyncRandomActive||activeGhostRoomCode!==roomCode){
@@ -3228,7 +3617,6 @@ onlineUi();
    const dir=dx===0?0:(dx>0?1:-1);
    const dist=Math.abs(dx);
 
-   // 相手に向かって間合いを詰め、時折ジャンプ・ステップする
    const desiredSpeed=dist>140?dir*210:(Math.sin(t*3.2)*120);
    ghostState.vx=desiredSpeed;
    ghostState.x=Math.max(90,Math.min(870,ghostState.x+ghostState.vx*0.08));
@@ -3238,36 +3626,24 @@ onlineUi();
    }
    ghostState.vy+=980*0.08;
    ghostState.y+=ghostState.vy*0.08;
-   if(ghostState.y>=290){
-    ghostState.y=290;
-    ghostState.vy=0;
-   }
+   if(ghostState.y>=290){ghostState.y=290;ghostState.vy=0;}
 
-   // グローバルスコープに battle が見えている場合は battle.b の装備も同期
-   if(typeof battle!=='undefined'&&battle&&battle.b){
-    if(!battle.b.__ghostApplied){
-     battle.b.__ghostApplied=true;
-     battle.b.items=ghostState.items.map(it=>({...it}));
-     battle.b.initialItems=ghostState.items.map(it=>({...it}));
-     battle.b.color=ghostState.color;
-     battle.b.orn=ghostState.orn;
-    }
+   if(typeof battle!=='undefined'&&battle&&battle.b&&!battle.b.__ghostApplied){
+    battle.b.__ghostApplied=true;
+    battle.b.items=ghostState.items.map(it=>({...it}));
+    battle.b.initialItems=ghostState.items.map(it=>({...it}));
+    battle.b.color=ghostState.color;
+    battle.b.orn=ghostState.orn;
    }
 
    try{
     db.ref('rooms/'+roomCode+'/guest').update({
-     x:ghostState.x,
-     y:ghostState.y,
-     vx:ghostState.vx,
-     vy:ghostState.vy,
-     updatedAt:Date.now()
+     x:ghostState.x,y:ghostState.y,vx:ghostState.vx,vy:ghostState.vy,updatedAt:Date.now()
     }).catch(()=>{});
    }catch(_){}
   },80);
  }
 
- // Firebase Realtime Database の Reference メソッドをフックして
- // ランダム対戦モード時のみ、自分の装備を ghosts に上げ、待機中の部屋へ即座に仮想ゲストを参加させる
  function installFirebaseAsyncInterceptor(){
   if(window.__saFbHooked)return;
   if(typeof firebase==='undefined'||!firebase?.database?.Reference?.prototype)return;
@@ -3285,7 +3661,6 @@ onlineUi();
    return m?m[1]:null;
   }
 
-  // ランダム対戦検索時に古い待機部屋を拾わないようにする
   RefProto.get=function(...args){
    const p=String(this?.path?.toString?.()||'');
    if(asyncRandomActive&&(p.endsWith('/rooms')||p==='rooms')){
@@ -3313,13 +3688,27 @@ onlineUi();
      if(Array.isArray(hostObj.items)){
       const db=getFirebaseDatabaseInstance();
       const myUid=hostObj.uid||getClientSlotId();
-      uploadGhostToFirebase(db,hostObj);
+      const sleepProf=loadSleepProfile();
+      uploadGhostToFirebase(db,{...hostObj,name:sleepProf.nickname,level:sleepProf.level});
+
+      // 1. 「対戦相手を探しています...」表示
+      const statusEl=getEl('onlineStatus')||getEl('onlineMsg')||getEl('onlineLog')||getEl('onlineOverlay')?.querySelector('[role="status"]');
+      if(statusEl)statusEl.textContent='対戦相手を探しています...';
+
       setTimeout(async()=>{
        if(!asyncRandomActive)return;
        const ghost=await pickRandomGhostFromFirebase(db,myUid);
-       if(asyncRandomActive&&db){
-        startVirtualGuestLoop(db,code,ghost);
-       }
+       if(!asyncRandomActive)return;
+
+       // 2. 「対戦相手が決まったよ！」演出を表示してからバトル開始
+       if(statusEl)statusEl.textContent='対戦相手が決まったよ！';
+       showOpponentDecidedEffect(ghost);
+
+       setTimeout(()=>{
+        if(asyncRandomActive&&db){
+         startVirtualGuestLoop(db,code,ghost);
+        }
+       },1050);
       },550);
      }
     }
@@ -3340,7 +3729,6 @@ onlineUi();
   };
  }
 
- // Firebase SDK が後から初期化される場合もカバー
  installFirebaseAsyncInterceptor();
  setTimeout(installFirebaseAsyncInterceptor,500);
 
@@ -3351,40 +3739,41 @@ onlineUi();
   return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
  }
 
- // クリックイベント（キャプチャフェーズで状態をセットし、元のボタン処理はそのまま通す）
  document.addEventListener('click',e=>{
   const btn=e.target?.closest('button');
   if(!btn)return;
 
-  // 1. ホーム画面でのモード選択追跡
   if(btn.closest('#home')){
    const label=(btn.textContent||'')+' '+(btn.id||'');
    isTrainingActive=/トレーニング|training/i.test(label);
+   if(!/オンライン|online/i.test(label)){
+    currentOpponentProfile={name:isTrainingActive?'トレーニングCPU':'CPU',level:null};
+   }
    if(btn.id==='homeOnline'||/オンライン|online/i.test(label)){
     installFirebaseAsyncInterceptor();
     uploadGhostToFirebase(getFirebaseDatabaseInstance());
+   }
+   if(/装備|equip/i.test(label)){
+    setTimeout(syncCostBonusToGame,50);
    }
    setTimeout(updateTrainingBarVisibility,80);
    setTimeout(updateTrainingBarVisibility,250);
   }
 
-  // 2. オンラインパネル内の操作判別
   if(btn.closest('#onlineOverlay')){
    installFirebaseAsyncInterceptor();
    if(isRoomOrCloseButton(btn)){
-    // 部屋作成・参加・閉じるの場合は非同期ランダムフラグをOFFにする
     if(!/閉|close|cancel|キャンセル|copy|コピー/i.test((btn.textContent||'')+' '+(btn.id||''))){
      stopGhostSimulation();
+     currentOpponentProfile={name:'ライバル',level:null};
     }
    }else{
-    // ランダム対戦ボタンが押された：非同期ゴースト対戦モードを有効化し、元のオンラインUI・マッチング処理をそのまま実行！
     isTrainingActive=false;
     asyncRandomActive=true;
     uploadGhostToFirebase(getFirebaseDatabaseInstance());
    }
   }
 
-  // 3. バトル終了ボタンで仮想ゲスト・全画面を終了
   if(btn.closest('#battle')&&/終了|戻る|やめる|quit|back/i.test((btn.textContent||'')+' '+(btn.id||''))){
    stopGhostSimulation();
    exitBattleFullscreen();
@@ -3392,76 +3781,32 @@ onlineUi();
  },true);
 
  /* --------------------------------------------------------------------------
-    トレーニングAIの行動バイアス（攻撃タイプ / 防御タイプ / バランスタイプ）
+    10. 画面切り替え ＆ タイトル画面（選択肢は「はじめる」「せってい」のみ）
     -------------------------------------------------------------------------- */
- const origMathRandom=Math.random;
- Math.random=function(){
-  const r=origMathRandom();
-  if(isTrainingActive&&getEl('battle')?.classList.contains('on')){
-   if(typeof battle!=='undefined'&&battle?.b){
-    applyTrainingAiStyle(battle.b);
-   }
-   if(trainingStyle==='offense'){
-    // 攻撃行動・前進判定を引きやすくする
-    return r*0.65;
-   }else if(trainingStyle==='defense'){
-    // 防御・回避判定を引きやすくする
-    return Math.min(0.9999,0.35+r*0.65);
-   }
-  }
-  return r;
- };
+ function switchScreen(targetId){
+  if(targetId!=='battle')exitBattleFullscreen();
 
- /* --------------------------------------------------------------------------
-    タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ
-    -------------------------------------------------------------------------- */
- function triggerTitleAction(actionType){
-  const titleEl=getEl('title');
-  const homeEl=getEl('home');
-  const optionsEl=getEl('options');
-
-  if(actionType==='start'){
-   if(typeof go==='function'){
-    try{go('home');}catch(_){}
-   }
-   if(!homeEl?.classList.contains('on')){
-    const origStartBtn=Array.from(titleEl?.querySelectorAll('button')||[])
-     .find(b=>!b.closest('.dq-title-wrap')&&!/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
-    if(origStartBtn){
-     try{origStartBtn.click();}catch(_){}
-    }
-   }
-   if(!homeEl?.classList.contains('on')){
-    document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id==='home'));
-   }
-  }else if(actionType==='options'){
-   if(typeof go==='function'){
-    try{go('options');}catch(_){}
-   }
-   if(!optionsEl?.classList.contains('on')){
-    const titleOptBtn=Array.from(titleEl?.querySelectorAll('button')||[])
-     .find(b=>!b.closest('.dq-title-wrap')&&/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
-    if(titleOptBtn){
-     try{titleOptBtn.click();}catch(_){}
-    }else{
-     // 元のタイトル画面に設定ボタンが無い場合は一度ホームを経由して設定画面を開く
-     const origStartBtn=Array.from(titleEl?.querySelectorAll('button')||[])
-      .find(b=>!b.closest('.dq-title-wrap'));
-     if(origStartBtn){try{origStartBtn.click();}catch(_){}}
-     const homeOptBtn=getEl('homeOptions')||Array.from(homeEl?.querySelectorAll('button')||[])
-      .find(b=>/設定|せってい|option/i.test((b.textContent||'')+' '+(b.id||'')));
-     if(homeOptBtn){try{homeOptBtn.click();}catch(_){}}
-    }
-   }
-   if(!optionsEl?.classList.contains('on')){
-    document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el.id==='options'));
-   }
+  const targetEl=getEl(targetId);
+  if(targetEl){
+   document.querySelectorAll('.screen').forEach(el=>{
+    el.classList.toggle('on',el.id===targetId);
+   });
   }
+
+  if(typeof go==='function'&&targetId!=='sleepScreen'){
+   try{go(targetId);}catch(_){}
+  }
+
+  if(targetId==='title')renderDqTitleScreen();
+  if(targetId==='home')injectSleepButtonToHome();
+  if(targetId==='equip')syncCostBonusToGame();
+  if(targetId==='sleepScreen')renderSleepScreen();
+  setTimeout(updateTrainingBarVisibility,50);
  }
 
  const DQ_TITLE_COMMANDS=[
-  {label:'はじめる',action:()=>triggerTitleAction('start')},
-  {label:'せってい',action:()=>triggerTitleAction('options')}
+  {label:'はじめる',action:()=>switchScreen('home')},
+  {label:'せってい',action:()=>switchScreen('options')}
  ];
 
  function drawDqTitleEmblem(){
@@ -3568,7 +3913,10 @@ onlineUi();
   }
  });
 
- // 初期表示
+ // 初期化実行
+ buildSleepScreen();
+ injectSleepButtonToHome();
+ syncCostBonusToGame();
  renderDqTitleScreen();
 })();
 </script>
