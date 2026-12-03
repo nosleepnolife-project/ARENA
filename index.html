@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 統合アップデート
+   SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 × リアルタイムオンライン対戦
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV11Applied)return;
- window.__saFullPatchV11Applied=true;
+ if(window.__saFullPatchV12Applied)return;
+ window.__saFullPatchV12Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2598,10 +2598,13 @@ onlineUi();
  let isTrainingActive=false;
  let dqTitleIndex=0;
 
- // 非同期対戦の進行状態
- let matchedGhostOpponent=null;
- let selectedAsyncBuildIndex=0;
- let activeAsyncBattleConfig=null;
+ // オンライン対戦の進行状態
+ let selectedOnlineBuildIndex=0;
+ let pendingMatchConfig=null;
+ let activeRealtimeRoom=null;
+ let realtimeSyncTimer=null;
+ let realtimeQueueRef=null;
+ let realtimeRoomRef=null;
  let currentOpponentProfile={name:pickRandomObjectName(),level:null};
 
  // バトル中のライブファイター参照
@@ -2865,7 +2868,7 @@ onlineUi();
   @keyframes dqPulseArrow{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
   @keyframes saBtnShine{0%,55%{left:-60%}100%{left:130%}}
 
-  /* 睡眠測定画面（#sleepScreen）＆ オンライン対戦専用ページ（#onlineScreen） */
+  /* 睡眠測定画面（#sleepScreen）＆ リアルタイムオンライン対戦画面（#onlineScreen） */
   #sleepScreen,
   #onlineScreen{
    display:none;
@@ -2920,9 +2923,10 @@ onlineUi();
   .sa-btn:active{transform:scale(.98);}
   .sa-btn.gold{background:linear-gradient(180deg,#eab308,#b45309);border-color:#fde047;color:#fff;}
   .sa-btn.green{background:linear-gradient(180deg,#16a34a,#15803d);border-color:#86efac;color:#fff;}
+  .sa-btn.red{background:linear-gradient(180deg,#dc2626,#991b1b);border-color:#fca5a5;color:#fff;}
   .sa-btn.big{font-size:16px;padding:13px 22px;border-radius:11px;letter-spacing:1px;}
 
-  /* 対戦相手決定カード（装備付き画像表示） */
+  /* リアルタイムマッチング演出カード */
   .sa-opponent-showcase{
    margin-top:14px;
    padding:16px;
@@ -2951,13 +2955,26 @@ onlineUi();
    padding:4px;
    box-shadow:0 6px 18px rgba(0,0,0,.55);
   }
+  .sa-pulse-dot{
+   display:inline-block;
+   width:10px;height:10px;
+   border-radius:50%;
+   background:#4ade80;
+   box-shadow:0 0 10px #4ade80;
+   margin-right:6px;
+   animation:saPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes saPulse{
+   0%,100%{transform:scale(0.85);opacity:.65}
+   50%{transform:scale(1.25);opacity:1}
+  }
 
   /* ビルド選択グリッド */
   .sa-build-grid{
    display:grid;
-   grid-template-columns:repeat(auto-fit,minmax(175px,1fr));
+   grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
    gap:10px;
-   margin:12px 0;
+   margin:10px 0;
   }
   .sa-build-card{
    background:rgba(10,24,48,.9);
@@ -2978,21 +2995,6 @@ onlineUi();
    box-shadow:0 0 18px rgba(255,216,107,.35);
   }
 
-  /* ホーム画面上のオンライン対戦待機バナー */
-  #saPendingMatchBanner{
-   background:linear-gradient(90deg,#1a3b70,#26549c);
-   border:2px solid #ffd86b;
-   color:#fff;
-   border-radius:10px;
-   padding:10px 14px;
-   margin:8px auto;
-   max-width:680px;
-   font-size:13px;
-   font-weight:700;
-   text-align:center;
-   box-shadow:0 4px 16px rgba(0,0,0,.4);
-  }
-
   /* 装備画面の睡眠レベルコストボーナスバッジ */
   #saEquipSleepBadge{
    display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;
@@ -3003,7 +3005,7 @@ onlineUi();
 
   /* ルーム対戦モーダルを最前面に */
   #onlineOverlay{
-   z-index:9995!important;
+   z-index:9999!important;
   }
 
   /* スマートフォン対応・バトル画面レイアウト */
@@ -3383,7 +3385,7 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    6. ライブファイター捕捉フック（非同期ゴースト対戦・ビルド選択・足場判定）
+    6. ライブファイター捕捉フック ＆ リアルタイム同期エンジン
     -------------------------------------------------------------------------- */
  (function installFighterCaptureHook(){
   if(Object.prototype.hasOwnProperty.call(Object.prototype,'clashCool'))return;
@@ -3428,29 +3430,19 @@ onlineUi();
   });
  }
 
- function hidePendingMatchBanner(){
-  const b=getEl('saPendingMatchBanner');
-  if(b)b.remove();
+ function stopRealtimeBattleSync(){
+  if(realtimeSyncTimer){
+   clearInterval(realtimeSyncTimer);
+   realtimeSyncTimer=null;
+  }
+  if(realtimeRoomRef){
+   try{realtimeRoomRef.off();}catch(_){}
+   realtimeRoomRef=null;
+  }
+  activeRealtimeRoom=null;
  }
 
- function showPendingMatchBanner(){
-  if(!activeAsyncBattleConfig)return;
-  const targetParent=Array.from(document.querySelectorAll('.screen.on'))[0]||getEl('home');
-  if(!targetParent)return;
-  let b=getEl('saPendingMatchBanner');
-  if(!b){
-   b=document.createElement('div');
-   b.id='saPendingMatchBanner';
-  }
-  const opp=activeAsyncBattleConfig.opponent;
-  b.textContent=`⚔️ オンライン対戦準備OK：vs ${opp?.name||pickRandomObjectName()}（睡眠Lv.${opp?.level||1}）— このまま開始すると対戦が始まります！`;
-  if(b.parentElement!==targetParent){
-   targetParent.prepend(b);
-  }
- }
-
- function applyActiveAsyncMatchToFighters(){
-  if(!activeAsyncBattleConfig)return false;
+ function getActiveFightersPair(){
   let pFighter=(typeof battle!=='undefined'&&battle?.a)||livePlayerFighter;
   let eFighter=(typeof battle!=='undefined'&&battle?.b)||liveEnemyFighter;
   if((!pFighter||!eFighter||pFighter===eFighter)&&capturedFighters.length>=2){
@@ -3461,43 +3453,123 @@ onlineUi();
     pFighter=f0;eFighter=f1;
    }
   }
-  if(!pFighter||!eFighter||pFighter===eFighter)return false;
+  if(!pFighter||!eFighter||pFighter===eFighter)return null;
+  return {pFighter,eFighter};
+ }
 
-  const cfg=activeAsyncBattleConfig;
-  activeAsyncBattleConfig=null;
-  hidePendingMatchBanner();
+ function applyPendingMatchToFighters(){
+  if(!pendingMatchConfig)return false;
+  const pair=getActiveFightersPair();
+  if(!pair)return false;
 
-  // 1. 選択した自分のビルドをプレイヤー側へ適用
+  const {pFighter,eFighter}=pair;
+  const cfg=pendingMatchConfig;
+  pendingMatchConfig=null;
+
+  // 1. 自分が選んだビルドをプレイヤー側へ適用
   const save=readPlayerSaveData();
   const chosenBuild=save.builds[cfg.buildIndex]||save.builds[0]||[];
   const myItems=buildUpgradedItemsFromBuild(chosenBuild,save.upgrades);
   pFighter.items=myItems;
   pFighter.initialItems=myItems.map(i=>({...i}));
 
-  // 2. マッチングした相手プレイヤーの装備・色・頭飾りを相手側へ適用
-  const ghost=cfg.opponent;
-  if(ghost){
+  // 2. 対戦相手の装備・色・頭飾りを相手側へ適用
+  const opp=cfg.opponent;
+  if(opp){
    const dObj=typeof defs!=='undefined'?defs:{};
-   const gItems=(ghost.items||[]).map(it=>{
+   const oppItems=(opp.items||[]).map(it=>{
     const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
     return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
    });
-   eFighter.items=gItems;
-   eFighter.initialItems=gItems.map(i=>({...i}));
-   if(ghost.color)eFighter.color=ghost.color;
-   if(ghost.orn)eFighter.orn=ghost.orn;
+   eFighter.items=oppItems;
+   eFighter.initialItems=oppItems.map(i=>({...i}));
+   if(opp.color)eFighter.color=opp.color;
+   if(opp.orn)eFighter.orn=opp.orn;
 
    currentOpponentProfile={
-    name:ghost.name||pickRandomObjectName(),
-    level:ghost.level||1
+    name:opp.name||pickRandomObjectName(),
+    level:opp.level||1
    };
+  }
+
+  // 3. リアルタイム対戦ルームがある場合は双方向ステート同期を開始
+  if(cfg.realtimeRoom){
+   startRealtimeBattleSync(cfg.realtimeRoom);
   }
 
   const logEl=getEl('battlelog');
   if(logEl){
-   logEl.textContent=`オンライン対戦 vs ${currentOpponentProfile.name}（睡眠Lv.${currentOpponentProfile.level}）`;
+   const modeTag=cfg.realtimeRoom?'🌐 リアルタイム対戦':'⚔️ オンラインスパーリング';
+   logEl.textContent=`${modeTag} vs ${currentOpponentProfile.name}（睡眠Lv.${currentOpponentProfile.level}）`;
   }
   return true;
+ }
+
+ function startRealtimeBattleSync(roomInfo){
+  stopRealtimeBattleSync();
+  activeRealtimeRoom=roomInfo;
+  const db=getFirebaseDatabaseInstance();
+  if(!db||!roomInfo?.roomId)return;
+
+  const myRole=roomInfo.role==='host'?'host':'guest';
+  const oppRole=myRole==='host'?'guest':'host';
+  const baseRef=db.ref(`realtime_rooms/${roomInfo.roomId}/live`);
+  realtimeRoomRef=baseRef;
+
+  let latestRemoteState=null;
+  baseRef.child(oppRole).on('value',snap=>{
+   const val=snap.val();
+   if(val&&typeof val==='object'){
+    latestRemoteState=val;
+   }
+  });
+
+  realtimeSyncTimer=setInterval(()=>{
+   if(!getEl('battle')?.classList.contains('on')){
+    stopRealtimeBattleSync();
+    return;
+   }
+   const pair=getActiveFightersPair();
+   if(!pair)return;
+   const {pFighter,eFighter}=pair;
+
+   // 自分の座標・速度・HP・武器耐久をリアルタイム送信（相手画面では左右反転ミラー座標として同期）
+   const mirrorX=960-(Number(pFighter.x)||200);
+   const myPacket={
+    x:Math.round(mirrorX*10)/10,
+    y:Math.round((Number(pFighter.y)||280)*10)/10,
+    vx:Math.round(-(Number(pFighter.vx)||0)*100)/100,
+    vy:Math.round((Number(pFighter.vy)||0)*100)/100,
+    hp:Math.max(0,Math.round((Number(pFighter.hp)||0)*10)/10),
+    maxHp:Number(pFighter.maxHp)||100,
+    itemHps:(pFighter.items||[]).map(it=>Math.max(0,Math.round(Number(it.hp)||0))),
+    ts:Date.now()
+   };
+   try{baseRef.child(myRole).set(myPacket);}catch(_){}
+
+   // 相手プレイヤーのリアルタイム座標・HP・武器状態を適用（ローカルAIの勝手な移動を上書き）
+   if(latestRemoteState&&(Date.now()-Number(latestRemoteState.ts||0))<5000){
+    eFighter.aiSwitchAt=999999;
+    if(typeof latestRemoteState.x==='number'&&typeof eFighter.x==='number'){
+     eFighter.x+=(latestRemoteState.x-eFighter.x)*0.65;
+    }
+    if(typeof latestRemoteState.y==='number'&&typeof eFighter.y==='number'){
+     eFighter.y+=(latestRemoteState.y-eFighter.y)*0.65;
+    }
+    if(typeof latestRemoteState.vx==='number')eFighter.vx=latestRemoteState.vx;
+    if(typeof latestRemoteState.vy==='number')eFighter.vy=latestRemoteState.vy;
+    if(typeof latestRemoteState.hp==='number'&&typeof eFighter.hp==='number'){
+     eFighter.hp=latestRemoteState.hp;
+    }
+    if(Array.isArray(latestRemoteState.itemHps)&&Array.isArray(eFighter.items)){
+     latestRemoteState.itemHps.forEach((ihp,idx)=>{
+      if(eFighter.items[idx]&&typeof ihp==='number'){
+       eFighter.items[idx].hp=ihp;
+      }
+     });
+    }
+   }
+  },55);
  }
 
  /* --------------------------------------------------------------------------
@@ -3941,11 +4013,11 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    9. オンライン対戦専用ページ（#onlineScreen）：フルページ・相手装備画像・ビルド選択
+    9. リアルタイムオンライン対戦画面（#onlineScreen）：マッチング後そのままバトル突入
     -------------------------------------------------------------------------- */
- const ASYNC_FALLBACK_GHOSTS=[
+ const SPARRING_FALLBACK_GHOSTS=[
   {
-   uid:'ghost_umbrella_v',name:'ビニール傘',level:2,color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
+   uid:'sparring_1',name:'ビニール傘',level:2,color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
    items:[
     {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
     {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
@@ -3953,41 +4025,34 @@ onlineUi();
    ]
   },
   {
-   uid:'ghost_umbrella_f',name:'折りたたみ傘',level:3,color:'#f5a09e',orn:'cloud',hp:100,maxHp:100,
+   uid:'sparring_2',name:'折りたたみ傘',level:3,color:'#f5a09e',orn:'cloud',hp:100,maxHp:100,
    items:[
     {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
     {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
    ]
   },
   {
-   uid:'ghost_mug',name:'マグカップ',level:2,color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
+   uid:'sparring_3',name:'マグカップ',level:2,color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
    items:[
     {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
     {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
    ]
   },
   {
-   uid:'ghost_alarm',name:'目覚まし時計',level:4,color:'#fff2a6',orn:'star',hp:100,maxHp:100,
+   uid:'sparring_4',name:'目覚まし時計',level:4,color:'#fff2a6',orn:'star',hp:100,maxHp:100,
    items:[
     {id:1,type:'shield',parent:'body',x:64,y:-14,angle:-8,hp:36,maxHp:36},
     {id:2,type:'sword',parent:'body',x:56,y:-38,angle:-30,hp:24,maxHp:24},
     {id:3,type:'blade',parent:'body',x:52,y:30,angle:22,hp:22,maxHp:22}
    ]
-  },
-  {
-   uid:'ghost_stapler',name:'ホッチキス',level:3,color:'#b8f2c8',orn:'leaf',hp:100,maxHp:100,
-   items:[
-    {id:1,type:'spear',parent:'body',x:60,y:-12,angle:-10,hp:24,maxHp:24},
-    {id:2,type:'shield',parent:'body',x:54,y:16,angle:10,hp:36,maxHp:36}
-   ]
   }
  ];
 
  function getClientSlotId(){
-  let cid=localStorage.getItem('sa_async_slot_id');
+  let cid=sessionStorage.getItem('sa_rt_slot_id');
   if(!cid){
-   cid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-   try{localStorage.setItem('sa_async_slot_id',cid);}catch(_){}
+   cid='rt_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+   try{sessionStorage.setItem('sa_rt_slot_id',cid);}catch(_){}
   }
   return cid;
  }
@@ -4000,10 +4065,10 @@ onlineUi();
   return null;
  }
 
- function buildLocalPlayerGhostPayload(buildIdxOverride){
+ function buildMyRealtimeFighterData(buildIdxOverride){
   const save=readPlayerSaveData();
   const sleepProf=loadSleepProfile();
-  const bIdx=Number.isFinite(buildIdxOverride)?buildIdxOverride:save.buildIndex;
+  const bIdx=Number.isFinite(buildIdxOverride)?buildIdxOverride:selectedOnlineBuildIndex;
   const items=buildUpgradedItemsFromBuild(save.builds[bIdx]||save.builds[0]||[],save.upgrades);
   const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
   return {
@@ -4019,35 +4084,12 @@ onlineUi();
   };
  }
 
- async function uploadGhostToFirebase(db){
-  if(!db)return;
-  const payload=buildLocalPlayerGhostPayload();
-  if(!payload.items||!payload.items.length)return;
-  try{
-   await Promise.race([
-    db.ref('ghosts/'+payload.uid).set(payload),
-    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-   ]);
-  }catch(_){}
- }
-
- async function pickRandomGhostFromFirebase(db,excludeUid){
-  if(db){
-   try{
-    const snap=await Promise.race([
-     db.ref('ghosts').limitToLast(50).get(),
-     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-    ]);
-    const val=snap.val()||{};
-    const all=Object.entries(val)
-     .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
-     .map(([k,g])=>({...g,uid:g.uid||k}));
-    const others=excludeUid?all.filter(g=>g.uid!==excludeUid):all;
-    const pool=others.length?others:all;
-    if(pool.length)return pool[Math.floor(Math.random()*pool.length)];
-   }catch(_){}
+ function cancelRealtimeQueue(){
+  if(realtimeQueueRef){
+   try{realtimeQueueRef.off();}catch(_){}
+   try{realtimeQueueRef.remove();}catch(_){}
+   realtimeQueueRef=null;
   }
-  return ASYNC_FALLBACK_GHOSTS[Math.floor(Math.random()*ASYNC_FALLBACK_GHOSTS.length)];
  }
 
  function buildOnlineScreen(){
@@ -4059,22 +4101,22 @@ onlineUi();
    <div class="sa-page-inner">
     <div class="sa-page-card">
      <div class="sa-page-header">
-      <h2 style="margin:0;font-size:20px">🌐 オンライン対戦</h2>
+      <h2 style="margin:0;font-size:20px">🌐 リアルタイムオンライン対戦</h2>
       <button type="button" class="sa-btn" id="saOnlineBackBtn">← メニューへ戻る</button>
      </div>
-     <p id="saOnlineSubInfo" style="margin:0 0 12px;font-size:13px;color:#bfe2ff"></p>
-     <div class="sa-row">
-      <button type="button" class="sa-btn gold big" id="saAsyncFindBtn">🔍 ランダム対戦相手を探す</button>
-     </div>
-     <div id="saAsyncSearchArea"></div>
-    </div>
+     <p id="saOnlineSubInfo" style="margin:0 0 10px;font-size:13px;color:#bfe2ff"></p>
 
-    <div class="sa-page-card">
-     <h3 style="margin:0 0 6px;font-size:16px">🏠 ルーム対戦（友達とリアルタイム対戦）</h3>
-     <p style="margin:0 0 10px;font-size:12px;color:#bfe2ff">合言葉を使って特定の相手と対戦したい場合はこちらから部屋を作成・入室できます。</p>
-     <div class="sa-row">
-      <button type="button" class="sa-btn" id="saOpenRoomPanelBtn">部屋を作る ／ 部屋に入る</button>
+     <div style="margin-bottom:12px">
+      <div style="font-size:13px;font-weight:900;color:#ffe66d;margin-bottom:4px">🛡️ 出撃するビルドを選択</div>
+      <div id="saOnlineBuildGrid" class="sa-build-grid"></div>
      </div>
+
+     <div class="sa-row">
+      <button type="button" class="sa-btn gold big" id="saRealtimeQuickBtn">⚡ ランダムリアルタイム対戦</button>
+      <button type="button" class="sa-btn" id="saOpenRoomPanelBtn">🏠 ルーム対戦（合言葉）</button>
+     </div>
+
+     <div id="saRealtimeStatusArea"></div>
     </div>
    </div>
   `;
@@ -4082,16 +4124,17 @@ onlineUi();
 
   getEl('saOnlineBackBtn').onclick=()=>{
    playSfx('decide');
-   matchedGhostOpponent=null;
+   cancelRealtimeQueue();
    switchScreen('home');
   };
 
-  getEl('saAsyncFindBtn').onclick=()=>{
-   runAsyncOpponentSearch();
+  getEl('saRealtimeQuickBtn').onclick=()=>{
+   startRealtimeQuickMatchmaking();
   };
 
   getEl('saOpenRoomPanelBtn').onclick=()=>{
    playSfx('decide');
+   cancelRealtimeQueue();
    allowRoomOverlay=true;
    const overlay=getEl('onlineOverlay');
    if(overlay){
@@ -4100,169 +4143,257 @@ onlineUi();
   };
  }
 
- function renderOnlineScreen(){
-  buildOnlineScreen();
-  const prof=loadSleepProfile();
-  const save=readPlayerSaveData();
-  selectedAsyncBuildIndex=Math.min(save.builds.length-1,Math.max(0,save.buildIndex));
-
-  const sub=getEl('saOnlineSubInfo');
-  if(sub){
-   sub.textContent=`あなたの登録データ：${prof.nickname}（睡眠Lv.${prof.level}）`;
-  }
-
-  const area=getEl('saAsyncSearchArea');
-  if(!area)return;
-
-  if(!matchedGhostOpponent){
-   area.innerHTML='';
-   return;
-  }
-
-  renderMatchedOpponentAndBuildPicker();
- }
-
- let isSearchingAsync=false;
- async function runAsyncOpponentSearch(){
-  if(isSearchingAsync)return;
-  isSearchingAsync=true;
-  matchedGhostOpponent=null;
-  playSfx('decide');
-
-  const area=getEl('saAsyncSearchArea');
-  if(area){
-   area.innerHTML=`
-    <div class="sa-opponent-showcase" style="border-color:#62b8ff;text-align:center">
-     <div style="font-size:16px;font-weight:900;color:#8ce0ff">🔍 対戦相手を探しています...</div>
-     <div style="font-size:12px;color:#bfe2ff;margin-top:6px">あなたの装備データをネットに保存して相手を検索中</div>
-    </div>
-   `;
-  }
-
-  const db=getFirebaseDatabaseInstance();
-  try{
-   if(typeof connectFirebaseOnline==='function'){
-    await Promise.race([
-     connectFirebaseOnline(),
-     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-    ]);
-   }
-  }catch(_){}
-
-  const activeDb=getFirebaseDatabaseInstance()||db;
-  await uploadGhostToFirebase(activeDb);
-
-  const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-  const chosen=await pickRandomGhostFromFirebase(activeDb,myUid);
-
-  await new Promise(r=>setTimeout(r,550));
-
-  matchedGhostOpponent=chosen;
-  isSearchingAsync=false;
-  playSfx('found');
-  renderMatchedOpponentAndBuildPicker();
- }
-
- function renderMatchedOpponentAndBuildPicker(statusNote=''){
-  const area=getEl('saAsyncSearchArea');
-  const opp=matchedGhostOpponent;
-  if(!area||!opp)return;
-
+ function renderOnlineBuildCards(){
+  const grid=getEl('saOnlineBuildGrid');
+  if(!grid)return;
   const save=readPlayerSaveData();
   const buildsList=save.builds.length?save.builds:[[]];
-  if(selectedAsyncBuildIndex>=buildsList.length)selectedAsyncBuildIndex=0;
+  if(selectedOnlineBuildIndex>=buildsList.length)selectedOnlineBuildIndex=0;
 
-  const oppName=opp.name||pickRandomObjectName();
-  const oppLv=opp.level||1;
-  const oppGearNames=(opp.items||[]).length
-   ?(opp.items||[]).map(it=>getWeaponDisplayName(it.type)).join('・')
-   :'装備なし';
-
-  const buildCardsHtml=buildsList.map((bItems,idx)=>{
+  grid.innerHTML=buildsList.map((bItems,idx)=>{
    const items=Array.isArray(bItems)?bItems:[];
-   const isSel=idx===selectedAsyncBuildIndex;
+   const isSel=idx===selectedOnlineBuildIndex;
    const gearSummary=items.length
     ?items.map(it=>getWeaponDisplayName(it.type)).join('・')
     :'装備なし';
    return `
-    <div class="sa-build-card ${isSel?'selected':''}" data-sa-build-idx="${idx}">
+    <div class="sa-build-card ${isSel?'selected':''}" data-sa-online-build="${idx}">
      <div style="font-size:13px;font-weight:900;color:${isSel?'#ffe66d':'#bfe2ff'};margin-bottom:4px">
       ${isSel?'✅ ':''}ビルド ${idx+1}
      </div>
-     <canvas id="saBuildPreviewCv_${idx}" width="150" height="115" style="display:block;margin:0 auto"></canvas>
+     <canvas id="saOnlineBuildCv_${idx}" width="145" height="110" style="display:block;margin:0 auto"></canvas>
      <div style="font-size:11px;color:#d6ecff;margin-top:4px;line-height:1.4">${escapeHtml(gearSummary)}</div>
     </div>
    `;
   }).join('');
 
-  area.innerHTML=`
-   <div class="sa-opponent-showcase">
-    <div style="text-align:center;font-size:17px;font-weight:900;color:#ffe66d;letter-spacing:2px">
-     ✨ 対戦相手が決まったよ！ ✨
-    </div>
-    ${statusNote?`<div style="text-align:center;font-size:12px;color:#ffe299;margin-top:6px;line-height:1.5">${escapeHtml(statusNote)}</div>`:''}
-    <div class="sa-opp-flex">
-     <div class="sa-opp-canvas-box">
-      <canvas id="saMatchedOppCanvas" width="210" height="165"></canvas>
-     </div>
-     <div style="text-align:left;min-width:180px">
-      <div style="font-size:22px;font-weight:900;color:#ffffff">${escapeHtml(oppName)}</div>
-      <div style="font-size:14px;font-weight:700;color:#ffe66d;margin:4px 0">睡眠Lv.${oppLv}</div>
-      <div style="font-size:12px;color:#bfe2ff;line-height:1.6">
-       装備パーツ（${(opp.items||[]).length}個）：<br>
-       <strong style="color:#fff">${escapeHtml(oppGearNames)}</strong>
-      </div>
-     </div>
-    </div>
-
-    <hr style="border:none;border-top:1px solid rgba(135,206,255,.3);margin:16px 0">
-
-    <div>
-     <div style="font-size:14px;font-weight:900;color:#ffe66d;margin-bottom:4px">
-      🛡️ 使う自分のビルドを選んでください
-     </div>
-     <div class="sa-build-grid">${buildCardsHtml}</div>
-    </div>
-
-    <div class="sa-row" style="justify-content:center;margin-top:14px;gap:12px">
-     <button type="button" class="sa-btn gold big" id="saStartAsyncBattleBtn">⚔️ このビルドでバトル開始！</button>
-     <button type="button" class="sa-btn" id="saRerollOppBtn">🔄 別の相手を探す</button>
-    </div>
-   </div>
-  `;
-
-  const oppCv=getEl('saMatchedOppCanvas');
-  if(oppCv){
-   const c=oppCv.getContext('2d');
-   c.clearRect(0,0,oppCv.width,oppCv.height);
-   drawFighterWithGear(c,oppCv.width/2,oppCv.height/2+10,0.92,opp.color||'#d5e2e8',opp.orn||'moon',opp.items||[]);
-  }
-
   buildsList.forEach((bItems,idx)=>{
-   const bCv=getEl('saBuildPreviewCv_'+idx);
-   if(bCv){
-    const c=bCv.getContext('2d');
-    c.clearRect(0,0,bCv.width,bCv.height);
-    drawFighterWithGear(c,bCv.width/2,bCv.height/2+8,0.64,save.color,save.orn,bItems||[]);
+   const cv=getEl('saOnlineBuildCv_'+idx);
+   if(cv){
+    const c=cv.getContext('2d');
+    c.clearRect(0,0,cv.width,cv.height);
+    drawFighterWithGear(c,cv.width/2,cv.height/2+8,0.62,save.color,save.orn,bItems||[]);
    }
   });
 
-  area.querySelectorAll('.sa-build-card').forEach(card=>{
+  grid.querySelectorAll('.sa-build-card').forEach(card=>{
    card.onclick=()=>{
-    selectedAsyncBuildIndex=Number(card.dataset.saBuildIdx)||0;
+    selectedOnlineBuildIndex=Number(card.dataset.saOnlineBuild)||0;
     playSfx('cursor');
-    renderMatchedOpponentAndBuildPicker();
+    renderOnlineBuildCards();
    };
   });
+ }
 
-  getEl('saRerollOppBtn').onclick=()=>{
-   runAsyncOpponentSearch();
+ function renderOnlineScreen(){
+  buildOnlineScreen();
+  cancelRealtimeQueue();
+  const prof=loadSleepProfile();
+  const save=readPlayerSaveData();
+  selectedOnlineBuildIndex=Math.min(save.builds.length-1,Math.max(0,save.buildIndex));
+
+  const sub=getEl('saOnlineSubInfo');
+  if(sub){
+   sub.textContent=`プレイヤー：${prof.nickname}（睡眠Lv.${prof.level}）— リアルタイム対戦相手が見つかり次第、自動でバトル画面へ突入します。`;
+  }
+  renderOnlineBuildCards();
+
+  const area=getEl('saRealtimeStatusArea');
+  if(area)area.innerHTML='';
+ }
+
+ function showMatchedOpponentAndLaunch(opponentData,realtimeRoomInfo){
+  cancelRealtimeQueue();
+  playSfx('found');
+
+  const area=getEl('saRealtimeStatusArea');
+  const oppName=opponentData?.name||pickRandomObjectName();
+  const oppLv=opponentData?.level||1;
+  const oppGearNames=(opponentData?.items||[]).length
+   ?(opponentData.items||[]).map(it=>getWeaponDisplayName(it.type)).join('・')
+   :'装備なし';
+  const modeBadge=realtimeRoomInfo
+   ?'🌐 リアルタイム対戦相手が見つかったよ！'
+   :'⚔️ 対戦相手が決まったよ！';
+
+  if(area){
+   area.innerHTML=`
+    <div class="sa-opponent-showcase">
+     <div style="text-align:center;font-size:17px;font-weight:900;color:#ffe66d;letter-spacing:1.5px">
+      ✨ ${modeBadge} ✨
+     </div>
+     <div class="sa-opp-flex">
+      <div class="sa-opp-canvas-box">
+       <canvas id="saMatchedOppCanvas" width="200" height="155"></canvas>
+      </div>
+      <div style="text-align:left;min-width:180px">
+       <div style="font-size:21px;font-weight:900;color:#ffffff">${escapeHtml(oppName)}</div>
+       <div style="font-size:14px;font-weight:700;color:#ffe66d;margin:4px 0">睡眠Lv.${oppLv}</div>
+       <div style="font-size:12px;color:#bfe2ff;line-height:1.5">
+        装備：<strong>${escapeHtml(oppGearNames)}</strong>
+       </div>
+       <div style="font-size:13px;font-weight:900;color:#86efac;margin-top:8px">
+        ⚡ まもなく自動でバトル開始！
+       </div>
+      </div>
+     </div>
+    </div>
+   `;
+   const oppCv=getEl('saMatchedOppCanvas');
+   if(oppCv){
+    const c=oppCv.getContext('2d');
+    c.clearRect(0,0,oppCv.width,oppCv.height);
+    drawFighterWithGear(c,oppCv.width/2,oppCv.height/2+10,0.88,opponentData.color||'#d5e2e8',opponentData.orn||'moon',opponentData.items||[]);
+   }
+  }
+
+  pendingMatchConfig={
+   opponent:opponentData,
+   buildIndex:selectedOnlineBuildIndex,
+   realtimeRoom:realtimeRoomInfo||null
+  };
+  currentOpponentProfile={
+   name:oppName,
+   level:oppLv
   };
 
-  getEl('saStartAsyncBattleBtn').onclick=()=>{
-   playSfx('decide');
-   launchConfirmedAsyncBattle();
-  };
+  setTimeout(()=>{
+   launchBattleImmediately(realtimeRoomInfo?.stageKey||pickRandomStage());
+  },1150);
+ }
+
+ async function startRealtimeQuickMatchmaking(){
+  cancelRealtimeQueue();
+  playSfx('decide');
+
+  const area=getEl('saRealtimeStatusArea');
+  if(area){
+   area.innerHTML=`
+    <div class="sa-opponent-showcase" style="border-color:#62b8ff;text-align:center">
+     <div style="font-size:16px;font-weight:900;color:#8ce0ff">
+      <span class="sa-pulse-dot"></span>リアルタイム対戦サーバーへ接続中...
+     </div>
+     <div style="font-size:12px;color:#bfe2ff;margin-top:6px">他のプレイヤーを検索しています</div>
+    </div>
+   `;
+  }
+
+  try{
+   if(typeof connectFirebaseOnline==='function'){
+    await Promise.race([
+     connectFirebaseOnline(),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1500))
+    ]);
+   }
+  }catch(_){}
+
+  const db=getFirebaseDatabaseInstance();
+  const myData=buildMyRealtimeFighterData(selectedOnlineBuildIndex);
+
+  if(!db){
+   // Firebase未接続環境の場合は即座にスパーリング相手とマッチングしてバトル開始
+   const fallback=SPARRING_FALLBACK_GHOSTS[Math.floor(Math.random()*SPARRING_FALLBACK_GHOSTS.length)];
+   showMatchedOpponentAndLaunch(fallback,null);
+   return;
+  }
+
+  const queueRoot=db.ref('realtime_queue');
+  let matchedDone=false;
+
+  try{
+   const snap=await Promise.race([
+    queueRoot.limitToFirst(15).get(),
+    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1500))
+   ]);
+   const entries=snap.val()||{};
+   const now=Date.now();
+   const candidateKey=Object.keys(entries).find(k=>{
+    const item=entries[k];
+    return item&&item.uid&&item.uid!==myData.uid&&!item.roomId&&(now-Number(item.updatedAt||0))<25000;
+   });
+
+   if(candidateKey){
+    const hostData=entries[candidateKey];
+    const roomId='rtroom_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+    const chosenStage=pickRandomStage();
+
+    // ルームを作成し、待機中ホスト側にも通知
+    await db.ref(`realtime_rooms/${roomId}`).set({
+     roomId,
+     stageKey:chosenStage,
+     host:hostData,
+     guest:myData,
+     createdAt:Date.now()
+    });
+    await queueRoot.child(candidateKey).update({
+     roomId,
+     guest:myData
+    });
+
+    matchedDone=true;
+    showMatchedOpponentAndLaunch(hostData,{roomId,role:'guest',stageKey:chosenStage});
+    return;
+   }
+  }catch(_){}
+
+  if(matchedDone)return;
+
+  // 待機プレイヤーがまだいない場合：自分をリアルタイム待機キューへ登録し、相手が来たら即座にバトル開始
+  const myQueueNode=queueRoot.child(myData.uid);
+  realtimeQueueRef=myQueueNode;
+  try{
+   await myQueueNode.set({
+    ...myData,
+    roomId:null,
+    updatedAt:Date.now()
+   });
+   myQueueNode.onDisconnect().remove();
+  }catch(_){}
+
+  if(area){
+   area.innerHTML=`
+    <div class="sa-opponent-showcase" style="border-color:#62b8ff;text-align:center">
+     <div style="font-size:16px;font-weight:900;color:#8ce0ff">
+      <span class="sa-pulse-dot"></span>リアルタイム対戦相手を待っています...
+     </div>
+     <div style="font-size:12px;color:#bfe2ff;margin-top:6px;line-height:1.6">
+      別の端末・別タブから「ランダムリアルタイム対戦」を押すと、<br>
+      マッチング成立と同時に自動でバトル画面へ移動します！
+     </div>
+     <div class="sa-row" style="justify-content:center;margin-top:12px">
+      <button type="button" class="sa-btn gold" id="saSparringNowBtn">🤖 すぐ戦う（AIスパーリング）</button>
+      <button type="button" class="sa-btn red" id="saCancelQueueBtn">✕ 待機をキャンセル</button>
+     </div>
+    </div>
+   `;
+   getEl('saCancelQueueBtn').onclick=()=>{
+    playSfx('cursor');
+    cancelRealtimeQueue();
+    renderOnlineScreen();
+   };
+   getEl('saSparringNowBtn').onclick=()=>{
+    playSfx('decide');
+    cancelRealtimeQueue();
+    const fallback=SPARRING_FALLBACK_GHOSTS[Math.floor(Math.random()*SPARRING_FALLBACK_GHOSTS.length)];
+    showMatchedOpponentAndLaunch(fallback,null);
+   };
+  }
+
+  myQueueNode.on('value',snap=>{
+   if(matchedDone)return;
+   const val=snap.val();
+   if(val&&val.roomId&&val.guest){
+    matchedDone=true;
+    const roomId=val.roomId;
+    const guestData=val.guest;
+    db.ref(`realtime_rooms/${roomId}/stageKey`).get().then(sSnap=>{
+     const stg=sSnap.val()||pickRandomStage();
+     showMatchedOpponentAndLaunch(guestData,{roomId,role:'host',stageKey:stg});
+    }).catch(()=>{
+     showMatchedOpponentAndLaunch(guestData,{roomId,role:'host',stageKey:pickRandomStage()});
+    });
+   }
+  });
  }
 
  function isElementRendered(el){
@@ -4276,44 +4407,27 @@ onlineUi();
 
  const waitMs=ms=>new Promise(r=>setTimeout(r,ms));
 
- async function launchConfirmedAsyncBattle(){
-  if(!matchedGhostOpponent)return;
-
-  activeAsyncBattleConfig={
-   opponent:matchedGhostOpponent,
-   buildIndex:selectedAsyncBuildIndex
-  };
-  currentOpponentProfile={
-   name:matchedGhostOpponent.name||pickRandomObjectName(),
-   level:matchedGhostOpponent.level||1
-  };
+ async function launchBattleImmediately(chosenStageKey){
   isTrainingActive=false;
   resetBreakablePlatforms();
-
   capturedFighters=[];
   livePlayerFighter=null;
   liveEnemyFighter=null;
 
-  // オンライン専用画面は即座に閉じる（カバーを残して固まらせない）
   const onlineEl=getEl('onlineScreen');
-  if(onlineEl){
-   onlineEl.classList.remove('on');
-  }
+  if(onlineEl)onlineEl.classList.remove('on');
 
-  const finalizeIfBattleStarted=()=>{
+  const finalizeBattle=()=>{
    const bEl=getEl('battle');
    if(bEl&&bEl.classList.contains('on')){
-    applyActiveAsyncMatchToFighters();
-    hidePendingMatchBanner();
+    applyPendingMatchToFighters();
     if(isMobile())enterBattleFullscreen();
     return true;
    }
    return false;
   };
 
-  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
-
-  // 方法1: グローバルにバトル開始関数がある場合は直接呼ぶ
+  // 方法1: ベースHTML側のバトル開始関数を直接呼び出す
   const fnCandidates=[
    typeof startBattle==='function'?startBattle:window.startBattle,
    typeof beginBattle==='function'?beginBattle:window.beginBattle,
@@ -4323,75 +4437,75 @@ onlineUi();
 
   for(const fn of fnCandidates){
    try{
-    if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
+    if(typeof stageKey!=='undefined')stageKey=chosenStageKey||pickRandomStage();
     if(typeof go==='function')go('battle');
     fn('adaptive',false);
-    await waitMs(60);
-    if(finalizeIfBattleStarted())return;
+    await waitMs(50);
+    if(finalizeBattle())return;
    }catch(_){}
   }
 
-  // 方法2: ホーム画面へ戻し、ステージを1つだけ選んで決定ボタンを1回だけ押す
+  // 方法2: #home のバトルボタン → ステージ選択 → ステージ決定/バトル開始ボタンを確実に順番クリック
   document.querySelectorAll('.screen').forEach(s=>{
    s.classList.toggle('on',s.id==='home');
   });
-  injectSleepButtonToHome();
-  showPendingMatchBanner();
 
   const homeEl=getEl('home');
   if(!homeEl)return;
 
   const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|dex|睡眠|sleep|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset|音量|sound|bgm|se/i;
-  const getButtons=root=>Array.from(root.querySelectorAll('button, [role="button"], [data-stage], [data-key], .stage, .card'))
-   .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline'&&el.id!=='saPendingMatchBanner')
+  const getClickable=root=>Array.from(root.querySelectorAll('button, a, [role="button"], [onclick], [data-stage], [data-key], .stage, .card'))
+   .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline')
    .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
 
-  // ステップA: ホーム画面の「バトル / 対戦」ボタンを1回だけ押す
-  const homeBtns=getButtons(homeEl);
-  const battleEntryBtn=homeBtns.find(el=>/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
-  if(battleEntryBtn){
-   battleEntryBtn.click();
-   await waitMs(180);
-   if(finalizeIfBattleStarted())return;
+  // ステップ1: ホーム画面の「バトル / 対戦」入り口ボタンをクリック
+  const homeBattleBtn=getClickable(homeEl).find(el=>/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
+  if(homeBattleBtn){
+   homeBattleBtn.click();
+   await waitMs(140);
+   if(finalizeBattle())return;
   }
 
-  // ステップB: 現在表示中の画面／ステージ選択モーダルを確認
-  const activeModal=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
-   .find(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
-  const activeRoot=activeModal||Array.from(document.querySelectorAll('.screen.on'))[0]||homeEl;
+  // ステップ2: 表示中のステージ選択画面／モーダル内の要素を取得
+  const getActiveContainer=()=>{
+   const modal=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
+    .find(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
+   return modal||Array.from(document.querySelectorAll('.screen.on'))[0]||homeEl;
+  };
 
-  const panelBtns=getButtons(activeRoot).filter(el=>el!==battleEntryBtn);
-  if(!panelBtns.length)return;
+  let container=getActiveContainer();
+  let btns=getClickable(container).filter(el=>el!==homeBattleBtn);
 
-  // 確定開始ボタン（スタート・決定・戦う・開始・Go・Start等）を探す
-  const confirmRe=/バトル開始|対戦開始|戦う|出撃|開始|スタート|決定|バトルする|対戦する|挑戦|start|fight|play|go|ok/i;
-  const confirmBtn=panelBtns.find(el=>confirmRe.test((el.textContent||'')+' '+(el.id||'')));
+  // ステージカード候補（[data-stage]や[data-key]、または開始ボタン以外のカード）
+  const startLabelRe=/バトル|対戦|開始|スタート|決定|戦う|出撃|挑戦|start|fight|battle|play|go|ok/i;
+  const stageCards=btns.filter(el=>el.hasAttribute('data-stage')||el.hasAttribute('data-key')||!startLabelRe.test((el.textContent||'').trim()));
 
-  // ステージ選択候補（確定ボタン以外の要素）
-  const stageBtns=panelBtns.filter(el=>el!==confirmBtn&&!/^(バトル|対戦|battle)$/i.test((el.textContent||'').trim()));
-
-  // ステージ候補がある場合は「ランダムに1つだけ」クリックしてカーソルを合わせる
-  let pickedStageBtn=null;
-  if(stageBtns.length>0){
-   pickedStageBtn=stageBtns[Math.floor(Math.random()*stageBtns.length)];
-   pickedStageBtn.click();
-   await waitMs(180);
-   if(finalizeIfBattleStarted())return;
+  if(stageCards.length>0){
+   const targetCard=stageCards.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
+    ||stageCards[Math.floor(Math.random()*stageCards.length)];
+   targetCard.click();
+   await waitMs(130);
+   if(finalizeBattle())return;
   }
 
-  // 次に確定ボタンを1回だけクリック（なければ選択したステージをもう一度クリック）
-  const latestConfirm=getButtons(activeRoot).find(el=>confirmRe.test((el.textContent||'')+' '+(el.id||'')));
-  if(latestConfirm){
-   latestConfirm.click();
-  }else if(pickedStageBtn&&isElementRendered(pickedStageBtn)){
-   pickedStageBtn.click();
+  // ステップ3: ステージ選択画面の「バトル / 対戦 / 開始 / スタート / 決定」ボタンをクリック
+  container=getActiveContainer();
+  btns=getClickable(container).filter(el=>el!==homeBattleBtn);
+  const startBtn=btns.find(el=>startLabelRe.test(((el.textContent||'')+' '+(el.id||''))));
+  if(startBtn){
+   startBtn.click();
+   await waitMs(160);
+   if(finalizeBattle())return;
   }
 
-  await waitMs(220);
-  if(finalizeIfBattleStarted())return;
-
-  // ここまでで未遷移でも画面は固まらずステージ選択画面のまま操作可能
-  showPendingMatchBanner();
+  // 念のためもう1回だけ残っている開始ボタンを確認
+  container=getActiveContainer();
+  const retryStart=getClickable(container).find(el=>el!==homeBattleBtn&&el!==startBtn&&startLabelRe.test(((el.textContent||'')+' '+(el.id||''))));
+  if(retryStart){
+   retryStart.click();
+   await waitMs(160);
+   finalizeBattle();
+  }
  }
 
  /* --------------------------------------------------------------------------
@@ -4516,8 +4630,8 @@ onlineUi();
   const origArc=proto.arc;
   proto.arc=function(x,y,r,...rest){
    if(this.canvas&&this.canvas.id==='arena'&&x===-16&&y===-10&&Math.abs(r-3.3)<0.05){
-    if(activeAsyncBattleConfig){
-     applyActiveAsyncMatchToFighters();
+    if(pendingMatchConfig){
+     applyPendingMatchToFighters();
     }
     try{
      const m=this.getTransform();
@@ -4678,7 +4792,7 @@ onlineUi();
  };
 
  /* --------------------------------------------------------------------------
-    12. オンライン対戦ボタンの確実な横取り（専用ページ #onlineScreen を最前面で表示）
+    12. オンライン対戦ボタンの横取り ＆ リアルタイムルーム対戦モーダル連携
     -------------------------------------------------------------------------- */
  function openOnlineDedicatedPage(){
   isTrainingActive=false;
@@ -4710,8 +4824,22 @@ onlineUi();
    return;
   }
 
-  if(trigger.closest('#onlineOverlay')&&/閉|close|戻|back|cancel|キャンセル/i.test((trigger.textContent||'')+' '+(trigger.id||''))){
-   allowRoomOverlay=false;
+  if(trigger.closest('#onlineOverlay')){
+   const txt=(trigger.textContent||'')+' '+(trigger.id||'');
+   if(/閉|close|戻|back|cancel|キャンセル/i.test(txt)){
+    allowRoomOverlay=false;
+    return;
+   }
+   // ルーム対戦モーダル内で対戦開始したときは #onlineScreen を自動で閉じる
+   if(/開始|対戦|バトル|戦う|start|ready|go/i.test(txt)){
+    setTimeout(()=>{
+     if(getEl('battle')?.classList.contains('on')){
+      allowRoomOverlay=false;
+      const onlineEl=getEl('onlineScreen');
+      if(onlineEl)onlineEl.classList.remove('on');
+     }
+    },150);
+   }
    return;
   }
 
@@ -4729,7 +4857,7 @@ onlineUi();
 
    resetBreakablePlatforms();
    isTrainingActive=/トレーニング|training/i.test(label);
-   if(!activeAsyncBattleConfig){
+   if(!pendingMatchConfig){
     currentOpponentProfile={name:pickRandomObjectName(),level:null};
    }
    if(/装備|equip/i.test(label)){
@@ -4740,6 +4868,7 @@ onlineUi();
   }
 
   if(trigger.closest('#battle')&&/終了|戻る|やめる|quit|back/i.test((trigger.textContent||'')+' '+(trigger.id||''))){
+   stopRealtimeBattleSync();
    resetBreakablePlatforms();
    exitBattleFullscreen();
   }
@@ -4750,6 +4879,7 @@ onlineUi();
     -------------------------------------------------------------------------- */
  function switchScreen(targetId){
   if(targetId!=='battle'){
+   stopRealtimeBattleSync();
    exitBattleFullscreen();
    resetBreakablePlatforms();
   }
