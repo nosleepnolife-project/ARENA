@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV9Applied)return;
- window.__saFullPatchV9Applied=true;
+ if(window.__saFullPatchV10Applied)return;
+ window.__saFullPatchV10Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2980,6 +2980,21 @@ onlineUi();
    background:linear-gradient(180deg,rgba(255,212,92,.22),rgba(24,58,110,.95));
    border-color:#ffd86b;
    box-shadow:0 0 18px rgba(255,216,107,.35);
+  }
+
+  /* ホーム画面上のオンライン対戦待機バナー */
+  #saPendingMatchBanner{
+   background:linear-gradient(90deg,#1a3b70,#26549c);
+   border:2px solid #ffd86b;
+   color:#fff;
+   border-radius:10px;
+   padding:10px 14px;
+   margin:8px auto;
+   max-width:680px;
+   font-size:13px;
+   font-weight:700;
+   text-align:center;
+   box-shadow:0 4px 16px rgba(0,0,0,.4);
   }
 
   /* 装備画面の睡眠レベルコストボーナスバッジ */
@@ -3417,6 +3432,24 @@ onlineUi();
   });
  }
 
+ function hidePendingMatchBanner(){
+  const b=getEl('saPendingMatchBanner');
+  if(b)b.remove();
+ }
+
+ function showPendingMatchBanner(){
+  const homeEl=getEl('home');
+  if(!homeEl||!activeAsyncBattleConfig)return;
+  let b=getEl('saPendingMatchBanner');
+  if(!b){
+   b=document.createElement('div');
+   b.id='saPendingMatchBanner';
+   homeEl.prepend(b);
+  }
+  const opp=activeAsyncBattleConfig.opponent;
+  b.textContent=`⚔️ オンライン対戦準備OK：vs ${opp?.name||pickRandomObjectName()}（睡眠Lv.${opp?.level||1}）— バトルを開始するとこの相手と対戦します！`;
+ }
+
  function applyActiveAsyncMatchToFighters(){
   if(!activeAsyncBattleConfig)return false;
   let pFighter=(typeof battle!=='undefined'&&battle?.a)||livePlayerFighter;
@@ -3433,6 +3466,7 @@ onlineUi();
 
   const cfg=activeAsyncBattleConfig;
   activeAsyncBattleConfig=null;
+  hidePendingMatchBanner();
 
   // 1. 選択した自分のビルドをプレイヤー側へ適用
   const save=readPlayerSaveData();
@@ -4244,16 +4278,16 @@ onlineUi();
 
  function collectClickableCandidates(root){
   if(!root)return [];
-  const raw=Array.from(root.querySelectorAll('button, a, [role="button"], [onclick], [data-tab], [data-mode], [data-stage], [data-key], div, span, li'));
+  const raw=Array.from(root.querySelectorAll('button, a, [role="button"], [onclick], [data-tab], [data-mode], [data-stage], [data-key], [data-id], div, span, li'));
   const filtered=raw.filter(el=>{
    if(el===root||!isElementRendered(el))return false;
-   if(el.id==='homeSleepMeasureBtn'||el.id==='homeOnline')return false;
+   if(el.id==='homeSleepMeasureBtn'||el.id==='homeOnline'||el.id==='saPendingMatchBanner')return false;
    const tag=el.tagName;
-   if(tag==='BUTTON'||tag==='A'||el.hasAttribute('role')||el.hasAttribute('onclick')||el.hasAttribute('data-tab')||el.hasAttribute('data-mode')||el.hasAttribute('data-stage')||el.hasAttribute('data-key')){
+   if(tag==='BUTTON'||tag==='A'||el.hasAttribute('role')||el.hasAttribute('onclick')||el.hasAttribute('data-tab')||el.hasAttribute('data-mode')||el.hasAttribute('data-stage')||el.hasAttribute('data-key')||el.hasAttribute('data-id')){
     return true;
    }
    const txt=(el.textContent||'').trim();
-   if(!txt||txt.length>40)return false;
+   if(!txt||txt.length>45)return false;
    try{
     return getComputedStyle(el).cursor==='pointer';
    }catch(_){
@@ -4297,6 +4331,7 @@ onlineUi();
 
   const revealInitializedBattle=()=>{
    applyActiveAsyncMatchToFighters();
+   hidePendingMatchBanner();
    if(onlineEl){
     onlineEl.removeAttribute('data-sa-transitioning');
     onlineEl.classList.remove('on');
@@ -4330,9 +4365,9 @@ onlineUi();
   });
 
   const clickedSet=new WeakSet();
-  const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset/i;
+  const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|dex|睡眠|sleep|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset|音量|sound|bgm|se/i;
   const startTriggerRe=/バトル開始|対戦開始|戦う|出撃|開始|スタート|決定|バトルする|対戦する|挑戦|start|fight|play|go|battleStart|startBattle/i;
-  const modeTriggerRe=/1人|ひとり|cpu|ai|フリー|クイック|模擬|ロボット|通常|アーケード|シングル|single|quick|free|pve|vs\s*cpu/i;
+  const modeTriggerRe=/適応|adaptive|1人|ひとり|cpu|ai|フリー|クイック|模擬|ロボット|通常|アーケード|シングル|single|quick|free|pve|vs\s*cpu/i;
   const battleTabOnlyRe=/^(バトル|対戦|battle)$/i;
 
   let elapsed=0;
@@ -4350,7 +4385,7 @@ onlineUi();
     return;
    }
 
-   // 2. 表示中のオーバーレイ／モーダル（#onlineOverlay 等を除く）があれば優先して操作
+   // 2. 表示中のモーダル／画面を順に探索（#home 内のタブ中身も含む）
    const openModals=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
     .filter(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
 
@@ -4366,34 +4401,7 @@ onlineUi();
 
     if(!items.length)continue;
 
-    // 優先度1: 「バトル開始／戦う／スタート／決定」などの直接開始トリガー
-    const directStart=items.find(el=>startTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
-    if(directStart){
-     clickedSet.add(directStart);
-     directStart.click();
-     return;
-    }
-
-    // 優先度2: 「CPU対戦／フリー／クイック／1人用」などの対戦モード選択
-    const modeItem=items.find(el=>modeTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
-    if(modeItem){
-     clickedSet.add(modeItem);
-     modeItem.click();
-     return;
-    }
-
-    // 優先度3: ステージカード（モーダルや別画面が開いている場合）
-    if(root!==homeEl){
-     const stageCards=items.filter(el=>el.hasAttribute('data-stage')||el.hasAttribute('data-key')||/stage|card/i.test(el.className||'')||el.tagName!=='BUTTON');
-     if(stageCards.length>0){
-      const pick=stageCards[Math.floor(Math.random()*stageCards.length)];
-      clickedSet.add(pick);
-      pick.click();
-      return;
-     }
-    }
-
-    // 優先度4: #home が別タブ（装備・図鑑など）を開いていた場合、「バトル」タブをクリック
+    // 優先度1: 「バトル」タブ自体がまだ未クリックならまずバトルタブを開く
     if(!battleTabClicked){
      const tabItem=items.find(el=>battleTabOnlyRe.test((el.textContent||'').trim())||/battle/i.test(el.dataset?.tab||''));
      if(tabItem){
@@ -4403,10 +4411,35 @@ onlineUi();
       return;
      }
     }
+
+    // 優先度2: 「バトル開始／戦う／スタート／決定」などの直接開始ボタン
+    const directStart=items.find(el=>startTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
+    if(directStart){
+     clickedSet.add(directStart);
+     directStart.click();
+     return;
+    }
+
+    // 優先度3: 「適応AI／CPU対戦／フリー／クイック／1人用」などの対戦モード選択
+    const modeItem=items.find(el=>modeTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
+    if(modeItem){
+     clickedSet.add(modeItem);
+     modeItem.click();
+     return;
+    }
+
+    // 優先度4: ホーム内のバトルタブやステージ選択画面にあるステージカード・ボタン
+    const stageOrPanelItems=items.filter(el=>!battleTabOnlyRe.test((el.textContent||'').trim()));
+    if(stageOrPanelItems.length>0){
+     const pick=stageOrPanelItems[Math.floor(Math.random()*stageOrPanelItems.length)];
+     clickedSet.add(pick);
+     pick.click();
+     return;
+    }
    }
 
-   // 3. タイムアウト保護（2.2秒）：自動操作で起動しなかった場合はホーム画面を表示（相手設定は保持したまま手動開始可能）
-   if(elapsed>=2200){
+   // 3. タイムアウト保護（2.4秒）：相手設定は保持したままホーム画面＋待機バナーを表示
+   if(elapsed>=2400){
     clearInterval(pollTimer);
     if(onlineEl){
      onlineEl.removeAttribute('data-sa-transitioning');
@@ -4416,6 +4449,7 @@ onlineUi();
      s.classList.toggle('on',s.id==='home');
     });
     injectSleepButtonToHome();
+    showPendingMatchBanner();
    }
   },40);
  }
