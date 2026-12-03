@@ -4396,9 +4396,11 @@ onlineUi();
   });
  }
 
- function isElementRendered(el){
+function isElementRendered(el){
   if(!el||el.disabled)return false;
   try{
+   const st=window.getComputedStyle(el);
+   if(st.display==='none'||st.visibility==='hidden'||st.opacity==='0')return false;
    return el.getClientRects().length>0;
   }catch(_){
    return true;
@@ -4417,94 +4419,101 @@ onlineUi();
   const onlineEl=getEl('onlineScreen');
   if(onlineEl)onlineEl.classList.remove('on');
 
-  const finalizeBattle=()=>{
+  const isBattleVisible=()=>{
    const bEl=getEl('battle');
-   if(bEl&&bEl.classList.contains('on')){
-    applyPendingMatchToFighters();
-    if(isMobile())enterBattleFullscreen();
-    return true;
-   }
-   return false;
+   return !!(bEl&&isElementRendered(bEl));
   };
 
-  // 方法1: ベースHTML側のバトル開始関数を直接呼び出す
-  const fnCandidates=[
-   typeof startBattle==='function'?startBattle:window.startBattle,
-   typeof beginBattle==='function'?beginBattle:window.beginBattle,
-   typeof initBattle==='function'?initBattle:window.initBattle,
-   typeof launchBattle==='function'?launchBattle:window.launchBattle
-  ].filter(fn=>typeof fn==='function');
+  const finalizeBattle=()=>{
+   if(!isBattleVisible())return false;
+   const bEl=getEl('battle');
+   document.querySelectorAll('.screen').forEach(s=>{
+    const isB=s.id==='battle';
+    s.classList.toggle('on',isB);
+    if(isB)s.style.display='';
+   });
+   applyPendingMatchToFighters();
+   if(isMobile())enterBattleFullscreen();
+   return true;
+  };
 
-  for(const fn of fnCandidates){
-   try{
-    if(typeof stageKey!=='undefined')stageKey=chosenStageKey||pickRandomStage();
-    if(typeof go==='function')go('battle');
-    fn('adaptive',false);
-    await waitMs(50);
-    if(finalizeBattle())return;
-   }catch(_){}
+  // 1. まずホーム画面へ戻し、「バトル」ボタンを押して正規のステージ選択画面を開く
+  if(typeof go==='function'){
+   try{go('home');}catch(_){}
   }
-
-  // 方法2: #home のバトルボタン → ステージ選択 → ステージ決定/バトル開始ボタンを確実に順番クリック
   document.querySelectorAll('.screen').forEach(s=>{
-   s.classList.toggle('on',s.id==='home');
+   const isH=s.id==='home';
+   s.classList.toggle('on',isH);
+   if(isH)s.style.display='';
   });
+  await waitMs(60);
 
   const homeEl=getEl('home');
-  if(!homeEl)return;
-
-  const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|dex|睡眠|sleep|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset|音量|sound|bgm|se/i;
-  const getClickable=root=>Array.from(root.querySelectorAll('button, a, [role="button"], [onclick], [data-stage], [data-key], .stage, .card'))
-   .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline')
-   .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
-
-  // ステップ1: ホーム画面の「バトル / 対戦」入り口ボタンをクリック
-  const homeBattleBtn=getClickable(homeEl).find(el=>/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
-  if(homeBattleBtn){
-   homeBattleBtn.click();
-   await waitMs(140);
-   if(finalizeBattle())return;
+  const homeExcludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|dex|睡眠|sleep|戻る|back|タイトル|title/i;
+  if(homeEl){
+   const homeBattleBtn=Array.from(homeEl.querySelectorAll('button, a, [role="button"], [onclick]'))
+    .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline')
+    .find(el=>!homeExcludeRe.test((el.textContent||'')+' '+(el.id||''))&&/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
+   if(homeBattleBtn){
+    homeBattleBtn.click();
+    await waitMs(150);
+    if(finalizeBattle())return;
+   }
   }
 
-  // ステップ2: 表示中のステージ選択画面／モーダル内の要素を取得
-  const getActiveContainer=()=>{
+  // 2. 今画面に表示されている「ステージ選択画面」を取得（.on クラスに頼らず実際の表示状態で判定）
+  const findVisibleStageContainer=()=>{
    const modal=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
     .find(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
-   return modal||Array.from(document.querySelectorAll('.screen.on'))[0]||homeEl;
+   if(modal)return modal;
+
+   const visibleScreens=Array.from(document.querySelectorAll('.screen'))
+    .filter(el=>el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&el.id!=='title'&&isElementRendered(el));
+   return visibleScreens.find(el=>el.id!=='home')||visibleScreens[0]||document.body;
   };
 
-  let container=getActiveContainer();
-  let btns=getClickable(container).filter(el=>el!==homeBattleBtn);
+  const backRe=/戻る|back|キャンセル|cancel|閉|close|タイトル|title|リセット|reset/i;
+  const startLabelRe=/バトル開始|対戦開始|このステージ|開始|スタート|決定|戦う|出撃|挑戦|start|fight|battle|play|go|ok/i;
 
-  // ステージカード候補（[data-stage]や[data-key]、または開始ボタン以外のカード）
-  const startLabelRe=/バトル|対戦|開始|スタート|決定|戦う|出撃|挑戦|start|fight|battle|play|go|ok/i;
-  const stageCards=btns.filter(el=>el.hasAttribute('data-stage')||el.hasAttribute('data-key')||!startLabelRe.test((el.textContent||'').trim()));
+  let container=findVisibleStageContainer();
+  let clickables=Array.from(container.querySelectorAll('button, [role="button"], [onclick], [data-stage], [data-key], .stage, .stage-card, .stageCard, .card, [id*="stage"] > div, [id*="Stage"] > div, [class*="stage"] > div, [class*="Stage"] > div'))
+   .filter(el=>isElementRendered(el)&&!backRe.test((el.textContent||'')+' '+(el.id||'')));
+
+  // 3. ステージのカード（またはボタン）を1つ選択してクリック
+  const stageCards=clickables.filter(el=>{
+   if(el.hasAttribute('data-stage')||el.hasAttribute('data-key'))return true;
+   const txt=(el.textContent||'').trim();
+   return txt.length>0&&txt.length<=30&&!startLabelRe.test(txt);
+  });
 
   if(stageCards.length>0){
    const targetCard=stageCards.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
     ||stageCards[Math.floor(Math.random()*stageCards.length)];
    targetCard.click();
-   await waitMs(130);
+   await waitMs(140);
    if(finalizeBattle())return;
   }
 
-  // ステップ3: ステージ選択画面の「バトル / 対戦 / 開始 / スタート / 決定」ボタンをクリック
-  container=getActiveContainer();
-  btns=getClickable(container).filter(el=>el!==homeBattleBtn);
-  const startBtn=btns.find(el=>startLabelRe.test(((el.textContent||'')+' '+(el.id||''))));
+  // 4. ステージ選択画面の「開始 / バトル / 決定」ボタンを押す
+  container=findVisibleStageContainer();
+  const startBtn=Array.from(container.querySelectorAll('button, [role="button"], [onclick]'))
+   .filter(el=>isElementRendered(el)&&!backRe.test((el.textContent||'')+' '+(el.id||'')))
+   .find(el=>startLabelRe.test((el.textContent||'')+' '+(el.id||'')));
+
   if(startBtn){
    startBtn.click();
-   await waitMs(160);
+   await waitMs(180);
    if(finalizeBattle())return;
   }
 
-  // 念のためもう1回だけ残っている開始ボタンを確認
-  container=getActiveContainer();
-  const retryStart=getClickable(container).find(el=>el!==homeBattleBtn&&el!==startBtn&&startLabelRe.test(((el.textContent||'')+' '+(el.id||''))));
-  if(retryStart){
-   retryStart.click();
-   await waitMs(160);
-   finalizeBattle();
+  // 5. それでも開かない場合のみバトル開始関数を直接呼ぶ
+  if(typeof startBattle==='function'){
+   try{
+    if(typeof stageKey!=='undefined')stageKey=chosenStageKey||pickRandomStage();
+    startBattle(chosenStageKey||pickRandomStage());
+    await waitMs(120);
+    finalizeBattle();
+   }catch(_){}
   }
  }
 
