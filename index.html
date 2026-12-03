@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 × リアルタイムオンライン対戦
+   SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 × リアルタイム＆非同期オンライン対戦
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV13Applied)return;
- window.__saFullPatchV13Applied=true;
+ if(window.__saFullPatchV14Applied)return;
+ window.__saFullPatchV14Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2696,7 +2696,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    2. スタイル定義
+    2. スタイル定義（非同期対戦画面 #asyncScreen の表示修正を含む）
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
@@ -2870,7 +2870,8 @@ onlineUi();
   @keyframes saBtnShine{0%,55%{left:-60%}100%{left:130%}}
 
   #sleepScreen,
-  #onlineScreen{
+  #onlineScreen,
+  #asyncScreen{
    display:none;
    position:fixed!important;
    inset:0!important;
@@ -2881,13 +2882,54 @@ onlineUi();
    box-sizing:border-box;
    padding:16px;
    background:radial-gradient(circle at 50% 15%,#11294f 0%,#061021 75%,#030812 100%)!important;
-   color:#eef7ff;
+   color:#eef7ff!important;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
   }
   #sleepScreen.on,
-  #onlineScreen.on{
+  #onlineScreen.on,
+  #asyncScreen.on{
    display:block!important;
   }
+  #asyncScreen .titlebar{
+   max-width:740px;
+   margin:0 auto 12px;
+   display:flex;
+   align-items:center;
+   justify-content:space-between;
+   gap:10px;
+   flex-wrap:wrap;
+  }
+  #asyncScreen .card{
+   max-width:740px!important;
+   margin:0 auto 24px!important;
+   background:linear-gradient(180deg,#0f2342 0%,#081428 100%)!important;
+   border:2px solid #4fa3e3!important;
+   border-radius:14px!important;
+   padding:16px!important;
+   color:#eef7ff!important;
+   box-shadow:0 10px 28px rgba(0,0,0,.45)!important;
+  }
+  #asyncScreen button{
+   background:linear-gradient(180deg,#2e7ec7,#1b548f)!important;
+   color:#fff!important;
+   border:1px solid #7cc4ff!important;
+   border-radius:8px!important;
+   padding:9px 14px!important;
+   font-weight:700!important;
+   cursor:pointer!important;
+  }
+  #asyncScreen button.primary{
+   background:linear-gradient(180deg,#eab308,#b45309)!important;
+   border-color:#fde047!important;
+  }
+  #asyncList > div{
+   background:rgba(255,255,255,.06)!important;
+   border:1px solid rgba(130,195,255,.35)!important;
+   border-radius:10px!important;
+   padding:10px 12px!important;
+   color:#eef7ff!important;
+  }
+
   .sa-page-inner{
    max-width:780px;
    margin:0 auto;
@@ -3947,7 +3989,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    9. リアルタイムオンライン対戦画面（#onlineScreen）＆ 直接バトル起動
+    9. リアルタイムオンライン対戦画面（#onlineScreen）＆ 非同期対戦画面サポート
     -------------------------------------------------------------------------- */
  const SPARRING_FALLBACK_GHOSTS=[
   {
@@ -4151,6 +4193,7 @@ onlineUi();
 
   if(getEl('onlineScreen'))getEl('onlineScreen').classList.remove('on');
   if(getEl('sleepScreen'))getEl('sleepScreen').classList.remove('on');
+  if(getEl('asyncScreen'))getEl('asyncScreen').classList.remove('on');
   if(getEl('onlineOverlay'))getEl('onlineOverlay').style.display='none';
 
   const targetStage=chosenStageKey||pickRandomStage();
@@ -4222,7 +4265,7 @@ onlineUi();
 
    const logEl=getEl('battlelog');
    if(logEl){
-    const modeTag=realtimeRoomInfo?'🌐 リアルタイム対戦':'⚔️ オンラインスパーリング';
+    const modeTag=realtimeRoomInfo?'🌐 リアルタイム対戦':'⚔️ オンライン対戦';
     logEl.textContent=`${modeTag} vs ${currentOpponentProfile.name}（睡眠Lv.${currentOpponentProfile.level}）`;
    }
    if(getEl('trainExit'))getEl('trainExit').style.display='none';
@@ -4436,6 +4479,41 @@ onlineUi();
     });
    }
   });
+ }
+
+ // 非同期対戦画面（#asyncScreen）が真っ暗になるのを防ぎ、確実に表示＆対戦できるようにする
+ function openAndEnsureAsyncScreen(){
+  playSfx('decide');
+  document.querySelectorAll('.screen').forEach(el=>{
+   el.classList.toggle('on',el.id==='asyncScreen');
+  });
+  const asyncEl=getEl('asyncScreen');
+  if(!asyncEl)return;
+
+  setTimeout(()=>{
+   const statusEl=getEl('asyncStatus');
+   const listEl=getEl('asyncList');
+   if(statusEl&&/接続準備中|失敗/.test(statusEl.textContent||'')){
+    statusEl.textContent='オフライン／練習リストを表示中（アップロード済みの相手がいる場合は自動で切り替わります）';
+   }
+   if(listEl&&!listEl.children.length){
+    SPARRING_FALLBACK_GHOSTS.forEach(g=>{
+     const row=document.createElement('div');
+     row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+     row.innerHTML=`
+      <div>
+       <strong>${escapeHtml(g.name)}</strong>
+       <span style="font-size:12px;opacity:.85;margin-left:6px">睡眠Lv.${g.level} ｜ 装備 ${g.items.length}個</span>
+      </div>
+      <button type="button" class="primary">対戦する</button>
+     `;
+     row.querySelector('button').onclick=()=>{
+      startDirectOnlineBattle(pickRandomStage(),g,buildIndex||0,null);
+     };
+     listEl.appendChild(row);
+    });
+   }
+  },900);
  }
 
  /* --------------------------------------------------------------------------
@@ -4722,7 +4800,7 @@ onlineUi();
  };
 
  /* --------------------------------------------------------------------------
-    12. オンライン対戦画面との連携
+    12. オンライン対戦・非同期対戦画面との連携
     -------------------------------------------------------------------------- */
  function openOnlineDedicatedPage(){
   isTrainingActive=false;
@@ -4754,6 +4832,15 @@ onlineUi();
    return;
   }
 
+  if(trigger.closest('#asyncScreen')){
+   const txt=(trigger.textContent||'')+' '+(trigger.id||'');
+   if(trigger.id==='asyncBack'||/戻|back/i.test(txt)){
+    playSfx('decide');
+    switchScreen('home');
+   }
+   return;
+  }
+
   if(trigger.closest('#onlineOverlay')){
    const txt=(trigger.textContent||'')+' '+(trigger.id||'');
    if(/閉|close|戻|back|cancel|キャンセル/i.test(txt)){
@@ -4774,6 +4861,11 @@ onlineUi();
 
   if(trigger.closest('#home')){
    const label=(trigger.textContent||'')+' '+(trigger.id||'');
+
+   if(trigger.id==='homeAsync'||/非同期|async/i.test(label)){
+    openAndEnsureAsyncScreen();
+    return;
+   }
 
    if(trigger.id==='homeOnline'||/オンライン|online/i.test(label)){
     e.preventDefault();
@@ -4802,8 +4894,21 @@ onlineUi();
  },true);
 
  /* --------------------------------------------------------------------------
-    13. 画面切り替え ＆ タイトル画面
+    13. 画面切り替え（go関数フックを含む）＆ タイトル画面
     -------------------------------------------------------------------------- */
+ if(typeof go==='function'&&!go.__saPatched){
+  const origGo=go;
+  go=function(targetId){
+   origGo.apply(this,arguments);
+   document.querySelectorAll('.screen').forEach(el=>{
+    el.classList.toggle('on',el.id===targetId);
+   });
+   if(targetId==='home')injectSleepButtonToHome();
+   if(targetId==='equip')syncCostBonusToGame();
+  };
+  go.__saPatched=true;
+ }
+
  function switchScreen(targetId){
   if(targetId!=='battle'){
    stopRealtimeBattleSync();
@@ -4827,7 +4932,7 @@ onlineUi();
    }
   });
 
-  if(typeof go==='function'&&targetId!=='sleepScreen'&&targetId!=='onlineScreen'){
+  if(typeof go==='function'&&targetId!=='sleepScreen'&&targetId!=='onlineScreen'&&targetId!=='asyncScreen'){
    try{go(targetId);}catch(_){}
   }
 
@@ -4836,6 +4941,7 @@ onlineUi();
   if(targetId==='equip')syncCostBonusToGame();
   if(targetId==='sleepScreen')renderSleepScreen();
   if(targetId==='onlineScreen')renderOnlineScreen();
+  if(targetId==='asyncScreen')openAndEnsureAsyncScreen();
   setTimeout(updateTrainingBarVisibility,50);
  }
 
