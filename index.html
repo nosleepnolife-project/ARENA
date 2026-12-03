@@ -4418,14 +4418,9 @@ function isElementRendered(el){
   const onlineEl=getEl('onlineScreen');
   if(onlineEl)onlineEl.classList.remove('on');
 
-  const isBattleVisible=()=>{
-   const bEl=getEl('battle');
-   return !!(bEl&&(bEl.classList.contains('on')||isElementRendered(bEl)));
-  };
-
   const finalizeBattle=()=>{
-   if(!isBattleVisible())return false;
    const bEl=getEl('battle');
+   if(!bEl||(!bEl.classList.contains('on')&&!isElementRendered(bEl)))return false;
    document.querySelectorAll('.screen').forEach(s=>{
     const isB=s.id==='battle';
     s.classList.toggle('on',isB);
@@ -4436,7 +4431,7 @@ function isElementRendered(el){
    return true;
   };
 
-  // 1. ホーム画面へ戻す
+  // 1. ホーム画面へ移動
   if(typeof go==='function'){
    try{go('home');}catch(_){}
   }
@@ -4445,124 +4440,109 @@ function isElementRendered(el){
    s.classList.toggle('on',isH);
    if(isH)s.style.display='';
   });
-  await waitMs(60);
+  await waitMs(70);
 
-  const getActiveContainer=()=>{
+  // 2. ホーム画面の「バトル」ボタンを押す
+  const homeEl=getEl('home');
+  const homeExcludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|dex|睡眠|sleep|戻る|back|タイトル|title/i;
+  if(homeEl){
+   const homeBattleBtn=Array.from(homeEl.querySelectorAll('button, a, [role="button"], [onclick]'))
+    .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline')
+    .find(el=>!homeExcludeRe.test((el.textContent||'')+' '+(el.id||''))&&/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
+   if(homeBattleBtn){
+    homeBattleBtn.click();
+    await waitMs(130);
+    if(finalizeBattle())return;
+   }
+  }
+
+  // 現在表示されている画面・モーダルを取得（titlebarや戻るボタンは対象外にする）
+  const getCurrentView=()=>{
    const modal=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
     .find(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
    if(modal)return modal;
 
    const onScreen=Array.from(document.querySelectorAll('.screen.on'))
-    .find(el=>el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&el.id!=='title');
+    .find(el=>el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&el.id!=='title'&&el.id!=='home');
    if(onScreen)return onScreen;
 
-   const visibleScreens=Array.from(document.querySelectorAll('.screen'))
-    .filter(el=>el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&el.id!=='title'&&isElementRendered(el));
-   return visibleScreens.find(el=>el.id!=='home')||visibleScreens[0]||document.body;
+   return Array.from(document.querySelectorAll('.screen'))
+    .find(el=>el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&el.id!=='title'&&el.id!=='home'&&isElementRendered(el))||document.body;
   };
 
-  // container内のクリック可能な要素（ボタン・cursor:pointer・onclick付き要素）をすべて取得
-  const getInteractiveElements=container=>{
-   const all=Array.from(container.querySelectorAll('*')).filter(el=>{
-    if(!isElementRendered(el))return false;
-    if(el.id==='homeSleepMeasureBtn'||el.id==='homeOnline')return false;
-    if(el.matches('button, a, [role="button"], [onclick], [data-stage], [data-key]'))return true;
-    if(typeof el.onclick==='function')return true;
-    try{
-     return window.getComputedStyle(el).cursor==='pointer';
-    }catch(_){
-     return false;
-    }
-   });
-   // 親子で両方ヒットした場合は親カードを優先
-   return all.filter(el=>!all.some(other=>other!==el&&other.contains(el)));
+  const isHeaderOrBack=el=>{
+   if(!el)return true;
+   if(el.closest('.titlebar, header, nav'))return true;
+   const t=(el.textContent||'')+' '+(el.id||'');
+   return /戻る|back|キャンセル|cancel|閉|close|タイトル|title|リセット|reset/i.test(t);
   };
 
   const stageNames=(typeof stages==='object'&&stages)
    ?Object.values(stages).map(s=>s&&s.name).filter(Boolean)
    :[];
 
-  const backRe=/戻る|back|キャンセル|cancel|閉|close|タイトル|title|リセット|reset/i;
-  const nonStandardModeRe=/トーナメント|tourney|勝ち抜き|サバイバル|survival|トレーニング|training|練習|オンライン|online|ヘルプ|help|図鑑|dex|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|睡眠|sleep/i;
-  const modePriorityRe=/ノーマル|通常|フリー|シングル|cpu|1v1|1vs1|ふつう|適応|バトル|対戦|戦う|normal|standard|free|single|adaptive|battle|fight/i;
-  const startLabelRe=/バトル開始|対戦開始|このステージ|開始|スタート|決定|戦う|出撃|挑戦|start|fight|battle|play|go|ok/i;
+  // 指定コンテナ内からステージカード要素を探すヘルパー
+  const findStageCardElements=root=>{
+   const byAttr=Array.from(root.querySelectorAll('[data-stage], [data-key]'))
+    .filter(el=>isElementRendered(el)&&!isHeaderOrBack(el));
+   if(byAttr.length>0)return byAttr;
 
-  const clickedSet=new WeakSet();
-  let modePicked=false;
-  let stagePicked=false;
-
-  // 2. ホーム → バトルモード画面 → ステージ選択画面 → バトル画面 へ順番に自動進行
-  for(let step=0;step<7;step++){
-   if(finalizeBattle())return;
-
-   const container=getActiveContainer();
-   const items=getInteractiveElements(container).filter(el=>!clickedSet.has(el)&&!backRe.test((el.textContent||'')+' '+(el.id||'')));
-
-   // ステップA: ホーム画面 → メインの「バトル」ボタンを押す
-   if(container.id==='home'){
-    const homeBattleBtn=items.find(el=>!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||''))&&/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
-    if(homeBattleBtn){
-     clickedSet.add(homeBattleBtn);
-     homeBattleBtn.click();
-     await waitMs(130);
-     continue;
-    }
+   if(stageNames.length>0){
+    const matched=Array.from(root.querySelectorAll('button, div, li, a, [role="button"]'))
+     .filter(el=>isElementRendered(el)&&!isHeaderOrBack(el))
+     .filter(el=>{
+      const txt=(el.textContent||'').trim();
+      const hitCount=stageNames.filter(name=>txt.includes(name)).length;
+      return hitCount===1&&txt.length<=80;
+     });
+    // 親子で重なった場合は内側のカード要素を採用
+    const leafCards=matched.filter(el=>!matched.some(other=>other!==el&&el.contains(other)));
+    if(leafCards.length>0)return leafCards;
    }
+   return [];
+  };
 
-   // ステップB: ステージ名や data-stage を持つカードがあれば、それをクリックしてステージ決定
-   const stageCardCandidates=items.filter(el=>{
-    if(nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')))return false;
-    if(el.hasAttribute('data-stage')||el.hasAttribute('data-key'))return true;
-    const txt=(el.textContent||'').trim();
-    return stageNames.some(name=>txt.includes(name));
-   });
+  let view=getCurrentView();
+  let stageCards=findStageCardElements(view);
 
-   if(!stagePicked&&stageCardCandidates.length>0){
-    const targetCard=stageCardCandidates.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
-     ||stageCardCandidates[Math.floor(Math.random()*stageCardCandidates.length)];
-    clickedSet.add(targetCard);
-    targetCard.click();
-    stagePicked=true;
-    await waitMs(150);
-    continue;
+  // 3. まだステージ選択画面ではなく「バトルモード画面」にいる場合だけ、通常バトルを1回押す
+  if(stageCards.length===0&&!/stage/i.test(view.id||'')){
+   const nonNormalRe=/トーナメント|tourney|勝ち抜き|サバイバル|survival|トレーニング|training|練習|オンライン|online|ヘルプ|help|図鑑|dex|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|睡眠|sleep/i;
+   const modeBtns=Array.from(view.querySelectorAll('button, a, [role="button"], [onclick], div'))
+    .filter(el=>isElementRendered(el)&&!isHeaderOrBack(el)&&!nonNormalRe.test((el.textContent||'')+' '+(el.id||'')))
+    .filter(el=>{
+     const txt=(el.textContent||'').trim();
+     return txt.length>0&&txt.length<=40&&/ノーマル|通常|フリー|シングル|cpu|1v1|1vs1|ふつう|適応|バトル|対戦|normal|standard|free|single|adaptive|battle|fight/i.test(txt);
+    });
+   const leafModeBtns=modeBtns.filter(el=>!modeBtns.some(other=>other!==el&&el.contains(other)));
+   if(leafModeBtns.length>0){
+    leafModeBtns[0].click();
+    await waitMs(140);
+    if(finalizeBattle())return;
    }
-
-   // ステップC: バトルモード画面 → ノーマル／通常バトルを選択してステージ選択画面へ進む
-   if(!modePicked){
-    const modeCandidates=items.filter(el=>!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')));
-    const modeBtn=modeCandidates.find(el=>modePriorityRe.test((el.textContent||'')+' '+(el.id||'')))||modeCandidates[0];
-    if(modeBtn){
-     clickedSet.add(modeBtn);
-     modeBtn.click();
-     modePicked=true;
-     await waitMs(140);
-     continue;
-    }
-   }
-
-   // ステップD: ステージ選択後に「開始 / バトル / 決定 / 戦う」ボタンがある場合はそれを押す
-   const startBtn=items.find(el=>startLabelRe.test((el.textContent||'')+' '+(el.id||'')));
-   if(startBtn){
-    clickedSet.add(startBtn);
-    startBtn.click();
-    await waitMs(160);
-    continue;
-   }
-
-   // ステップE: ステージ名が取れない形式のステージ選択画面だった場合のフォールバック選択
-   if(!stagePicked&&items.length>0){
-    const fallbackCard=items[Math.floor(Math.random()*items.length)];
-    clickedSet.add(fallbackCard);
-    fallbackCard.click();
-    stagePicked=true;
-    await waitMs(150);
-    continue;
-   }
-
-   await waitMs(100);
   }
 
-  finalizeBattle();
+  // 4. ステージ選択画面のステージカードを1回だけクリック
+  view=getCurrentView();
+  stageCards=findStageCardElements(view);
+  if(stageCards.length>0){
+   const picked=stageCards.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
+    ||stageCards[Math.floor(Math.random()*stageCards.length)];
+   picked.click();
+   await waitMs(150);
+   if(finalizeBattle())return;
+  }
+
+  // 5. ステージ選択後に「開始 / 決定 / スタート / 戦う」ボタンが別途ある場合は1回だけ押す
+  view=getCurrentView();
+  const confirmBtn=Array.from(view.querySelectorAll('button, [role="button"], [onclick]'))
+   .filter(el=>isElementRendered(el)&&!isHeaderOrBack(el))
+   .find(el=>/バトル開始|対戦開始|このステージ|開始|スタート|決定|戦う|出撃|挑戦|start|fight|play|go|ok/i.test((el.textContent||'')+' '+(el.id||'')));
+  if(confirmBtn){
+   confirmBtn.click();
+   await waitMs(160);
+   finalizeBattle();
+  }
  }
  /* --------------------------------------------------------------------------
     10. バトル中の頭上ニックネーム描画 ＆ 破壊・復活足場フック
