@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 睡眠測定 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saUltimatePatchApplied)return;
- window.__saUltimatePatchApplied=true;
+ if(window.__saFullPatchV2Applied)return;
+ window.__saFullPatchV2Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2580,8 +2580,16 @@ onlineUi();
  let trainingStyle='balanced';
  let isTrainingActive=false;
  let dqTitleIndex=0;
- let pendingAsyncGhost=null;
+
+ // 非同期対戦の進行状態
+ let matchedGhostOpponent=null;
+ let selectedAsyncBuildIndex=0;
+ let activeAsyncBattleConfig=null;
  let currentOpponentProfile={name:'CPU',level:null};
+
+ // バトル中のライブファイター参照
+ let livePlayerFighter=null;
+ let liveEnemyFighter=null;
 
  /* --------------------------------------------------------------------------
     1. 睡眠測定データ管理（既存睡眠アプリ自動検出 ＋ 統合データ保存）
@@ -2607,7 +2615,6 @@ onlineUi();
    }
   }catch(_){}
 
-  // 既存の睡眠測定アプリデータが localStorage にあれば自動連携
   try{
    for(let i=0;i<localStorage.length;i++){
     const k=localStorage.key(i);
@@ -2661,23 +2668,27 @@ onlineUi();
   }
  };
 
+ function escapeHtml(str){
+  return String(str||'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+ }
+
  /* --------------------------------------------------------------------------
-    2. スタイル定義（かっこいいタイトル画面 ＋ 睡眠画面 ＋ バトルUI）
+    2. スタイル定義
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
-  /* タイトル画面（#title）：選択肢は「はじめる」「せってい」のみ */
+  /* タイトル画面（#title）：枠なしキャラ＋武器表示、選択肢は「はじめる」「せってい」のみ */
   #title.dq-ready.on,
   #title.screen.dq-ready.on{
    background:
-    radial-gradient(ellipse at 50% 18%,rgba(56,139,255,.32) 0%,transparent 55%),
-    radial-gradient(ellipse at 50% 85%,rgba(255,184,56,.16) 0%,transparent 50%),
+    radial-gradient(ellipse at 50% 22%,rgba(56,139,255,.30) 0%,transparent 56%),
+    radial-gradient(ellipse at 50% 85%,rgba(255,184,56,.15) 0%,transparent 52%),
     linear-gradient(180deg,#040814 0%,#091630 48%,#040711 100%)!important;
    display:flex!important;
    flex-direction:column;
    align-items:center;
    justify-content:center;
-   padding:24px 16px!important;
+   padding:20px 16px!important;
    min-height:100dvh;
    box-sizing:border-box;
    position:relative;
@@ -2695,8 +2706,8 @@ onlineUi();
    inset:-20%;
    pointer-events:none;
    background:
-    conic-gradient(from 180deg at 50% 42%,transparent 0deg,rgba(79,179,255,.12) 60deg,transparent 130deg,rgba(255,212,92,.1) 220deg,transparent 300deg);
-   animation:saAuroraSpin 22s linear infinite;
+    conic-gradient(from 180deg at 50% 42%,transparent 0deg,rgba(79,179,255,.11) 60deg,transparent 130deg,rgba(255,212,92,.09) 220deg,transparent 300deg);
+   animation:saAuroraSpin 24s linear infinite;
   }
   @keyframes saAuroraSpin{
    from{transform:rotate(0deg)}
@@ -2719,7 +2730,7 @@ onlineUi();
   .dq-stars::after{
    content:"";
    position:absolute;
-   top:14%;
+   top:12%;
    left:-15%;
    width:140px;
    height:2px;
@@ -2741,62 +2752,27 @@ onlineUi();
    display:flex;
    flex-direction:column;
    align-items:center;
-   gap:26px;
+   gap:18px;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
   }
   .dq-logo-area{
    text-align:center;
    width:100%;
   }
-  .dq-emblem-stage{
-   position:relative;
-   width:124px;
-   height:124px;
-   margin:0 auto 14px;
+  /* 枠なしの浮遊キャラクター＆武器プレビュー */
+  .dq-hero-showcase{
+   width:240px;
+   height:190px;
+   margin:0 auto 2px;
    display:flex;
    align-items:center;
    justify-content:center;
+   filter:drop-shadow(0 12px 22px rgba(0,0,0,.65)) drop-shadow(0 0 18px rgba(108,196,255,.35));
+   animation:saFloatHero 3s ease-in-out infinite;
   }
-  .dq-emblem-ring{
-   position:absolute;
-   inset:0;
-   border-radius:50%;
-   border:1.5px dashed rgba(124,204,255,.55);
-   box-shadow:0 0 24px rgba(74,168,255,.28),inset 0 0 18px rgba(255,212,92,.18);
-   animation:saRingRotate 14s linear infinite;
-  }
-  .dq-emblem-ring::before{
-   content:"";
-   position:absolute;
-   inset:8px;
-   border-radius:50%;
-   border:1.5px solid rgba(255,218,107,.45);
-  }
-  @keyframes saRingRotate{
-   from{transform:rotate(0deg)}
-   to{transform:rotate(360deg)}
-  }
-  .dq-emblem{
-   position:relative;
-   width:92px;
-   height:92px;
-   background:radial-gradient(circle at 50% 35%,#17325e 0%,#070d1c 85%);
-   border:2.5px solid #ffd86b;
-   border-radius:20px;
-   transform:rotate(45deg);
-   box-shadow:0 0 0 3px rgba(7,13,28,.9),0 10px 28px rgba(0,0,0,.75),0 0 22px rgba(255,210,76,.35);
-   display:flex;
-   align-items:center;
-   justify-content:center;
-   overflow:hidden;
-  }
-  .dq-emblem canvas{
-   transform:rotate(-45deg);
-   animation:saFloatChar 2.8s ease-in-out infinite;
-  }
-  @keyframes saFloatChar{
-   0%,100%{transform:rotate(-45deg) translateY(0)}
-   50%{transform:rotate(-45deg) translateY(-4px)}
+  @keyframes saFloatHero{
+   0%,100%{transform:translateY(0)}
+   50%{transform:translateY(-7px)}
   }
 
   .dq-title-ornament{
@@ -2826,7 +2802,6 @@ onlineUi();
 
   .dq-main-logo{
    margin:0;
-   position:relative;
    font-size:clamp(34px,8vw,52px);
    font-weight:900;
    letter-spacing:5px;
@@ -2914,17 +2889,21 @@ onlineUi();
    100%{left:130%}
   }
 
-  /* 睡眠測定画面（#sleepScreen） */
-  #sleepScreen{
+  /* 睡眠測定画面（#sleepScreen）＆ オンライン対戦専用ページ（#onlineScreen） */
+  #sleepScreen,
+  #onlineScreen{
    display:none;
-   max-width:720px;
-   margin:16px auto;
+   max-width:780px;
+   margin:14px auto;
    padding:16px;
    color:#eef7ff;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
   }
-  #sleepScreen.on{display:block!important;}
-  .sa-sleep-card{
+  #sleepScreen.on,
+  #onlineScreen.on{
+   display:block!important;
+  }
+  .sa-page-card{
    background:linear-gradient(180deg,#0f2342 0%,#081428 100%);
    border:2px solid #4fa3e3;
    border-radius:14px;
@@ -2932,7 +2911,7 @@ onlineUi();
    margin-bottom:14px;
    box-shadow:0 10px 28px rgba(0,0,0,.45);
   }
-  .sa-sleep-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}
+  .sa-page-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
   .sa-sleep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;}
   .sa-sleep-stat{
    background:rgba(255,255,255,.07);border:1px solid rgba(130,195,255,.3);
@@ -2940,17 +2919,77 @@ onlineUi();
   }
   .sa-sleep-stat small{display:block;color:#9cc9f0;font-size:11px;margin-bottom:4px;}
   .sa-sleep-stat strong{font-size:20px;color:#ffe66d;}
-  .sa-sleep-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
-  .sa-sleep-input{
+  .sa-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+  .sa-input{
    background:#071224;color:#fff;border:1px solid #59b4f5;border-radius:8px;
    padding:8px 12px;font-size:14px;min-width:160px;
   }
-  .sa-sleep-btn{
+  .sa-btn{
    background:linear-gradient(180deg,#2e7ec7,#1b548f);color:#fff;border:1px solid #7cc4ff;
-   border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px;
+   border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer;font-size:13px;
+   transition:transform .1s,filter .15s;
   }
-  .sa-sleep-btn.gold{background:linear-gradient(180deg,#eab308,#b45309);border-color:#fde047;color:#fff;}
-  .sa-sleep-btn.green{background:linear-gradient(180deg,#16a34a,#15803d);border-color:#86efac;color:#fff;}
+  .sa-btn:hover{filter:brightness(1.1);}
+  .sa-btn:active{transform:scale(.98);}
+  .sa-btn.gold{background:linear-gradient(180deg,#eab308,#b45309);border-color:#fde047;color:#fff;}
+  .sa-btn.green{background:linear-gradient(180deg,#16a34a,#15803d);border-color:#86efac;color:#fff;}
+  .sa-btn.big{font-size:16px;padding:13px 22px;border-radius:11px;letter-spacing:1px;}
+
+  /* 対戦相手決定カード（装備付き画像表示） */
+  .sa-opponent-showcase{
+   margin-top:14px;
+   padding:16px;
+   border-radius:14px;
+   background:radial-gradient(circle at 50% 20%,#1b3c6e 0%,#091830 85%);
+   border:2px solid #ffd24c;
+   box-shadow:0 0 28px rgba(255,210,76,.35);
+   animation:saPopIn .28s cubic-bezier(.18,.89,.32,1.28);
+  }
+  @keyframes saPopIn{
+   0%{opacity:0;transform:scale(.88)}
+   100%{opacity:1;transform:scale(1)}
+  }
+  .sa-opp-flex{
+   display:flex;
+   align-items:center;
+   justify-content:center;
+   gap:18px;
+   flex-wrap:wrap;
+   margin-top:8px;
+  }
+  .sa-opp-canvas-box{
+   background:radial-gradient(circle,#12294d 0%,#060f1f 100%);
+   border:2px solid #7cc4ff;
+   border-radius:14px;
+   padding:4px;
+   box-shadow:0 6px 18px rgba(0,0,0,.55);
+  }
+
+  /* ビルド選択グリッド */
+  .sa-build-grid{
+   display:grid;
+   grid-template-columns:repeat(auto-fit,minmax(175px,1fr));
+   gap:10px;
+   margin:12px 0;
+  }
+  .sa-build-card{
+   background:rgba(10,24,48,.9);
+   border:2px solid rgba(110,185,255,.35);
+   border-radius:12px;
+   padding:10px;
+   text-align:center;
+   cursor:pointer;
+   transition:border-color .15s,background .15s,transform .12s;
+  }
+  .sa-build-card:hover{
+   border-color:#8ce0ff;
+   transform:translateY(-2px);
+  }
+  .sa-build-card.selected{
+   background:linear-gradient(180deg,rgba(255,212,92,.22),rgba(24,58,110,.95));
+   border-color:#ffd86b;
+   box-shadow:0 0 18px rgba(255,216,107,.35);
+  }
 
   /* 装備画面の睡眠レベルコストボーナスバッジ */
   #saEquipSleepBadge{
@@ -2958,23 +2997,6 @@ onlineUi();
    background:linear-gradient(90deg,#132c52,#1d4278);
    border:1px solid #60b5ff;color:#fff;border-radius:8px;
    padding:6px 12px;margin:6px 0;font-size:12px;font-weight:700;
-  }
-
-  /* 非同期ゴースト対戦演出カード */
-  #saAsyncMatchModal{
-   margin-top:12px;padding:14px;border-radius:12px;
-   background:linear-gradient(135deg,#132e57 0%,#091830 100%);
-   border:2px solid #62b8ff;color:#fff;text-align:center;
-   box-shadow:0 0 24px rgba(72,168,255,.35);
-  }
-  #saAsyncMatchModal.found{
-   border-color:#ffd24c;
-   box-shadow:0 0 28px rgba(255,210,76,.5);
-   animation:saPopIn .28s cubic-bezier(.18,.89,.32,1.28);
-  }
-  @keyframes saPopIn{
-   0%{opacity:0;transform:scale(.82)}
-   100%{opacity:1;transform:scale(1)}
   }
 
   /* スマートフォン対応・バトル画面レイアウト */
@@ -3054,8 +3076,19 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    4. キャラクターミニ描画（タイトルエンブレム ＆ マッチング演出用）
+    4. キャラクター ＋ 武器・装備パーツのフルプレビュー描画
     -------------------------------------------------------------------------- */
+ const WEAPON_JP_NAMES={
+  sword:'ソード',blade:'ブレード',katana:'カタナ',dagger:'ダガー',
+  hammer:'ハンマー',mace:'メイス',axe:'アックス',spear:'スピア',lance:'ランス',
+  shield:'シールド',buckler:'バックラー',gun:'ガン',blaster:'ブラスター',cannon:'キャノン',
+  weight:'ウェイト',ironball:'鉄球',spike:'スパイク',wing:'ウイング'
+ };
+
+ function getWeaponDisplayName(type){
+  return WEAPON_JP_NAMES[String(type||'').toLowerCase()]||String(type||'装備');
+ }
+
  function isDarkHex(hex){
   const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
   if(!m)return false;
@@ -3102,17 +3135,134 @@ onlineUi();
   c.restore();
  }
 
- function drawMiniSprite(c,x,y,size,fill,dec){
+ function drawSingleWeaponVector(c,item){
+  const t=String(item.type||'sword').toLowerCase();
+  const rad=(Number(item.angle)||0)*Math.PI/180;
+  c.save();
+  c.translate(Number(item.x)||0,Number(item.y)||0);
+  c.rotate(rad);
+  c.lineJoin='round';
+  c.lineCap='round';
+
+  if(t.includes('shield')||t.includes('buckler')){
+   // シールド
+   c.fillStyle='#56b4f5';
+   c.strokeStyle='#102e53';
+   c.lineWidth=3;
+   c.beginPath();
+   c.roundRect(-10,-28,20,56,8);
+   c.fill();c.stroke();
+   c.fillStyle='#ffe26a';
+   c.beginPath();
+   c.arc(0,0,7,0,Math.PI*2);
+   c.fill();c.stroke();
+  }else if(t.includes('hammer')||t.includes('mace')){
+   // ハンマー
+   c.fillStyle='#c48952';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.6;
+   c.fillRect(-6,-4,44,8);
+   c.strokeRect(-6,-4,44,8);
+   c.fillStyle='#6e7d91';
+   c.beginPath();
+   c.roundRect(28,-20,24,40,5);
+   c.fill();c.stroke();
+  }else if(t.includes('blade')||t.includes('katana')){
+   // ブレード
+   c.fillStyle='#a8f0ff';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.6;
+   c.beginPath();
+   c.moveTo(0,-7);
+   c.quadraticCurveTo(38,-12,66,-2);
+   c.quadraticCurveTo(38,10,0,7);
+   c.closePath();
+   c.fill();c.stroke();
+   c.fillStyle='#ffd452';
+   c.fillRect(-4,-11,8,22);
+   c.strokeRect(-4,-11,8,22);
+  }else if(t.includes('gun')||t.includes('blaster')||t.includes('cannon')){
+   // ガン
+   c.fillStyle='#3c4b64';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.6;
+   c.beginPath();
+   c.roundRect(-8,-10,46,18,4);
+   c.fill();c.stroke();
+   c.fillStyle='#ff8a4c';
+   c.fillRect(36,-7,7,12);
+   c.strokeRect(36,-7,7,12);
+   c.fillStyle='#263142';
+   c.fillRect(-4,6,11,14);
+   c.strokeRect(-4,6,11,14);
+  }else if(t.includes('weight')||t.includes('ball')){
+   // ウェイト
+   c.strokeStyle='#102e53';
+   c.lineWidth=3.5;
+   c.beginPath();c.moveTo(-10,0);c.lineTo(18,0);c.stroke();
+   c.fillStyle='#4a5568';
+   c.beginPath();c.arc(28,0,18,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle='#94a3b8';
+   c.beginPath();c.arc(23,-5,5,0,Math.PI*2);c.fill();
+  }else if(t.includes('spear')||t.includes('lance')){
+   // スピア
+   c.fillStyle='#b87c4c';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.5;
+   c.fillRect(-14,-3,62,6);
+   c.strokeRect(-14,-3,62,6);
+   c.fillStyle='#e2ecf5';
+   c.beginPath();c.moveTo(46,-10);c.lineTo(72,0);c.lineTo(46,10);c.closePath();c.fill();c.stroke();
+  }else if(t.includes('axe')){
+   // アックス
+   c.fillStyle='#b87c4c';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.5;
+   c.fillRect(-8,-3,48,6);
+   c.strokeRect(-8,-3,48,6);
+   c.fillStyle='#cbd5e1';
+   c.beginPath();c.moveTo(26,-6);c.quadraticCurveTo(44,-24,52,-14);c.quadraticCurveTo(46,0,52,14);c.quadraticCurveTo(44,24,26,6);c.closePath();c.fill();c.stroke();
+  }else if(t.includes('spike')){
+   // スパイク
+   c.fillStyle='#e2e8f0';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.5;
+   c.beginPath();c.moveTo(-4,-11);c.lineTo(48,0);c.lineTo(-4,11);c.closePath();c.fill();c.stroke();
+  }else{
+   // デフォルト：ソード
+   c.fillStyle='#e8f3ff';
+   c.strokeStyle='#102e53';
+   c.lineWidth=2.6;
+   c.beginPath();
+   c.moveTo(4,-7);c.lineTo(52,-7);c.lineTo(64,0);c.lineTo(52,7);c.lineTo(4,7);
+   c.closePath();c.fill();c.stroke();
+   c.fillStyle='#ffd24c';
+   c.beginPath();c.roundRect(-2,-14,8,28,3);c.fill();c.stroke();
+   c.fillStyle='#8c5830';
+   c.fillRect(-12,-4,10,8);
+   c.strokeRect(-12,-4,10,8);
+  }
+  c.restore();
+ }
+
+ function drawFighterWithGear(c,cx,cy,scale,fill,dec,items){
   const bodyCol=fill||'#ffffff';
   const dark=isDarkHex(bodyCol);
   const ink=dark?'#f4f8ff':'#102e53';
   const faceInk=dark?'#ffffff':'#102e53';
+  const gearList=Array.isArray(items)?items:[];
+
   c.save();
-  c.translate(x,y);
-  const k=size/118;
-  c.scale(k,k);
-  c.lineJoin='round';c.lineCap='round';
-  c.fillStyle=bodyCol;c.strokeStyle=ink;c.lineWidth=dark?3.4:2.8;
+  c.translate(cx,cy);
+  c.scale(scale,scale);
+
+  // 1. キャラクター本体を描画
+  c.save();
+  c.lineJoin='round';
+  c.lineCap='round';
+  c.fillStyle=bodyCol;
+  c.strokeStyle=ink;
+  c.lineWidth=dark?3.4:2.8;
   c.beginPath();
   c.moveTo(-53,34);c.quadraticCurveTo(-57,31,-54,22);c.lineTo(-44,-23);
   c.quadraticCurveTo(-56,-28,-55,-39);c.quadraticCurveTo(-54,-52,-42,-55);
@@ -3121,12 +3271,22 @@ onlineUi();
   c.quadraticCurveTo(54,-52,55,-39);c.quadraticCurveTo(56,-28,44,-23);
   c.lineTo(54,22);c.quadraticCurveTo(57,31,53,34);c.quadraticCurveTo(31,53,0,54);
   c.quadraticCurveTo(-31,53,-53,34);c.closePath();c.fill();c.stroke();
+
   drawOrnamentVector(c,dec||'moon',ink);
+
   c.fillStyle=faceInk;c.strokeStyle=faceInk;
   c.beginPath();c.arc(-16,-10,3.3,0,Math.PI*2);c.arc(16,-10,3.3,0,Math.PI*2);c.fill();
   c.beginPath();c.ellipse(0,-1,3.5,2.3,0,0,Math.PI*2);c.fill();
   c.lineWidth=2.2;
   c.beginPath();c.moveTo(0,1);c.lineTo(0,7);c.moveTo(0,7);c.quadraticCurveTo(-3.5,10,-6.5,8);c.moveTo(0,7);c.quadraticCurveTo(3.5,10,6.5,8);c.stroke();
+  c.restore();
+
+  // 2. 装備している武器・パーツをすべて描画
+  for(const it of gearList){
+   if(!it||!it.type)continue;
+   drawSingleWeaponVector(c,it);
+  }
+
   c.restore();
  }
 
@@ -3160,16 +3320,12 @@ onlineUi();
    }catch(_){}
   }
   return {
-   builds:Array.isArray(bArr)?bArr:[[]],
+   builds:Array.isArray(bArr)&&bArr.length?bArr:[[]],
    buildIndex:Number.isFinite(bIdx)?bIdx:0,
    color:curColor||'#ffffff',
    orn:curOrn||'moon',
    upgrades:upg||{}
   };
- }
-
- function escapeHtml(str){
-  return String(str||'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
  }
 
  function syncCostBonusToGame(){
@@ -3220,7 +3376,84 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    6. 睡眠測定画面（#sleepScreen）＆ ホームメニュー導線
+    6. ライブファイター捕捉フック（非同期ゴースト対戦・ビルド選択・トレーニングの確実な反映）
+    -------------------------------------------------------------------------- */
+ (function installFighterCaptureHook(){
+  if(Object.prototype.hasOwnProperty.call(Object.prototype,'clashCool'))return;
+  const store=new WeakMap();
+  Object.defineProperty(Object.prototype,'clashCool',{
+   configurable:true,
+   enumerable:false,
+   get(){
+    return store.get(this);
+   },
+   set(val){
+    store.set(this,val);
+    if(this&&typeof this==='object'&&typeof this.x==='number'&&Array.isArray(this.items)){
+     if(this.x<480){
+      livePlayerFighter=this;
+     }else{
+      liveEnemyFighter=this;
+     }
+    }
+   }
+  });
+ })();
+
+ function buildUpgradedItemsFromBuild(buildItems,upgradesObj){
+  const dObj=typeof defs!=='undefined'?defs:{};
+  const upg=upgradesObj||{};
+  return (buildItems||[]).map(it=>{
+   const bonus=(upg[it.type]||0)*5;
+   const mhp=(dObj[it.type]?.hp||Number(it.maxHp)||24)+bonus;
+   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+  });
+ }
+
+ function applyActiveAsyncMatchToFighters(){
+  if(!activeAsyncBattleConfig)return false;
+  if(!livePlayerFighter||!liveEnemyFighter)return false;
+
+  const cfg=activeAsyncBattleConfig;
+  activeAsyncBattleConfig=null;
+
+  // 1. 選択した自分のビルドをプレイヤー側へ適用
+  const save=readPlayerSaveData();
+  const chosenBuild=save.builds[cfg.buildIndex]||save.builds[0]||[];
+  if(chosenBuild.length>0){
+   const myItems=buildUpgradedItemsFromBuild(chosenBuild,save.upgrades);
+   livePlayerFighter.items=myItems;
+   livePlayerFighter.initialItems=myItems.map(i=>({...i}));
+  }
+
+  // 2. マッチングした相手プレイヤーの装備・色・頭飾りを相手側へ適用
+  const ghost=cfg.opponent;
+  if(ghost){
+   const dObj=typeof defs!=='undefined'?defs:{};
+   const gItems=(ghost.items||[]).map(it=>{
+    const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
+    return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
+   });
+   liveEnemyFighter.items=gItems;
+   liveEnemyFighter.initialItems=gItems.map(i=>({...i}));
+   if(ghost.color)liveEnemyFighter.color=ghost.color;
+   if(ghost.orn)liveEnemyFighter.orn=ghost.orn;
+
+   currentOpponentProfile={
+    name:ghost.name||'ゆうた',
+    level:ghost.level||1
+   };
+  }
+
+  const logEl=getEl('battlelog');
+  if(logEl){
+   logEl.textContent=`オンライン対戦 vs ${currentOpponentProfile.name}（睡眠Lv.${currentOpponentProfile.level}）`;
+  }
+  return true;
+ }
+
+ /* --------------------------------------------------------------------------
+    7. 睡眠測定画面（#sleepScreen）
     -------------------------------------------------------------------------- */
  let sleepTimerInterval=null;
 
@@ -3230,16 +3463,16 @@ onlineUi();
   sec.id='sleepScreen';
   sec.className='screen';
   sec.innerHTML=`
-   <div class="sa-sleep-card">
-    <div class="sa-sleep-header">
+   <div class="sa-page-card">
+    <div class="sa-page-header">
      <h2 style="margin:0;font-size:20px">💤 睡眠測定 ＆ ステータス</h2>
-     <button type="button" class="sa-sleep-btn" id="saSleepBackBtn">← メニューへ戻る</button>
+     <button type="button" class="sa-btn" id="saSleepBackBtn">← メニューへ戻る</button>
     </div>
 
-    <div class="sa-sleep-row">
+    <div class="sa-row">
      <label style="font-size:13px;font-weight:700">ニックネーム：</label>
-     <input type="text" id="saSleepNicknameInput" class="sa-sleep-input" maxlength="14" placeholder="名前を入力">
-     <button type="button" class="sa-sleep-btn" id="saSleepSaveNameBtn">名前を保存</button>
+     <input type="text" id="saSleepNicknameInput" class="sa-input" maxlength="14" placeholder="名前を入力">
+     <button type="button" class="sa-btn" id="saSleepSaveNameBtn">名前を保存</button>
     </div>
 
     <div class="sa-sleep-grid">
@@ -3250,18 +3483,18 @@ onlineUi();
     </div>
    </div>
 
-   <div class="sa-sleep-card">
+   <div class="sa-page-card">
     <h3 style="margin:0 0 8px;font-size:16px">🌙 睡眠を計測する</h3>
     <p id="saSleepMeasureStatus" style="margin:0 0 10px;font-size:13px;color:#bfe2ff">「おやすみ計測開始」を押して眠り、起きたら「起床して測定完了」を押してください。</p>
     <div id="saSleepClock" style="font-size:26px;font-weight:900;letter-spacing:2px;color:#ffe66d;margin:8px 0">00:00:00</div>
-    <div class="sa-sleep-row">
-     <button type="button" class="sa-sleep-btn green" id="saSleepStartBtn">🌙 おやすみ計測開始</button>
-     <button type="button" class="sa-sleep-btn gold" id="saSleepStopBtn" style="display:none">☀️ 起床して測定完了</button>
-     <button type="button" class="sa-sleep-btn" id="saSleepQuickDemoBtn">⚡ 7.5時間睡眠を記録（テスト）</button>
+    <div class="sa-row">
+     <button type="button" class="sa-btn green" id="saSleepStartBtn">🌙 おやすみ計測開始</button>
+     <button type="button" class="sa-btn gold" id="saSleepStopBtn" style="display:none">☀️ 起床して測定完了</button>
+     <button type="button" class="sa-btn" id="saSleepQuickDemoBtn">⚡ 7.5時間睡眠を記録（テスト）</button>
     </div>
    </div>
 
-   <div class="sa-sleep-card">
+   <div class="sa-page-card">
     <h3 style="margin:0 0 8px;font-size:15px">📋 最近の睡眠記録</h3>
     <div id="saSleepHistoryList" style="font-size:12px;color:#cfe8ff;line-height:1.7">まだ記録がありません</div>
    </div>
@@ -3395,7 +3628,399 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. バトル中のキャラ頭上へのニックネーム描画
+    8. オンライン対戦専用ページ（#onlineScreen）：フルページ・相手装備画像・ビルド選択
+    -------------------------------------------------------------------------- */
+ const ASYNC_FALLBACK_GHOSTS=[
+  {
+   uid:'ghost_yuta',name:'ゆうた',level:2,color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
+   items:[
+    {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
+    {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
+    {id:3,type:'weight',parent:'body',x:-56,y:25,angle:155,hp:42,maxHp:42}
+   ]
+  },
+  {
+   uid:'ghost_haruka',name:'はるか',level:3,color:'#f5a09e',orn:'heart',hp:100,maxHp:100,
+   items:[
+    {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
+    {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
+   ]
+  },
+  {
+   uid:'ghost_sora',name:'そら',level:2,color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
+   items:[
+    {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
+    {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
+   ]
+  },
+  {
+   uid:'ghost_takumi',name:'たくみ',level:4,color:'#fff2a6',orn:'star',hp:100,maxHp:100,
+   items:[
+    {id:1,type:'shield',parent:'body',x:64,y:-14,angle:-8,hp:36,maxHp:36},
+    {id:2,type:'sword',parent:'body',x:56,y:-38,angle:-30,hp:24,maxHp:24},
+    {id:3,type:'blade',parent:'body',x:52,y:30,angle:22,hp:22,maxHp:22}
+   ]
+  },
+  {
+   uid:'ghost_aoi',name:'あおい',level:3,color:'#b8f2c8',orn:'leaf',hp:100,maxHp:100,
+   items:[
+    {id:1,type:'spear',parent:'body',x:60,y:-12,angle:-10,hp:24,maxHp:24},
+    {id:2,type:'shield',parent:'body',x:54,y:16,angle:10,hp:36,maxHp:36}
+   ]
+  }
+ ];
+
+ function getClientSlotId(){
+  let cid=localStorage.getItem('sa_async_slot_id');
+  if(!cid){
+   cid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+   try{localStorage.setItem('sa_async_slot_id',cid);}catch(_){}
+  }
+  return cid;
+ }
+
+ function getFirebaseDatabaseInstance(){
+  if(typeof onlineDb!=='undefined'&&onlineDb)return onlineDb;
+  try{
+   if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database)return firebase.database();
+  }catch(_){}
+  return null;
+ }
+
+ function buildLocalPlayerGhostPayload(buildIdxOverride){
+  const save=readPlayerSaveData();
+  const sleepProf=loadSleepProfile();
+  const bIdx=Number.isFinite(buildIdxOverride)?buildIdxOverride:save.buildIndex;
+  const items=buildUpgradedItemsFromBuild(save.builds[bIdx]||save.builds[0]||[],save.upgrades);
+  const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
+  return {
+   uid,
+   name:sleepProf.nickname||'プレイヤー',
+   level:sleepProf.level||1,
+   items,
+   color:save.color,
+   orn:save.orn,
+   hp:100,
+   maxHp:100,
+   updatedAt:Date.now()
+  };
+ }
+
+ async function uploadGhostToFirebase(db){
+  if(!db)return;
+  const payload=buildLocalPlayerGhostPayload();
+  if(!payload.items||!payload.items.length)return;
+  try{
+   await Promise.race([
+    db.ref('ghosts/'+payload.uid).set(payload),
+    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
+   ]);
+  }catch(_){}
+ }
+
+ async function pickRandomGhostFromFirebase(db,excludeUid){
+  if(db){
+   try{
+    const snap=await Promise.race([
+     db.ref('ghosts').limitToLast(50).get(),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
+    ]);
+    const val=snap.val()||{};
+    const all=Object.entries(val)
+     .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
+     .map(([k,g])=>({...g,uid:g.uid||k}));
+    const others=excludeUid?all.filter(g=>g.uid!==excludeUid):all;
+    const pool=others.length?others:all;
+    if(pool.length)return pool[Math.floor(Math.random()*pool.length)];
+   }catch(_){}
+  }
+  return ASYNC_FALLBACK_GHOSTS[Math.floor(Math.random()*ASYNC_FALLBACK_GHOSTS.length)];
+ }
+
+ function buildOnlineScreen(){
+  if(getEl('onlineScreen'))return;
+  const sec=document.createElement('section');
+  sec.id='onlineScreen';
+  sec.className='screen';
+  sec.innerHTML=`
+   <div class="sa-page-card">
+    <div class="sa-page-header">
+     <h2 style="margin:0;font-size:20px">🌐 オンライン対戦</h2>
+     <button type="button" class="sa-btn" id="saOnlineBackBtn">← メニューへ戻る</button>
+    </div>
+    <p id="saOnlineSubInfo" style="margin:0 0 12px;font-size:13px;color:#bfe2ff"></p>
+    <div class="sa-row">
+     <button type="button" class="sa-btn gold big" id="saAsyncFindBtn">🔍 ランダム対戦相手を探す</button>
+    </div>
+    <div id="saAsyncSearchArea"></div>
+   </div>
+
+   <div class="sa-page-card">
+    <h3 style="margin:0 0 6px;font-size:16px">🏠 ルーム対戦（友達とリアルタイム対戦）</h3>
+    <p style="margin:0 0 10px;font-size:12px;color:#bfe2ff">合言葉を使って特定の相手と対戦したい場合はこちらから部屋を作成・入室できます。</p>
+    <div class="sa-row">
+     <button type="button" class="sa-btn" id="saOpenRoomPanelBtn">部屋を作る ／ 部屋に入る</button>
+    </div>
+   </div>
+  `;
+  document.body.appendChild(sec);
+
+  getEl('saOnlineBackBtn').onclick=()=>{
+   playSfx('decide');
+   matchedGhostOpponent=null;
+   switchScreen('home');
+  };
+
+  getEl('saAsyncFindBtn').onclick=()=>{
+   runAsyncOpponentSearch();
+  };
+
+  getEl('saOpenRoomPanelBtn').onclick=()=>{
+   playSfx('decide');
+   const overlay=getEl('onlineOverlay');
+   if(overlay){
+    overlay.style.display='flex';
+   }
+  };
+ }
+
+ function renderOnlineScreen(){
+  buildOnlineScreen();
+  const prof=loadSleepProfile();
+  const save=readPlayerSaveData();
+  selectedAsyncBuildIndex=Math.min(save.builds.length-1,Math.max(0,save.buildIndex));
+
+  const sub=getEl('saOnlineSubInfo');
+  if(sub){
+   sub.textContent=`あなたの登録データ：${prof.nickname}（睡眠Lv.${prof.level}）`;
+  }
+
+  const area=getEl('saAsyncSearchArea');
+  if(!area)return;
+
+  if(!matchedGhostOpponent){
+   area.innerHTML='';
+   return;
+  }
+
+  renderMatchedOpponentAndBuildPicker();
+ }
+
+ let isSearchingAsync=false;
+ async function runAsyncOpponentSearch(){
+  if(isSearchingAsync)return;
+  isSearchingAsync=true;
+  matchedGhostOpponent=null;
+  playSfx('decide');
+
+  const area=getEl('saAsyncSearchArea');
+  if(area){
+   area.innerHTML=`
+    <div class="sa-opponent-showcase" style="border-color:#62b8ff;text-align:center">
+     <div style="font-size:16px;font-weight:900;color:#8ce0ff">🔍 対戦相手を探しています...</div>
+     <div style="font-size:12px;color:#bfe2ff;margin-top:6px">あなたの装備データをネットに保存して相手を検索中</div>
+    </div>
+   `;
+  }
+
+  const db=getFirebaseDatabaseInstance();
+  try{
+   if(typeof connectFirebaseOnline==='function'){
+    await Promise.race([
+     connectFirebaseOnline(),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
+    ]);
+   }
+  }catch(_){}
+
+  const activeDb=getFirebaseDatabaseInstance()||db;
+  await uploadGhostToFirebase(activeDb);
+
+  const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
+  const chosen=await pickRandomGhostFromFirebase(activeDb,myUid);
+
+  await new Promise(r=>setTimeout(r,550));
+
+  matchedGhostOpponent=chosen;
+  isSearchingAsync=false;
+  playSfx('found');
+  renderMatchedOpponentAndBuildPicker();
+ }
+
+ function renderMatchedOpponentAndBuildPicker(){
+  const area=getEl('saAsyncSearchArea');
+  const opp=matchedGhostOpponent;
+  if(!area||!opp)return;
+
+  const save=readPlayerSaveData();
+  const buildsList=save.builds.length?save.builds:[[]];
+  if(selectedAsyncBuildIndex>=buildsList.length)selectedAsyncBuildIndex=0;
+
+  const oppName=opp.name||'ゆうた';
+  const oppLv=opp.level||1;
+  const oppGearNames=(opp.items||[]).length
+   ?(opp.items||[]).map(it=>getWeaponDisplayName(it.type)).join('・')
+   :'装備なし';
+
+  const buildCardsHtml=buildsList.map((bItems,idx)=>{
+   const items=Array.isArray(bItems)?bItems:[];
+   const isSel=idx===selectedAsyncBuildIndex;
+   const gearSummary=items.length
+    ?items.map(it=>getWeaponDisplayName(it.type)).join('・')
+    :'装備なし';
+   return `
+    <div class="sa-build-card ${isSel?'selected':''}" data-sa-build-idx="${idx}">
+     <div style="font-size:13px;font-weight:900;color:${isSel?'#ffe66d':'#bfe2ff'};margin-bottom:4px">
+      ${isSel?'✅ ':''}ビルド ${idx+1}
+     </div>
+     <canvas id="saBuildPreviewCv_${idx}" width="150" height="115" style="display:block;margin:0 auto"></canvas>
+     <div style="font-size:11px;color:#d6ecff;margin-top:4px;line-height:1.4">${escapeHtml(gearSummary)}</div>
+    </div>
+   `;
+  }).join('');
+
+  area.innerHTML=`
+   <div class="sa-opponent-showcase">
+    <div style="text-align:center;font-size:17px;font-weight:900;color:#ffe66d;letter-spacing:2px">
+     ✨ 対戦相手が決まったよ！ ✨
+    </div>
+    <div class="sa-opp-flex">
+     <div class="sa-opp-canvas-box">
+      <canvas id="saMatchedOppCanvas" width="210" height="165"></canvas>
+     </div>
+     <div style="text-align:left;min-width:180px">
+      <div style="font-size:22px;font-weight:900;color:#ffffff">${escapeHtml(oppName)}</div>
+      <div style="font-size:14px;font-weight:700;color:#ffe66d;margin:4px 0">睡眠Lv.${oppLv}</div>
+      <div style="font-size:12px;color:#bfe2ff;line-height:1.6">
+       装備パーツ（${(opp.items||[]).length}個）：<br>
+       <strong style="color:#fff">${escapeHtml(oppGearNames)}</strong>
+      </div>
+     </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid rgba(135,206,255,.3);margin:16px 0">
+
+    <div>
+     <div style="font-size:14px;font-weight:900;color:#ffe66d;margin-bottom:4px">
+      🛡️ 使う自分のビルドを選んでください
+     </div>
+     <div class="sa-build-grid">${buildCardsHtml}</div>
+    </div>
+
+    <div class="sa-row" style="justify-content:center;margin-top:14px;gap:12px">
+     <button type="button" class="sa-btn gold big" id="saStartAsyncBattleBtn">⚔️ このビルドでバトル開始！</button>
+     <button type="button" class="sa-btn" id="saRerollOppBtn">🔄 別の相手を探す</button>
+    </div>
+   </div>
+  `;
+
+  // 相手のキャラクター＋装備を描画
+  const oppCv=getEl('saMatchedOppCanvas');
+  if(oppCv){
+   const c=oppCv.getContext('2d');
+   c.clearRect(0,0,oppCv.width,oppCv.height);
+   drawFighterWithGear(c,oppCv.width/2,oppCv.height/2+10,0.92,opp.color||'#d5e2e8',opp.orn||'moon',opp.items||[]);
+  }
+
+  // 各ビルドのキャラクター＋装備を描画
+  buildsList.forEach((bItems,idx)=>{
+   const bCv=getEl('saBuildPreviewCv_'+idx);
+   if(bCv){
+    const c=bCv.getContext('2d');
+    c.clearRect(0,0,bCv.width,bCv.height);
+    drawFighterWithGear(c,bCv.width/2,bCv.height/2+8,0.64,save.color,save.orn,bItems||[]);
+   }
+  });
+
+  // ビルドカード選択イベント
+  area.querySelectorAll('.sa-build-card').forEach(card=>{
+   card.onclick=()=>{
+    selectedAsyncBuildIndex=Number(card.dataset.saBuildIdx)||0;
+    playSfx('cursor');
+    renderMatchedOpponentAndBuildPicker();
+   };
+  });
+
+  getEl('saRerollOppBtn').onclick=()=>{
+   runAsyncOpponentSearch();
+  };
+
+  getEl('saStartAsyncBattleBtn').onclick=()=>{
+   playSfx('decide');
+   launchConfirmedAsyncBattle();
+  };
+ }
+
+ function launchConfirmedAsyncBattle(){
+  if(!matchedGhostOpponent)return;
+
+  // 対戦設定をセット（バトル開始直後に livePlayerFighter と liveEnemyFighter へ確実に適用される）
+  activeAsyncBattleConfig={
+   opponent:matchedGhostOpponent,
+   buildIndex:selectedAsyncBuildIndex
+  };
+  currentOpponentProfile={
+   name:matchedGhostOpponent.name||'ゆうた',
+   level:matchedGhostOpponent.level||1
+  };
+  isTrainingActive=false;
+
+  // ファイター参照をリセットして新しいバトルの生成を捕捉
+  livePlayerFighter=null;
+  liveEnemyFighter=null;
+
+  // 1. グローバル startBattle が使える場合
+  if(typeof startBattle==='function'){
+   try{
+    if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
+    startBattle('adaptive',false);
+    setTimeout(applyActiveAsyncMatchToFighters,0);
+    setTimeout(applyActiveAsyncMatchToFighters,40);
+    if(isMobile())enterBattleFullscreen();
+    return;
+   }catch(_){}
+  }
+
+  // 2. ゲーム本体の通常バトル開始ボタン経由で安全に起動し、生成されたファイターへ装備を適用
+  const homeEl=getEl('home');
+  if(!homeEl)return;
+  const homeBtns=Array.from(homeEl.querySelectorAll('button'));
+  const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title/i;
+  const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
+  const cpuBtn=homeBtns.find(b=>{
+   const txt=(b.textContent||'')+' '+(b.id||'');
+   return !excludeRe.test(txt)&&preferRe.test(txt);
+  })||homeBtns.find(b=>{
+   const txt=(b.textContent||'')+' '+(b.id||'');
+   return !excludeRe.test(txt);
+  });
+
+  if(cpuBtn){
+   cpuBtn.click();
+   setTimeout(()=>{
+    const stagesEl=getEl('stages');
+    if(stagesEl&&stagesEl.classList.contains('on')){
+     const stageBtns=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage]'));
+     if(stageBtns.length){
+      stageBtns[Math.floor(Math.random()*stageBtns.length)].click();
+     }
+     setTimeout(()=>{
+      const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
+       .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close/i.test((b.textContent||'')+' '+(b.id||'')));
+      if(actionBtns.length)actionBtns[actionBtns.length-1].click();
+      setTimeout(applyActiveAsyncMatchToFighters,10);
+      setTimeout(applyActiveAsyncMatchToFighters,60);
+     },40);
+    }else{
+     setTimeout(applyActiveAsyncMatchToFighters,10);
+     setTimeout(applyActiveAsyncMatchToFighters,60);
+    }
+   },40);
+  }
+ }
+
+ /* --------------------------------------------------------------------------
+    9. バトル中のキャラ頭上へのニックネーム描画
     -------------------------------------------------------------------------- */
  (function installOverheadNameRenderer(){
   const proto=CanvasRenderingContext2D.prototype;
@@ -3440,6 +4065,10 @@ onlineUi();
   const origArc=proto.arc;
   proto.arc=function(x,y,r,...rest){
    if(this.canvas&&this.canvas.id==='arena'&&x===-16&&y===-10&&Math.abs(r-3.3)<0.05){
+    // バトル開始直後にファイターが捕捉されていれば即座に非同期装備を適用
+    if(activeAsyncBattleConfig){
+     applyActiveAsyncMatchToFighters();
+    }
     try{
      const m=this.getTransform();
      const sx=m.e,sy=m.f;
@@ -3486,7 +4115,7 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    8. スマホ全画面切替 ＋ トレーニング（バランス・攻撃・防御）
+    10. スマホ全画面切替 ＋ トレーニング（バランス・攻撃・防御）
     -------------------------------------------------------------------------- */
  function enterBattleFullscreen(){
   const el=getEl('battle');
@@ -3568,7 +4197,7 @@ onlineUi();
   getEl('trainingAiSelect').value=trainingStyle;
   getEl('trainingAiSelect').onchange=e=>{
    trainingStyle=e.target.value;
-   if(typeof battle!=='undefined'&&battle?.b)applyTrainingAiStyle(battle.b);
+   if(liveEnemyFighter)applyTrainingAiStyle(liveEnemyFighter);
    playSfx('cursor');
   };
   getEl('trainingResetBtn').onclick=resetTrainingSession;
@@ -3578,7 +4207,7 @@ onlineUi();
  Math.random=function(){
   const r=origMathRandom();
   if(isTrainingActive&&getEl('battle')?.classList.contains('on')){
-   if(typeof battle!=='undefined'&&battle?.b)applyTrainingAiStyle(battle.b);
+   if(liveEnemyFighter)applyTrainingAiStyle(liveEnemyFighter);
    if(trainingStyle==='offense')return r*0.65;
    if(trainingStyle==='defense')return Math.min(0.9999,0.35+r*0.65);
   }
@@ -3586,328 +4215,31 @@ onlineUi();
  };
 
  /* --------------------------------------------------------------------------
-    9. 完全非同期ゴースト対戦（リアルタイム待機ゼロ ＋ 「決まったよ！」演出）
+    11. ホーム画面ボタンの横取り（オンライン対戦は専用ページ #onlineScreen へ遷移）
     -------------------------------------------------------------------------- */
- const ASYNC_FALLBACK_GHOSTS=[
-  {
-   uid:'ghost_knight',name:'ナイトスリーパー',level:3,color:'#d5e2e8',orn:'diamond',hp:100,maxHp:100,
-   items:[
-    {id:1,type:'shield',parent:'body',x:64,y:-8,angle:0,hp:36,maxHp:36},
-    {id:2,type:'sword',parent:'body',x:58,y:-36,angle:-25,hp:24,maxHp:24},
-    {id:3,type:'weight',parent:'body',x:-56,y:25,angle:155,hp:42,maxHp:42}
-   ]
-  },
-  {
-   uid:'ghost_berserk',name:'ブレイズドリーマー',level:5,color:'#f5a09e',orn:'flame',hp:100,maxHp:100,
-   items:[
-    {id:1,type:'hammer',parent:'body',x:64,y:-10,angle:-5,hp:27,maxHp:27},
-    {id:2,type:'blade',parent:'body',x:54,y:34,angle:28,hp:22,maxHp:22}
-   ]
-  },
-  {
-   uid:'ghost_ranger',name:'ムーンウォーカー',level:2,color:'#8bd0fa',orn:'moon',hp:100,maxHp:100,
-   items:[
-    {id:1,type:'gun',parent:'body',x:62,y:-24,angle:-12,hp:20,maxHp:20},
-    {id:2,type:'shield',parent:'body',x:56,y:0,angle:0,hp:36,maxHp:36}
-   ]
-  },
-  {
-   uid:'ghost_paladin',name:'スターガーディアン',level:4,color:'#fff2a6',orn:'star',hp:100,maxHp:100,
-   items:[
-    {id:1,type:'shield',parent:'body',x:64,y:-14,angle:-8,hp:36,maxHp:36},
-    {id:2,type:'shield',parent:'body',x:60,y:22,angle:12,hp:36,maxHp:36},
-    {id:3,type:'sword',parent:'body',x:52,y:-44,angle:-35,hp:24,maxHp:24}
-   ]
-  }
- ];
-
- let asyncSearching=false;
-
- function getClientSlotId(){
-  let cid=localStorage.getItem('sa_async_slot_id');
-  if(!cid){
-   cid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-   try{localStorage.setItem('sa_async_slot_id',cid);}catch(_){}
-  }
-  return cid;
- }
-
- function getFirebaseDatabaseInstance(){
-  if(typeof onlineDb!=='undefined'&&onlineDb)return onlineDb;
-  try{
-   if(typeof firebase!=='undefined'&&firebase?.apps?.length&&firebase.database)return firebase.database();
-  }catch(_){}
-  return null;
- }
-
- function buildLocalPlayerGhostPayload(){
-  const save=readPlayerSaveData();
-  const sleepProf=loadSleepProfile();
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const items=(save.builds[save.buildIndex]||[]).map(it=>{
-   const bonus=(save.upgrades[it.type]||0)*5;
-   const mhp=(dObj[it.type]?.hp||24)+bonus;
-   return {id:it.id,type:it.type,parent:it.parent,x:it.x,y:it.y,angle:it.angle,hp:mhp,maxHp:mhp};
-  });
-  const uid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-  return {
-   uid,
-   name:sleepProf.nickname||'プレイヤー',
-   level:sleepProf.level||1,
-   items,
-   color:save.color,
-   orn:save.orn,
-   hp:100,
-   maxHp:100,
-   updatedAt:Date.now()
-  };
- }
-
- async function uploadGhostToFirebase(db){
-  if(!db)return;
-  const payload=buildLocalPlayerGhostPayload();
-  if(!payload.items||!payload.items.length)return;
-  try{
-   await Promise.race([
-    db.ref('ghosts/'+payload.uid).set(payload),
-    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-   ]);
-  }catch(_){}
- }
-
- async function pickRandomGhostFromFirebase(db,excludeUid){
-  if(db){
-   try{
-    const snap=await Promise.race([
-     db.ref('ghosts').limitToLast(50).get(),
-     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-    ]);
-    const val=snap.val()||{};
-    const all=Object.entries(val)
-     .filter(([,g])=>g&&Array.isArray(g.items)&&g.items.length>0)
-     .map(([k,g])=>({...g,uid:g.uid||k}));
-    const others=excludeUid?all.filter(g=>g.uid!==excludeUid):all;
-    const pool=others.length?others:all;
-    if(pool.length)return pool[Math.floor(Math.random()*pool.length)];
-   }catch(_){}
-  }
-  return ASYNC_FALLBACK_GHOSTS[Math.floor(Math.random()*ASYNC_FALLBACK_GHOSTS.length)];
- }
-
- function renderAsyncMatchModal(state,ghost){
-  const overlay=getEl('onlineOverlay');
-  if(!overlay)return;
-  let modal=getEl('saAsyncMatchModal');
-  if(!modal){
-   modal=document.createElement('div');
-   modal.id='saAsyncMatchModal';
-   const panel=overlay.querySelector('.panel,.card,.box,div')||overlay;
-   panel.appendChild(modal);
-  }
-
-  if(state==='searching'){
-   modal.classList.remove('found');
-   modal.innerHTML=`
-    <div style="font-size:15px;font-weight:900;color:#8ce0ff;letter-spacing:1px">🔍 対戦相手を探しています...</div>
-    <div style="font-size:12px;color:#bfe2ff;margin-top:6px">あなたの装備データをアップロードしてゴーストを探索中</div>
-   `;
-  }else if(state==='found'&&ghost){
-   modal.classList.add('found');
-   const oppName=ghost.name||'ゴーストファイター';
-   const oppLv=ghost.level||1;
-   const itemCount=(ghost.items||[]).length;
-   modal.innerHTML=`
-    <div style="font-size:15px;color:#ffe66d;font-weight:900;letter-spacing:2px;margin-bottom:8px">✨ 対戦相手が決まったよ！ ✨</div>
-    <div style="display:flex;align-items:center;justify-content:center;gap:12px">
-     <canvas id="saFoundGhostCanvas" width="58" height="58" style="background:#071326;border:2px solid #ffe66d;border-radius:10px"></canvas>
-     <div style="text-align:left">
-      <div style="font-size:17px;font-weight:900">${escapeHtml(oppName)}</div>
-      <div style="font-size:12px;color:#bfe2ff">睡眠Lv.${oppLv} ／ 装備パーツ ${itemCount}個</div>
-     </div>
-    </div>
-   `;
-   const cv=getEl('saFoundGhostCanvas');
-   if(cv){
-    const c=cv.getContext('2d');
-    drawMiniSprite(c,29,34,44,ghost.color||'#d5e2e8',ghost.orn||'moon');
-   }
-   playSfx('found');
-  }
- }
-
- function clearAsyncMatchModal(){
-  const modal=getEl('saAsyncMatchModal');
-  if(modal)modal.remove();
- }
-
- // 選ばれた非同期ゴーストの装備・見た目・名前を現在のバトルへ適用
- function applyPendingAsyncGhostToBattle(){
-  if(!pendingAsyncGhost)return;
-  if(typeof battle==='undefined'||!battle||!battle.b)return;
-  const ghost=pendingAsyncGhost;
-  pendingAsyncGhost=null;
-
-  const dObj=typeof defs!=='undefined'?defs:{};
-  const gItems=(ghost.items||[]).map(it=>{
-   const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
-   return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
-  });
-  battle.b.items=gItems;
-  battle.b.initialItems=gItems.map(i=>({...i}));
-  if(ghost.color)battle.b.color=ghost.color;
-  if(ghost.orn)battle.b.orn=ghost.orn;
-
-  currentOpponentProfile={
-   name:ghost.name||'ゴースト',
-   level:ghost.level||1
-  };
-
-  const logEl=getEl('battlelog');
-  if(logEl){
-   const stageName=(typeof stages==='object'&&stages?.[battle.stage]?.name)||battle.stage||'';
-   logEl.textContent=`非同期ゴースト対戦 vs ${currentOpponentProfile.name}（Lv.${currentOpponentProfile.level}）`+(stageName?' ／ ステージ：'+stageName:'');
-  }
- }
-
- try{
-  if(typeof startBattle==='function'){
-   const origStartBattle=startBattle;
-   startBattle=function(kind='adaptive',continuation=false){
-    const gm=typeof gameMode!=='undefined'?gameMode:'';
-    if(pendingAsyncGhost){
-     try{if(typeof stageKey!=='undefined')stageKey=pickRandomStage();}catch(_){}
-    }
-    origStartBattle(kind,continuation);
-    if((gm==='training'||isTrainingActive)&&typeof battle!=='undefined'&&battle?.b){
-     applyTrainingAiStyle(battle.b);
-    }
-    applyPendingAsyncGhostToBattle();
-    updateTrainingBarVisibility();
-    if(isMobile())enterBattleFullscreen();
-   };
-  }
- }catch(_){}
-
- try{
-  if(typeof update==='function'){
-   const origUpdate=update;
-   update=function(dt){
-    if(((typeof gameMode!=='undefined'&&gameMode==='training')||isTrainingActive)&&typeof battle!=='undefined'&&battle?.b){
-     applyTrainingAiStyle(battle.b);
-    }
-    if(pendingAsyncGhost){
-     applyPendingAsyncGhostToBattle();
-    }
-    origUpdate(dt);
-   };
-  }
- }catch(_){}
-
- // 元のゲームの通常CPUバトルフローを起動（リアルタイム待機通信は一切行わない）
- function launchAsyncBattleViaNormalCpuFlow(){
-  // 元のリアルタイムオンライン状態をクリア
-  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
-
-  const homeEl=getEl('home');
-  if(!homeEl)return;
-  const homeBtns=Array.from(homeEl.querySelectorAll('button'));
-  const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title/i;
-  const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
-  const cpuBtn=homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt)&&preferRe.test(txt);
-  })||homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt);
-  });
-
-  if(cpuBtn){
-   cpuBtn.click();
-   setTimeout(()=>{
-    const stagesEl=getEl('stages');
-    if(stagesEl&&stagesEl.classList.contains('on')){
-     const stageBtns=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage]'));
-     if(stageBtns.length){
-      stageBtns[Math.floor(Math.random()*stageBtns.length)].click();
-     }
-     setTimeout(()=>{
-      const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
-       .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close/i.test((b.textContent||'')+' '+(b.id||'')));
-      if(actionBtns.length)actionBtns[actionBtns.length-1].click();
-     },50);
-    }
-   },50);
-  }
- }
-
- async function startCompleteAsyncRandomMatch(){
-  if(asyncSearching)return;
-  asyncSearching=true;
-  isTrainingActive=false;
-  playSfx('decide');
-
-  // 1. 「対戦相手を探しています...」演出
-  renderAsyncMatchModal('searching');
-
-  const db=getFirebaseDatabaseInstance();
-  try{
-   if(typeof connectFirebaseOnline==='function'){
-    await Promise.race([
-     connectFirebaseOnline(),
-     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),1000))
-    ]);
-   }
-  }catch(_){}
-
-  const activeDb=getFirebaseDatabaseInstance()||db;
-  await uploadGhostToFirebase(activeDb);
-
-  const myUid=(typeof onlineUser!=='undefined'&&onlineUser?.uid)||getClientSlotId();
-  const chosenGhost=await pickRandomGhostFromFirebase(activeDb,myUid);
-
-  await new Promise(r=>setTimeout(r,550));
-
-  // 2. 「✨ 対戦相手が決まったよ！ ✨」演出
-  renderAsyncMatchModal('found',chosenGhost);
-
-  await new Promise(r=>setTimeout(r,1150));
-
-  pendingAsyncGhost=chosenGhost;
-  asyncSearching=false;
-
-  // オンラインパネルを閉じて即バトル開始
-  const overlay=getEl('onlineOverlay');
-  if(overlay){
-   const closeBtn=Array.from(overlay.querySelectorAll('button'))
-    .find(b=>/閉|close|戻|back|cancel|キャンセル/i.test((b.textContent||'')+' '+(b.id||'')));
-   if(closeBtn)closeBtn.click();
-   else overlay.style.display='none';
-  }
-  clearAsyncMatchModal();
-
-  setTimeout(launchAsyncBattleViaNormalCpuFlow,30);
- }
-
- function isRoomOrCloseButton(btn){
-  if(!btn)return true;
-  const txt=(btn.textContent||'').trim();
-  const id=(btn.id||'').toLowerCase();
-  return /部屋|ルーム|room|create|join|作|入|参加|コード|code|閉|close|戻|back|cancel|キャンセル|copy|コピー/i.test(txt+' '+id);
- }
-
  document.addEventListener('click',e=>{
   const btn=e.target?.closest('button');
   if(!btn)return;
 
   if(btn.closest('#home')){
    const label=(btn.textContent||'')+' '+(btn.id||'');
-   isTrainingActive=/トレーニング|training/i.test(label);
-   if(!/オンライン|online/i.test(label)&&!pendingAsyncGhost){
-    currentOpponentProfile={name:isTrainingActive?'トレーニングCPU':'CPU',level:null};
-   }
+
+   // 「オンライン対戦」押下時は小さいタブ（#onlineOverlay）ではなく専用ページ（#onlineScreen）を開く
    if(btn.id==='homeOnline'||/オンライン|online/i.test(label)){
-    clearAsyncMatchModal();
-    uploadGhostToFirebase(getFirebaseDatabaseInstance());
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    isTrainingActive=false;
+    playSfx('decide');
+    const overlay=getEl('onlineOverlay');
+    if(overlay)overlay.style.display='none';
+    switchScreen('onlineScreen');
+    return;
+   }
+
+   isTrainingActive=/トレーニング|training/i.test(label);
+   if(!activeAsyncBattleConfig){
+    currentOpponentProfile={name:isTrainingActive?'トレーニングCPU':'CPU',level:null};
    }
    if(/装備|equip/i.test(label)){
     setTimeout(syncCostBonusToGame,50);
@@ -3916,30 +4248,21 @@ onlineUi();
    setTimeout(updateTrainingBarVisibility,250);
   }
 
-  // オンラインパネル内のランダム対戦ボタンは元のリアルタイム通信を完全に遮断し、非同期マッチングを起動
-  const overlay=getEl('onlineOverlay');
-  if(overlay&&overlay.style.display!=='none'&&btn.closest('#onlineOverlay')){
-   if(!isRoomOrCloseButton(btn)){
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    startCompleteAsyncRandomMatch();
-   }else if(/閉|close|cancel|キャンセル/i.test((btn.textContent||'')+' '+(btn.id||''))){
-    asyncSearching=false;
-    clearAsyncMatchModal();
-   }
-  }
-
   if(btn.closest('#battle')&&/終了|戻る|やめる|quit|back/i.test((btn.textContent||'')+' '+(btn.id||''))){
    exitBattleFullscreen();
   }
  },true);
 
  /* --------------------------------------------------------------------------
-    10. 画面切り替え ＆ タイトル画面（選択肢は「はじめる」「せってい」のみ）
+    12. 画面切り替え ＆ タイトル画面（枠なしキャラ＋武器表示、選択肢は2つのみ）
     -------------------------------------------------------------------------- */
  function switchScreen(targetId){
   if(targetId!=='battle')exitBattleFullscreen();
+
+  const overlay=getEl('onlineOverlay');
+  if(overlay&&targetId!=='onlineScreen'){
+   overlay.style.display='none';
+  }
 
   const targetEl=getEl(targetId);
   if(targetEl){
@@ -3948,7 +4271,7 @@ onlineUi();
    });
   }
 
-  if(typeof go==='function'&&targetId!=='sleepScreen'){
+  if(typeof go==='function'&&targetId!=='sleepScreen'&&targetId!=='onlineScreen'){
    try{go(targetId);}catch(_){}
   }
 
@@ -3956,6 +4279,7 @@ onlineUi();
   if(targetId==='home')injectSleepButtonToHome();
   if(targetId==='equip')syncCostBonusToGame();
   if(targetId==='sleepScreen')renderSleepScreen();
+  if(targetId==='onlineScreen')renderOnlineScreen();
   setTimeout(updateTrainingBarVisibility,50);
  }
 
@@ -3964,13 +4288,14 @@ onlineUi();
   {label:'せってい',action:()=>switchScreen('options')}
  ];
 
- function drawDqTitleEmblem(){
-  const cv=getEl('dqTitleEmblemCanvas');
+ function drawDqTitleShowcase(){
+  const cv=getEl('dqTitleHeroCanvas');
   if(!cv)return;
   const c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height);
   const save=readPlayerSaveData();
-  drawMiniSprite(c,cv.width/2,cv.height/2+7,58,save.color,save.orn);
+  const activeItems=save.builds[save.buildIndex]||save.builds[0]||[];
+  drawFighterWithGear(c,cv.width/2,cv.height/2+10,0.98,save.color,save.orn,activeItems);
  }
 
  function updateDqTitleSelection(){
@@ -3981,7 +4306,7 @@ onlineUi();
    el.classList.toggle('active',active);
    el.setAttribute('aria-selected',String(active));
   });
-  drawDqTitleEmblem();
+  drawDqTitleShowcase();
  }
 
  function renderDqTitleScreen(){
@@ -4005,11 +4330,8 @@ onlineUi();
    wrap.className='dq-title-wrap';
    wrap.innerHTML=`
     <div class="dq-logo-area">
-     <div class="dq-emblem-stage">
-      <div class="dq-emblem-ring"></div>
-      <div class="dq-emblem">
-       <canvas id="dqTitleEmblemCanvas" width="76" height="76"></canvas>
-      </div>
+     <div class="dq-hero-showcase">
+      <canvas id="dqTitleHeroCanvas" width="240" height="190"></canvas>
      </div>
      <div class="dq-title-ornament"><span></span><i></i><span></span></div>
      <h1 class="dq-main-logo">SLEEP ARENA</h1>
@@ -4079,6 +4401,7 @@ onlineUi();
 
  // 初期化実行
  buildSleepScreen();
+ buildOnlineScreen();
  injectSleepButtonToHome();
  syncCostBonusToGame();
  renderDqTitleScreen();
