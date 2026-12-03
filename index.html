@@ -4461,93 +4461,109 @@ function isElementRendered(el){
    return visibleScreens.find(el=>el.id!=='home')||visibleScreens[0]||document.body;
   };
 
+  // container内のクリック可能な要素（ボタン・cursor:pointer・onclick付き要素）をすべて取得
+  const getInteractiveElements=container=>{
+   const all=Array.from(container.querySelectorAll('*')).filter(el=>{
+    if(!isElementRendered(el))return false;
+    if(el.id==='homeSleepMeasureBtn'||el.id==='homeOnline')return false;
+    if(el.matches('button, a, [role="button"], [onclick], [data-stage], [data-key]'))return true;
+    if(typeof el.onclick==='function')return true;
+    try{
+     return window.getComputedStyle(el).cursor==='pointer';
+    }catch(_){
+     return false;
+    }
+   });
+   // 親子で両方ヒットした場合は親カードを優先
+   return all.filter(el=>!all.some(other=>other!==el&&other.contains(el)));
+  };
+
+  const stageNames=(typeof stages==='object'&&stages)
+   ?Object.values(stages).map(s=>s&&s.name).filter(Boolean)
+   :[];
+
   const backRe=/戻る|back|キャンセル|cancel|閉|close|タイトル|title|リセット|reset/i;
   const nonStandardModeRe=/トーナメント|tourney|勝ち抜き|サバイバル|survival|トレーニング|training|練習|オンライン|online|ヘルプ|help|図鑑|dex|装備|equip|カスタム|見た目|look|強化|upgrade|設定|option|睡眠|sleep/i;
   const modePriorityRe=/ノーマル|通常|フリー|シングル|cpu|1v1|1vs1|ふつう|適応|バトル|対戦|戦う|normal|standard|free|single|adaptive|battle|fight/i;
   const startLabelRe=/バトル開始|対戦開始|このステージ|開始|スタート|決定|戦う|出撃|挑戦|start|fight|battle|play|go|ok/i;
 
+  const clickedSet=new WeakSet();
   let modePicked=false;
   let stagePicked=false;
 
   // 2. ホーム → バトルモード画面 → ステージ選択画面 → バトル画面 へ順番に自動進行
-  for(let step=0;step<6;step++){
+  for(let step=0;step<7;step++){
    if(finalizeBattle())return;
 
    const container=getActiveContainer();
+   const items=getInteractiveElements(container).filter(el=>!clickedSet.has(el)&&!backRe.test((el.textContent||'')+' '+(el.id||'')));
 
-   // ステップA: ホーム画面にいる場合 → メインの「バトル」ボタンを押す
+   // ステップA: ホーム画面 → メインの「バトル」ボタンを押す
    if(container.id==='home'){
-    const homeBattleBtn=Array.from(container.querySelectorAll('button, a, [role="button"], [onclick]'))
-     .filter(el=>isElementRendered(el)&&el.id!=='homeSleepMeasureBtn'&&el.id!=='homeOnline')
-     .find(el=>!backRe.test((el.textContent||'')+' '+(el.id||''))&&!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||''))&&/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
+    const homeBattleBtn=items.find(el=>!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||''))&&/バトル|対戦|battle|fight/i.test((el.textContent||'')+' '+(el.id||'')));
     if(homeBattleBtn){
+     clickedSet.add(homeBattleBtn);
      homeBattleBtn.click();
      await waitMs(130);
      continue;
     }
    }
 
-   const allClickables=Array.from(container.querySelectorAll('button, [role="button"], [onclick], [data-stage], [data-key], .stage, .stage-card, .stageCard, .card, [id*="stage"] > div, [id*="Stage"] > div, [class*="stage"] > div, [class*="Stage"] > div'))
-    .filter(el=>isElementRendered(el)&&!backRe.test((el.textContent||'')+' '+(el.id||'')));
+   // ステップB: ステージ名や data-stage を持つカードがあれば、それをクリックしてステージ決定
+   const stageCardCandidates=items.filter(el=>{
+    if(nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')))return false;
+    if(el.hasAttribute('data-stage')||el.hasAttribute('data-key'))return true;
+    const txt=(el.textContent||'').trim();
+    return stageNames.some(name=>txt.includes(name));
+   });
 
-   const hasStageAttr=allClickables.some(el=>el.hasAttribute('data-stage')||el.hasAttribute('data-key')||/stage/i.test(el.className||''));
-   const isStageContainer=/stage/i.test(container.id||'')||hasStageAttr;
-
-   // ステップB: バトルモード画面にいる場合 → ノーマル／通常バトルを選択してステージ選択画面へ進む
-   if(!modePicked&&!isStageContainer){
-    const modeCandidates=allClickables.filter(el=>!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')));
-    const modeBtn=modeCandidates.find(el=>modePriorityRe.test((el.textContent||'')+' '+(el.id||'')))||modeCandidates[0];
-    if(modeBtn){
-     modeBtn.click();
-     modePicked=true;
-     await waitMs(130);
-     continue;
-    }
+   if(!stagePicked&&stageCardCandidates.length>0){
+    const targetCard=stageCardCandidates.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
+     ||stageCardCandidates[Math.floor(Math.random()*stageCardCandidates.length)];
+    clickedSet.add(targetCard);
+    targetCard.click();
+    stagePicked=true;
+    await waitMs(150);
+    continue;
    }
 
-   // ステップC: ステージ選択画面にいる場合 → ステージを選択してバトル開始
-   if(!stagePicked){
-    const stageCards=allClickables.filter(el=>{
-     if(nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')))return false;
-     if(el.hasAttribute('data-stage')||el.hasAttribute('data-key'))return true;
-     const txt=(el.textContent||'').trim();
-     return txt.length>0&&txt.length<=30&&!startLabelRe.test(txt);
-    });
-
-    if(stageCards.length>0){
-     const targetCard=stageCards.find(el=>(el.dataset?.stage||el.dataset?.key)===chosenStageKey)
-      ||stageCards[Math.floor(Math.random()*stageCards.length)];
-     targetCard.click();
-     stagePicked=true;
+   // ステップC: バトルモード画面 → ノーマル／通常バトルを選択してステージ選択画面へ進む
+   if(!modePicked){
+    const modeCandidates=items.filter(el=>!nonStandardModeRe.test((el.textContent||'')+' '+(el.id||'')));
+    const modeBtn=modeCandidates.find(el=>modePriorityRe.test((el.textContent||'')+' '+(el.id||'')))||modeCandidates[0];
+    if(modeBtn){
+     clickedSet.add(modeBtn);
+     modeBtn.click();
+     modePicked=true;
      await waitMs(140);
      continue;
     }
    }
 
-   // ステップD: ステージ選択後に「開始 / バトル / 決定」ボタンが必要な場合はそれを押す
-   const startBtn=allClickables.find(el=>startLabelRe.test((el.textContent||'')+' '+(el.id||'')));
+   // ステップD: ステージ選択後に「開始 / バトル / 決定 / 戦う」ボタンがある場合はそれを押す
+   const startBtn=items.find(el=>startLabelRe.test((el.textContent||'')+' '+(el.id||'')));
    if(startBtn){
+    clickedSet.add(startBtn);
     startBtn.click();
     await waitMs(160);
+    continue;
+   }
+
+   // ステップE: ステージ名が取れない形式のステージ選択画面だった場合のフォールバック選択
+   if(!stagePicked&&items.length>0){
+    const fallbackCard=items[Math.floor(Math.random()*items.length)];
+    clickedSet.add(fallbackCard);
+    fallbackCard.click();
+    stagePicked=true;
+    await waitMs(150);
     continue;
    }
 
    await waitMs(100);
   }
 
-  if(finalizeBattle())return;
-
-  // 最終フォールバック
-  if(typeof startBattle==='function'){
-   try{
-    if(typeof stageKey!=='undefined')stageKey=chosenStageKey||pickRandomStage();
-    startBattle(chosenStageKey||pickRandomStage());
-    await waitMs(120);
-    finalizeBattle();
-   }catch(_){}
-  }
+  finalizeBattle();
  }
-
  /* --------------------------------------------------------------------------
     10. バトル中の頭上ニックネーム描画 ＆ 破壊・復活足場フック
     -------------------------------------------------------------------------- */
