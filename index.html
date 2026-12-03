@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 睡眠測定 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV3Applied)return;
- window.__saFullPatchV3Applied=true;
+ if(window.__saFullPatchV4Applied)return;
+ window.__saFullPatchV4Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2719,7 +2719,6 @@ onlineUi();
    opacity:0!important;
    pointer-events:none!important;
   }
-  /* 光の反射エフェクト（少しだけ主張を強めた設定） */
   .dq-aurora{
    position:absolute;
    inset:-25%;
@@ -2800,17 +2799,10 @@ onlineUi();
    gap:18px;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
   }
-  .dq-logo-area{
-   text-align:center;
-   width:100%;
-  }
+  .dq-logo-area{text-align:center;width:100%;}
   .dq-hero-showcase{
-   width:240px;
-   height:190px;
-   margin:0 auto 2px;
-   display:flex;
-   align-items:center;
-   justify-content:center;
+   width:240px;height:190px;margin:0 auto 2px;
+   display:flex;align-items:center;justify-content:center;
    filter:drop-shadow(0 12px 22px rgba(0,0,0,.65)) drop-shadow(0 0 22px rgba(120,205,255,.45));
    animation:saFloatHero 3s ease-in-out infinite;
   }
@@ -2818,139 +2810,86 @@ onlineUi();
    0%,100%{transform:translateY(0)}
    50%{transform:translateY(-7px)}
   }
-
   .dq-title-ornament{
-   display:flex;
-   align-items:center;
-   justify-content:center;
-   gap:10px;
-   margin-bottom:6px;
+   display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px;
   }
   .dq-title-ornament span{
-   display:block;
-   height:1.5px;
-   width:56px;
+   display:block;height:1.5px;width:56px;
    background:linear-gradient(90deg,transparent,#ffd666);
   }
   .dq-title-ornament span:last-child{
    background:linear-gradient(90deg,#ffd666,transparent);
   }
   .dq-title-ornament i{
-   display:block;
-   width:8px;
-   height:8px;
-   background:#ffd666;
-   transform:rotate(45deg);
-   box-shadow:0 0 10px #ffd666;
+   display:block;width:8px;height:8px;background:#ffd666;
+   transform:rotate(45deg);box-shadow:0 0 10px #ffd666;
   }
-
   .dq-main-logo{
-   margin:0;
-   position:relative;
-   font-size:clamp(34px,8vw,52px);
-   font-weight:900;
-   letter-spacing:5px;
-   line-height:1.08;
+   margin:0;position:relative;font-size:clamp(34px,8vw,52px);font-weight:900;
+   letter-spacing:5px;line-height:1.08;
    background:linear-gradient(180deg,#ffffff 0%,#fff2a6 32%,#ffc947 68%,#c97412 100%);
-   -webkit-background-clip:text;
-   -webkit-text-fill-color:transparent;
+   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
    filter:drop-shadow(0 4px 0 #050a14) drop-shadow(0 0 24px rgba(255,204,77,.5));
   }
-
   .dq-window{
-   width:100%;
-   box-sizing:border-box;
+   width:100%;box-sizing:border-box;
    background:linear-gradient(180deg,rgba(12,25,48,.92) 0%,rgba(6,12,26,.96) 100%);
-   backdrop-filter:blur(8px);
-   color:#ffffff;
-   border:2px solid rgba(135,206,255,.7);
-   border-radius:14px;
-   box-shadow:
-    0 0 0 1px rgba(255,216,107,.35),
-    0 18px 42px rgba(0,0,0,.8),
-    inset 0 1px 0 rgba(255,255,255,.2);
+   backdrop-filter:blur(8px);color:#ffffff;
+   border:2px solid rgba(135,206,255,.7);border-radius:14px;
+   box-shadow:0 0 0 1px rgba(255,216,107,.35),0 18px 42px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.2);
    padding:14px 16px;
   }
-  .dq-list{
-   list-style:none;
-   margin:0;
-   padding:0;
-   display:flex;
-   flex-direction:column;
-   gap:10px;
-  }
+  .dq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
   .dq-item{
-   position:relative;
-   display:flex;
-   align-items:center;
-   justify-content:center;
-   gap:12px;
-   padding:14px 20px;
-   border-radius:10px;
-   border:1.5px solid rgba(255,255,255,.08);
-   background:rgba(255,255,255,.03);
-   font-size:clamp(18px,4.2vw,22px);
-   font-weight:900;
-   letter-spacing:4px;
-   cursor:pointer;
-   user-select:none;
-   overflow:hidden;
+   position:relative;display:flex;align-items:center;justify-content:center;gap:12px;
+   padding:14px 20px;border-radius:10px;border:1.5px solid rgba(255,255,255,.08);
+   background:rgba(255,255,255,.03);font-size:clamp(18px,4.2vw,22px);font-weight:900;
+   letter-spacing:4px;cursor:pointer;user-select:none;overflow:hidden;
    transition:transform .14s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease;
   }
   .dq-item .dq-cursor{
-   display:inline-block;
-   color:#ffd86b;
-   font-size:16px;
-   opacity:0;
-   transform:translateX(-8px);
-   transition:opacity .15s,transform .15s;
+   display:inline-block;color:#ffd86b;font-size:16px;opacity:0;
+   transform:translateX(-8px);transition:opacity .15s,transform .15s;
   }
   .dq-item.active{
    background:linear-gradient(90deg,rgba(255,212,92,.18) 0%,rgba(92,184,255,.22) 50%,rgba(255,212,92,.18) 100%);
-   border-color:#ffd86b;
-   color:#fff6cc;
-   transform:translateY(-1px);
+   border-color:#ffd86b;color:#fff6cc;transform:translateY(-1px);
    box-shadow:0 6px 20px rgba(255,204,77,.25),inset 0 0 12px rgba(255,216,107,.16);
   }
-  .dq-item.active .dq-cursor{
-   opacity:1;
-   transform:none;
-   animation:dqPulseArrow .8s ease-in-out infinite;
-  }
+  .dq-item.active .dq-cursor{opacity:1;transform:none;animation:dqPulseArrow .8s ease-in-out infinite;}
   .dq-item.active::after{
-   content:"";
-   position:absolute;
-   top:0;left:-60%;width:45%;height:100%;
+   content:"";position:absolute;top:0;left:-60%;width:45%;height:100%;
    background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);
-   transform:skewX(-22deg);
-   animation:saBtnShine 2.4s ease-in-out infinite;
+   transform:skewX(-22deg);animation:saBtnShine 2.4s ease-in-out infinite;
   }
-  @keyframes dqPulseArrow{
-   0%,100%{transform:translateX(0)}
-   50%{transform:translateX(4px)}
-  }
-  @keyframes saBtnShine{
-   0%,55%{left:-60%}
-   100%{left:130%}
-  }
+  @keyframes dqPulseArrow{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+  @keyframes saBtnShine{0%,55%{left:-60%}100%{left:130%}}
 
-  /* 睡眠測定画面（#sleepScreen）＆ オンライン対戦専用ページ（#onlineScreen） */
+  /* 睡眠測定画面（#sleepScreen）＆ オンライン対戦専用ページ（#onlineScreen）
+     画面最上部・最前面に固定表示し、スクロール不要で即表示されるようにする */
   #sleepScreen,
   #onlineScreen{
    display:none;
-   position:relative;
-   z-index:40;
-   max-width:780px;
-   min-height:100dvh;
+   position:fixed!important;
+   inset:0!important;
+   z-index:9980!important;
+   width:100vw!important;
+   height:100dvh!important;
+   overflow-y:auto!important;
    box-sizing:border-box;
-   margin:0 auto;
    padding:16px;
+   background:radial-gradient(circle at 50% 15%,#11294f 0%,#061021 75%,#030812 100%)!important;
    color:#eef7ff;
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
   }
   #sleepScreen.on,
   #onlineScreen.on{
    display:block!important;
+  }
+  .sa-page-inner{
+   max-width:780px;
+   margin:0 auto;
+   padding-bottom:32px;
   }
   .sa-page-card{
    background:linear-gradient(180deg,#0f2342 0%,#081428 100%);
@@ -3046,6 +2985,11 @@ onlineUi();
    background:linear-gradient(90deg,#132c52,#1d4278);
    border:1px solid #60b5ff;color:#fff;border-radius:8px;
    padding:6px 12px;margin:6px 0;font-size:12px;font-weight:700;
+  }
+
+  /* ルーム対戦モーダルを最前面に */
+  #onlineOverlay{
+   z-index:9995!important;
   }
 
   /* スマートフォン対応・バトル画面レイアウト */
@@ -3461,7 +3405,9 @@ onlineUi();
 
  function applyActiveAsyncMatchToFighters(){
   if(!activeAsyncBattleConfig)return false;
-  if(!livePlayerFighter||!liveEnemyFighter||livePlayerFighter===liveEnemyFighter)return false;
+  const pFighter=(typeof battle!=='undefined'&&battle?.a)||livePlayerFighter;
+  const eFighter=(typeof battle!=='undefined'&&battle?.b)||liveEnemyFighter;
+  if(!pFighter||!eFighter||pFighter===eFighter)return false;
 
   const cfg=activeAsyncBattleConfig;
   activeAsyncBattleConfig=null;
@@ -3469,11 +3415,9 @@ onlineUi();
   // 1. 選択した自分のビルドをプレイヤー側へ適用
   const save=readPlayerSaveData();
   const chosenBuild=save.builds[cfg.buildIndex]||save.builds[0]||[];
-  if(chosenBuild.length>0){
-   const myItems=buildUpgradedItemsFromBuild(chosenBuild,save.upgrades);
-   livePlayerFighter.items=myItems;
-   livePlayerFighter.initialItems=myItems.map(i=>({...i}));
-  }
+  const myItems=buildUpgradedItemsFromBuild(chosenBuild,save.upgrades);
+  pFighter.items=myItems;
+  pFighter.initialItems=myItems.map(i=>({...i}));
 
   // 2. マッチングした相手プレイヤーの装備・色・頭飾りを相手側へ適用
   const ghost=cfg.opponent;
@@ -3483,10 +3427,10 @@ onlineUi();
     const mhp=Number(it.maxHp)||dObj[it.type]?.hp||24;
     return {...it,hp:mhp,maxHp:mhp,cool:0,terrainCool:0};
    });
-   liveEnemyFighter.items=gItems;
-   liveEnemyFighter.initialItems=gItems.map(i=>({...i}));
-   if(ghost.color)liveEnemyFighter.color=ghost.color;
-   if(ghost.orn)liveEnemyFighter.orn=ghost.orn;
+   eFighter.items=gItems;
+   eFighter.initialItems=gItems.map(i=>({...i}));
+   if(ghost.color)eFighter.color=ghost.color;
+   if(ghost.orn)eFighter.orn=ghost.orn;
 
    currentOpponentProfile={
     name:ghost.name||pickRandomObjectName(),
@@ -3512,40 +3456,42 @@ onlineUi();
   sec.id='sleepScreen';
   sec.className='screen';
   sec.innerHTML=`
-   <div class="sa-page-card">
-    <div class="sa-page-header">
-     <h2 style="margin:0;font-size:20px">💤 睡眠測定 ＆ ステータス</h2>
-     <button type="button" class="sa-btn" id="saSleepBackBtn">← メニューへ戻る</button>
+   <div class="sa-page-inner">
+    <div class="sa-page-card">
+     <div class="sa-page-header">
+      <h2 style="margin:0;font-size:20px">💤 睡眠測定 ＆ ステータス</h2>
+      <button type="button" class="sa-btn" id="saSleepBackBtn">← メニューへ戻る</button>
+     </div>
+
+     <div class="sa-row">
+      <label style="font-size:13px;font-weight:700">ニックネーム：</label>
+      <input type="text" id="saSleepNicknameInput" class="sa-input" maxlength="14" placeholder="名前を入力">
+      <button type="button" class="sa-btn" id="saSleepSaveNameBtn">名前を保存</button>
+     </div>
+
+     <div class="sa-sleep-grid">
+      <div class="sa-sleep-stat"><small>睡眠レベル</small><strong id="saSleepLvVal">Lv.1</strong></div>
+      <div class="sa-sleep-stat"><small>武器コスト上限ボーナス</small><strong id="saSleepCostVal">+0</strong></div>
+      <div class="sa-sleep-stat"><small>最新睡眠スコア</small><strong id="saSleepScoreVal">80点</strong></div>
+      <div class="sa-sleep-stat"><small>次のレベルまで</small><strong id="saSleepNextXpVal">100 XP</strong></div>
+     </div>
     </div>
 
-    <div class="sa-row">
-     <label style="font-size:13px;font-weight:700">ニックネーム：</label>
-     <input type="text" id="saSleepNicknameInput" class="sa-input" maxlength="14" placeholder="名前を入力">
-     <button type="button" class="sa-btn" id="saSleepSaveNameBtn">名前を保存</button>
+    <div class="sa-page-card">
+     <h3 style="margin:0 0 8px;font-size:16px">🌙 睡眠を計測する</h3>
+     <p id="saSleepMeasureStatus" style="margin:0 0 10px;font-size:13px;color:#bfe2ff">「おやすみ計測開始」を押して眠り、起きたら「起床して測定完了」を押してください。</p>
+     <div id="saSleepClock" style="font-size:26px;font-weight:900;letter-spacing:2px;color:#ffe66d;margin:8px 0">00:00:00</div>
+     <div class="sa-row">
+      <button type="button" class="sa-btn green" id="saSleepStartBtn">🌙 おやすみ計測開始</button>
+      <button type="button" class="sa-btn gold" id="saSleepStopBtn" style="display:none">☀️ 起床して測定完了</button>
+      <button type="button" class="sa-btn" id="saSleepQuickDemoBtn">⚡ 7.5時間睡眠を記録（テスト）</button>
+     </div>
     </div>
 
-    <div class="sa-sleep-grid">
-     <div class="sa-sleep-stat"><small>睡眠レベル</small><strong id="saSleepLvVal">Lv.1</strong></div>
-     <div class="sa-sleep-stat"><small>武器コスト上限ボーナス</small><strong id="saSleepCostVal">+0</strong></div>
-     <div class="sa-sleep-stat"><small>最新睡眠スコア</small><strong id="saSleepScoreVal">80点</strong></div>
-     <div class="sa-sleep-stat"><small>次のレベルまで</small><strong id="saSleepNextXpVal">100 XP</strong></div>
+    <div class="sa-page-card">
+     <h3 style="margin:0 0 8px;font-size:15px">📋 最近の睡眠記録</h3>
+     <div id="saSleepHistoryList" style="font-size:12px;color:#cfe8ff;line-height:1.7">まだ記録がありません</div>
     </div>
-   </div>
-
-   <div class="sa-page-card">
-    <h3 style="margin:0 0 8px;font-size:16px">🌙 睡眠を計測する</h3>
-    <p id="saSleepMeasureStatus" style="margin:0 0 10px;font-size:13px;color:#bfe2ff">「おやすみ計測開始」を押して眠り、起きたら「起床して測定完了」を押してください。</p>
-    <div id="saSleepClock" style="font-size:26px;font-weight:900;letter-spacing:2px;color:#ffe66d;margin:8px 0">00:00:00</div>
-    <div class="sa-row">
-     <button type="button" class="sa-btn green" id="saSleepStartBtn">🌙 おやすみ計測開始</button>
-     <button type="button" class="sa-btn gold" id="saSleepStopBtn" style="display:none">☀️ 起床して測定完了</button>
-     <button type="button" class="sa-btn" id="saSleepQuickDemoBtn">⚡ 7.5時間睡眠を記録（テスト）</button>
-    </div>
-   </div>
-
-   <div class="sa-page-card">
-    <h3 style="margin:0 0 8px;font-size:15px">📋 最近の睡眠記録</h3>
-    <div id="saSleepHistoryList" style="font-size:12px;color:#cfe8ff;line-height:1.7">まだ記録がありません</div>
    </div>
   `;
   document.body.appendChild(sec);
@@ -3792,23 +3738,25 @@ onlineUi();
   sec.id='onlineScreen';
   sec.className='screen';
   sec.innerHTML=`
-   <div class="sa-page-card">
-    <div class="sa-page-header">
-     <h2 style="margin:0;font-size:20px">🌐 オンライン対戦</h2>
-     <button type="button" class="sa-btn" id="saOnlineBackBtn">← メニューへ戻る</button>
+   <div class="sa-page-inner">
+    <div class="sa-page-card">
+     <div class="sa-page-header">
+      <h2 style="margin:0;font-size:20px">🌐 オンライン対戦</h2>
+      <button type="button" class="sa-btn" id="saOnlineBackBtn">← メニューへ戻る</button>
+     </div>
+     <p id="saOnlineSubInfo" style="margin:0 0 12px;font-size:13px;color:#bfe2ff"></p>
+     <div class="sa-row">
+      <button type="button" class="sa-btn gold big" id="saAsyncFindBtn">🔍 ランダム対戦相手を探す</button>
+     </div>
+     <div id="saAsyncSearchArea"></div>
     </div>
-    <p id="saOnlineSubInfo" style="margin:0 0 12px;font-size:13px;color:#bfe2ff"></p>
-    <div class="sa-row">
-     <button type="button" class="sa-btn gold big" id="saAsyncFindBtn">🔍 ランダム対戦相手を探す</button>
-    </div>
-    <div id="saAsyncSearchArea"></div>
-   </div>
 
-   <div class="sa-page-card">
-    <h3 style="margin:0 0 6px;font-size:16px">🏠 ルーム対戦（友達とリアルタイム対戦）</h3>
-    <p style="margin:0 0 10px;font-size:12px;color:#bfe2ff">合言葉を使って特定の相手と対戦したい場合はこちらから部屋を作成・入室できます。</p>
-    <div class="sa-row">
-     <button type="button" class="sa-btn" id="saOpenRoomPanelBtn">部屋を作る ／ 部屋に入る</button>
+    <div class="sa-page-card">
+     <h3 style="margin:0 0 6px;font-size:16px">🏠 ルーム対戦（友達とリアルタイム対戦）</h3>
+     <p style="margin:0 0 10px;font-size:12px;color:#bfe2ff">合言葉を使って特定の相手と対戦したい場合はこちらから部屋を作成・入室できます。</p>
+     <div class="sa-row">
+      <button type="button" class="sa-btn" id="saOpenRoomPanelBtn">部屋を作る ／ 部屋に入る</button>
+     </div>
     </div>
    </div>
   `;
@@ -3826,6 +3774,7 @@ onlineUi();
 
   getEl('saOpenRoomPanelBtn').onclick=()=>{
    playSfx('decide');
+   allowRoomOverlay=true;
    const overlay=getEl('onlineOverlay');
    if(overlay){
     overlay.style.display='flex';
@@ -4014,55 +3963,74 @@ onlineUi();
   livePlayerFighter=null;
   liveEnemyFighter=null;
 
-  // #onlineScreen を閉じてバトル開始フローを実行
-  getEl('onlineScreen')?.classList.remove('on');
+  // 1. まずホーム画面へ正規遷移してゲーム内部状態をリセット
+  switchScreen('home');
 
+  // 2. 元のリアルタイムオンラインセッションが残っていればクリア
+  try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
+
+  // 3. グローバル関数で直接バトル画面へ遷移＋開始できる場合
   if(typeof startBattle==='function'){
    try{
     if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
+    if(typeof go==='function')go('battle');
+    switchScreen('battle');
     startBattle('adaptive',false);
     setTimeout(applyActiveAsyncMatchToFighters,0);
-    setTimeout(applyActiveAsyncMatchToFighters,40);
+    setTimeout(applyActiveAsyncMatchToFighters,50);
     if(isMobile())enterBattleFullscreen();
     return;
    }catch(_){}
   }
 
-  const homeEl=getEl('home');
-  if(!homeEl)return;
-  const homeBtns=Array.from(homeEl.querySelectorAll('button'));
-  const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title/i;
-  const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
-  const cpuBtn=homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt)&&preferRe.test(txt);
-  })||homeBtns.find(b=>{
-   const txt=(b.textContent||'')+' '+(b.id||'');
-   return !excludeRe.test(txt);
-  });
+  // 4. クロージャ内にある場合は、#home が表示された状態で通常対戦ボタンを順番にクリック
+  setTimeout(()=>{
+   const homeEl=getEl('home');
+   if(!homeEl)return;
+   const homeBtns=Array.from(homeEl.querySelectorAll('button'));
+   const excludeRe=/オンライン|online|トレーニング|training|装備|equip|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title/i;
+   const preferRe=/1人|ひとり|cpu|シングル|single|対戦|バトル|battle|戦う|クイック|quick|開始|start/i;
+   const cpuBtn=homeBtns.find(b=>{
+    const txt=(b.textContent||'')+' '+(b.id||'');
+    return !excludeRe.test(txt)&&preferRe.test(txt);
+   })||homeBtns.find(b=>{
+    const txt=(b.textContent||'')+' '+(b.id||'');
+    return !excludeRe.test(txt);
+   });
 
-  if(cpuBtn){
-   cpuBtn.click();
-   setTimeout(()=>{
-    const stagesEl=getEl('stages');
-    if(stagesEl&&stagesEl.classList.contains('on')){
-     const stageBtns=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage]'));
-     if(stageBtns.length){
-      stageBtns[Math.floor(Math.random()*stageBtns.length)].click();
+   if(cpuBtn){
+    cpuBtn.click();
+
+    // ステージ選択画面（#stages）が出た場合は自動でステージを選んで開始ボタンをクリック
+    setTimeout(()=>{
+     const stagesEl=getEl('stages');
+     if(stagesEl&&(stagesEl.classList.contains('on')||stagesEl.offsetParent!==null)){
+      const stagePicks=Array.from(stagesEl.querySelectorAll('.stage-pick, [data-stage], .stage-card, .stage'));
+      if(stagePicks.length){
+       stagePicks[Math.floor(Math.random()*stagePicks.length)].click();
+      }
+      setTimeout(()=>{
+       const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
+        .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close|cancel|キャンセル/i.test((b.textContent||'')+' '+(b.id||'')));
+       if(actionBtns.length){
+        actionBtns[actionBtns.length-1].click();
+       }
+      },50);
      }
+
+     // 万が一 #battle に .on が付いていなければ確実にアクティブ化
      setTimeout(()=>{
-      const actionBtns=Array.from(stagesEl.querySelectorAll('button'))
-       .filter(b=>!b.classList.contains('stage-pick')&&!b.dataset.stage&&!/戻|back|閉じる|close/i.test((b.textContent||'')+' '+(b.id||'')));
-      if(actionBtns.length)actionBtns[actionBtns.length-1].click();
-      setTimeout(applyActiveAsyncMatchToFighters,10);
-      setTimeout(applyActiveAsyncMatchToFighters,60);
-     },40);
-    }else{
-     setTimeout(applyActiveAsyncMatchToFighters,10);
-     setTimeout(applyActiveAsyncMatchToFighters,60);
-    }
-   },40);
-  }
+      const battleEl=getEl('battle');
+      if(battleEl&&!battleEl.classList.contains('on')){
+       switchScreen('battle');
+      }
+      applyActiveAsyncMatchToFighters();
+      if(isMobile())enterBattleFullscreen();
+     },140);
+     setTimeout(applyActiveAsyncMatchToFighters,300);
+    },60);
+   }
+  },30);
  }
 
  /* --------------------------------------------------------------------------
@@ -4260,7 +4228,7 @@ onlineUi();
  };
 
  /* --------------------------------------------------------------------------
-    11. オンライン対戦ボタンの確実な横取り（どんなDOM構成でも必ず #onlineScreen を表示）
+    11. オンライン対戦ボタンの確実な横取り（専用ページ #onlineScreen を最前面で表示）
     -------------------------------------------------------------------------- */
  function openOnlineDedicatedPage(){
   isTrainingActive=false;
@@ -4270,7 +4238,6 @@ onlineUi();
   switchScreen('onlineScreen');
  }
 
- // 元の #onlineOverlay が開かれた場合でも自動的に #onlineScreen へ切り替える（ルーム対戦ボタン押下時を除く）
  let allowRoomOverlay=false;
  (function watchOnlineOverlay(){
   const overlay=getEl('onlineOverlay');
@@ -4340,16 +4307,14 @@ onlineUi();
   buildSleepScreen();
   buildOnlineScreen();
 
-  const targetEl=getEl(targetId);
-  if(targetEl){
-   document.querySelectorAll('.screen').forEach(el=>{
-    const isTarget=el.id===targetId;
-    el.classList.toggle('on',isTarget);
-    if(isTarget){
-     el.style.display='';
-    }
-   });
-  }
+  // すべての .screen 要素の .on を確実に切り替え
+  document.querySelectorAll('.screen').forEach(el=>{
+   const isTarget=el.id===targetId;
+   el.classList.toggle('on',isTarget);
+   if(isTarget){
+    el.style.display='';
+   }
+  });
 
   if(typeof go==='function'&&targetId!=='sleepScreen'&&targetId!=='onlineScreen'){
    try{go(targetId);}catch(_){}
