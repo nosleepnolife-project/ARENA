@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × スクエアタイルUI × 非同期対戦（タブ自動スキップ）× 破壊足場
+   SLEEP ARENA × スクエアタイルUI × 装備枠内描画復元 × 非同期対戦 × 破壊足場
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV20Applied)return;
- window.__saFullPatchV20Applied=true;
+ if(window.__saFullPatchV21Applied)return;
+ window.__saFullPatchV21Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -2607,6 +2607,7 @@ onlineUi();
  let pendingCustomMatch=null;
  let activeAsyncMatch=null;
  let isDrawingOverlay=false;
+ let equipFallbackRaf=null;
 
  /* --------------------------------------------------------------------------
     1. プレイヤープロフィール（名前・ランクポイント・順位）
@@ -2817,6 +2818,11 @@ onlineUi();
    pointer-events:none!important;
   }
 
+  /* 装備画面のキャンバス枠が潰れないよう最低サイズを保証 */
+  .screen.on canvas{
+   min-height:140px;
+  }
+
   .sa-3tile-row{
    display:flex;
    align-items:center;
@@ -2917,7 +2923,7 @@ onlineUi();
    letter-spacing:0.8px;
   }
   .sa-build-card.active .sa-build-card-head{background:#3b6f8f;}
-  .sa-build-card canvas{display:block;margin:4px auto;}
+  .sa-build-card canvas{display:block;margin:4px auto;min-height:0!important;}
 
   .sa-mm-status{font-size:19px;font-weight:900;letter-spacing:1px;margin-bottom:14px;text-align:center;}
   .sa-vs-row{
@@ -2968,7 +2974,6 @@ onlineUi();
   }
   .sa-rank-item:last-child{border-bottom:none;}
 
-  /* 非同期対戦・CPUバトル中に古いバトルモード選択タブを非表示にする */
   #battle.sa-clean-battle [data-sa-old-mode-tab="1"]{
    display:none!important;
   }
@@ -3870,8 +3875,107 @@ onlineUi();
  })();
 
  /* --------------------------------------------------------------------------
-    9. 画面切り替え ＆ 元のHTML画面・装備描画呼び出し
+    9. 画面切り替え ＆ 装備枠内のキャンバス・コンテンツ強制復元
     -------------------------------------------------------------------------- */
+ function stopEquipFallbackLoop(){
+  if(equipFallbackRaf){
+   cancelAnimationFrame(equipFallbackRaf);
+   equipFallbackRaf=null;
+  }
+ }
+
+ function isCanvasVisuallyBlank(cv){
+  if(!cv||cv.width<=0||cv.height<=0)return true;
+  try{
+   const ctx=cv.getContext('2d');
+   const w=Math.min(cv.width,120);
+   const h=Math.min(cv.height,120);
+   const sx=Math.max(0,Math.floor((cv.width-w)/2));
+   const sy=Math.max(0,Math.floor((cv.height-h)/2));
+   const data=ctx.getImageData(sx,sy,w,h).data;
+   const r0=data[0],g0=data[1],b0=data[2],a0=data[3];
+   for(let i=4;i<data.length;i+=16){
+    if(Math.abs(data[i]-r0)>4||Math.abs(data[i+1]-g0)>4||Math.abs(data[i+2]-b0)>4||Math.abs(data[i+3]-a0)>4){
+     return false;
+    }
+   }
+   return true;
+  }catch(_){
+   return false;
+  }
+ }
+
+ function fixCanvasSizesInRoot(rootEl){
+  if(!rootEl)return [];
+  const canvases=Array.from(rootEl.querySelectorAll('canvas'));
+  canvases.forEach(cv=>{
+   const rect=cv.getBoundingClientRect();
+   const parentRect=cv.parentElement?cv.parentElement.getBoundingClientRect():{width:0,height:0};
+   const targetW=Math.round(rect.width||parentRect.width||360);
+   const targetH=Math.round(rect.height||parentRect.height||280);
+   if(cv.width<=2&&targetW>10)cv.width=targetW;
+   if(cv.height<=2&&targetH>10)cv.height=targetH;
+  });
+  return canvases;
+ }
+
+ function startEquipFallbackRenderer(equipSec){
+  stopEquipFallbackLoop();
+  if(!equipSec)return;
+  const canvases=fixCanvasSizesInRoot(equipSec);
+  if(!canvases.length)return;
+
+  // 一番大きいキャンバスをメインのキャラ装備プレビュー枠とみなす
+  const mainCv=canvases.reduce((best,cur)=>(cur.width*cur.height>(best?.width*best?.height||0)?cur:best),canvases[0]);
+  if(!mainCv)return;
+
+  // 元のスクリプトがすでに描画しているなら何もしない
+  if(!isCanvasVisuallyBlank(mainCv)&&!mainCv.__saFallbackOwned)return;
+
+  mainCv.__saFallbackOwned=true;
+  const renderTick=t=>{
+   if(!equipSec.classList.contains('on')){
+    stopEquipFallbackLoop();
+    return;
+   }
+   fixCanvasSizesInRoot(equipSec);
+   const c=mainCv.getContext('2d');
+   const cw=mainCv.width||360;
+   const ch=mainCv.height||280;
+   c.clearRect(0,0,cw,ch);
+
+   // 装備枠内のガイドグリッド（元の背景が透明な場合も見やすくする）
+   c.save();
+   c.strokeStyle='rgba(148,180,220,0.14)';
+   c.lineWidth=1;
+   c.beginPath();
+   c.moveTo(cw/2,16);c.lineTo(cw/2,ch-16);
+   c.moveTo(16,ch/2);c.lineTo(cw-16,ch/2);
+   c.stroke();
+   c.restore();
+
+   const saveData=readPlayerSaveData();
+   const slot=Math.min(2,Math.max(0,selectedBuildSlot));
+   const items=saveData.builds[slot]||saveData.builds[0]||[];
+   const bobY=Math.sin((t||0)/420)*3;
+   const autoScale=Math.max(0.85,Math.min(1.55,Math.min(cw,ch)/210));
+
+   drawFighterWithGear(c,cw/2,ch/2+8+bobY,autoScale,saveData.color,saveData.orn,items,false,true);
+   equipFallbackRaf=requestAnimationFrame(renderTick);
+  };
+  equipFallbackRaf=requestAnimationFrame(renderTick);
+ }
+
+ function triggerPointerAndClick(el){
+  if(!el)return;
+  const opts={bubbles:true,cancelable:true,view:window};
+  try{el.dispatchEvent(new PointerEvent('pointerdown',opts));}catch(_){}
+  try{el.dispatchEvent(new MouseEvent('mousedown',opts));}catch(_){}
+  try{el.dispatchEvent(new PointerEvent('pointerup',opts));}catch(_){}
+  try{el.dispatchEvent(new MouseEvent('mouseup',opts));}catch(_){}
+  try{el.click();}catch(_){}
+ }
+
  function hideAllCustomScreens(){
   ['battleHubScreen','matchmakingScreen','rankingScreen'].forEach(id=>{
    const el=getEl(id);
@@ -3890,6 +3994,7 @@ onlineUi();
   if(targetId!=='matchmakingScreen'){
    isMatchmakingActive=false;
   }
+  stopEquipFallbackLoop();
 
   buildBattleHubScreen();
   buildMatchmakingScreen();
@@ -3909,6 +4014,12 @@ onlineUi();
    el.classList.toggle('on',el.id===targetId);
   });
 
+  const activeSec=getEl(targetId);
+  if(activeSec){
+   fixCanvasSizesInRoot(activeSec);
+   try{window.dispatchEvent(new Event('resize'));}catch(_){}
+  }
+
   if(targetId==='title')renderTitleScreen();
   if(targetId==='home')renderHomeMenuScreen();
   if(targetId==='battleHubScreen')renderBattleHubScreen();
@@ -3921,6 +4032,8 @@ onlineUi();
    if(isMatchmakingActive&&targetId==='home')return;
    hideAllCustomScreens();
    origGo.apply(this,arguments);
+   const activeSec=getEl(targetId);
+   if(activeSec)fixCanvasSizesInRoot(activeSec);
    if(targetId==='title')renderTitleScreen();
    if(targetId==='home')renderHomeMenuScreen();
    if(targetId==='battle'){
@@ -3933,71 +4046,95 @@ onlineUi();
   go=wrappedGo;
  }
 
- // 装備画面を開いたときに確実に元の描画処理を走らせてキャラを表示する
  function openEquipScreenReliably(){
   hideAllCustomScreens();
+  stopEquipFallbackLoop();
   const homeEl=getEl('home');
-  const nativeBtns=homeEl
-   ?Array.from(homeEl.querySelectorAll('button, [role="button"], .btn')).filter(b=>!b.closest('#saHomeMenuWrap'))
+  const nativeEls=homeEl
+   ?Array.from(homeEl.querySelectorAll('button, a, [role="button"], .btn, [onclick], [data-go], [data-screen]')).filter(b=>!b.closest('#saHomeMenuWrap'))
    :[];
 
-  // 1) 「装備 / ビルド / 編成 / カスタマイズ」系のボタンを探索
-  let target=nativeBtns.find(b=>{
-   const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')).toLowerCase();
+  // 1) 「装備 / ビルド / 編成 / カスタマイズ」系の要素を探索
+  let target=nativeEls.find(b=>{
+   const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')+' '+(b.dataset?.go||'')+' '+(b.dataset?.screen||'')).toLowerCase();
    return /装備|ビルド|編成|カスタマイズ|武器|equip|build|gear|custom/.test(sig);
   });
 
-  // 2) 見つからない場合は、バトルとオプション以外のボタンを選択
-  if(!target&&nativeBtns.length){
-   target=nativeBtns.find(b=>{
-    const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')).toLowerCase();
+  // 2) 見つからない場合は、バトル・オプション以外の要素を選択
+  if(!target&&nativeEls.length){
+   target=nativeEls.find(b=>{
+    const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')+' '+(b.dataset?.go||'')+' '+(b.dataset?.screen||'')).toLowerCase();
     return !/バトル|対戦|戦う|battle|fight|オプション|設定|option|setting|クレジット|credit/.test(sig);
    });
   }
 
-  if(homeEl)homeEl.classList.remove('on');
-
+  // 属性から遷移先IDが取れる場合は origGo も試す
+  let guessedId='equip';
   if(target){
-   target.click();
-  }else{
-   const equipSec=getEl('equip')||Array.from(document.querySelectorAll('.screen')).find(s=>s.id.toLowerCase().includes('equip'));
-   if(equipSec)switchScreen(equipSec.id);
+   const attr=(target.getAttribute('onclick')||'')+' '+(target.dataset?.go||'')+' '+(target.dataset?.screen||'');
+   const m=attr.match(/['"]([a-zA-Z0-9_-]+)['"]/);
+   if(m&&m[1])guessedId=m[1];
+   triggerPointerAndClick(target);
   }
 
-  // 装備画面が表示された直後にリサイズ通知＋アクティブスロット再描画を促す
-  setTimeout(()=>{
-   const equipSec=getEl('equip')||Array.from(document.querySelectorAll('.screen.on'))[0];
-   if(!equipSec)return;
-   equipSec.classList.add('on');
-   try{window.dispatchEvent(new Event('resize'));}catch(_){}
-   if(typeof renderEquip==='function'){
-    try{renderEquip();}catch(_){}
-   }
-   // 装備画面内にスロットタブがあれば、現在のスロットを一度クリックして再描画させる
-   const slotBtns=Array.from(equipSec.querySelectorAll('button')).filter(b=>/build|ビルド|スロット|slot|[1-3]/i.test((b.textContent||'')+' '+(b.id||'')));
-   if(slotBtns.length){
-    const activeTab=slotBtns[selectedBuildSlot]||slotBtns[0];
-    if(activeTab)activeTab.click();
-   }
-  },40);
+  if(homeEl)homeEl.classList.remove('on');
+
+  if(typeof go==='function'&&typeof go.__origGo==='function'){
+   try{go.__origGo.call(window,guessedId);}catch(_){}
+  }
+
+  const equipSec=getEl(guessedId)||getEl('equip')||Array.from(document.querySelectorAll('.screen')).find(s=>/equip|build|custom|gear/i.test(s.id));
+  if(equipSec){
+   document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('on',el===equipSec));
+  }
+
+  // 段階的にサイズ復元 → リサイズ通知 → 元の描画関数実行 → 空ならフォールバック描画を起動
+  [20,90,200].forEach((delay,step)=>{
+   setTimeout(()=>{
+    const activeEquip=getEl('equip')||Array.from(document.querySelectorAll('.screen.on')).find(s=>!['title','home','battleHubScreen','matchmakingScreen','rankingScreen'].includes(s.id));
+    if(!activeEquip)return;
+    activeEquip.classList.add('on');
+    fixCanvasSizesInRoot(activeEquip);
+    try{window.dispatchEvent(new Event('resize'));}catch(_){}
+
+    ['renderEquip','drawEquip','updateEquip','refreshEquip'].forEach(fn=>{
+     if(typeof window[fn]==='function'){
+      try{window[fn]();}catch(_){}
+     }
+    });
+
+    if(step===1){
+     const slotBtns=Array.from(activeEquip.querySelectorAll('button, [role="tab"]')).filter(b=>/build|ビルド|スロット|slot|[1-3]/i.test((b.textContent||'')+' '+(b.id||'')));
+     if(slotBtns.length){
+      const activeTab=slotBtns[selectedBuildSlot]||slotBtns[0];
+      if(activeTab)triggerPointerAndClick(activeTab);
+     }
+    }
+
+    if(step===2){
+     startEquipFallbackRenderer(activeEquip);
+    }
+   },delay);
+  });
  }
 
  function openOptionsScreenReliably(){
   hideAllCustomScreens();
+  stopEquipFallbackLoop();
   const homeEl=getEl('home');
-  const nativeBtns=homeEl
-   ?Array.from(homeEl.querySelectorAll('button, [role="button"], .btn')).filter(b=>!b.closest('#saHomeMenuWrap'))
+  const nativeEls=homeEl
+   ?Array.from(homeEl.querySelectorAll('button, a, [role="button"], .btn, [onclick], [data-go], [data-screen]')).filter(b=>!b.closest('#saHomeMenuWrap'))
    :[];
 
-  const target=nativeBtns.find(b=>{
-   const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')).toLowerCase();
+  const target=nativeEls.find(b=>{
+   const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')+' '+(b.dataset?.go||'')+' '+(b.dataset?.screen||'')).toLowerCase();
    return /オプション|設定|option|setting|クレジット|credit/.test(sig);
   });
 
   if(homeEl)homeEl.classList.remove('on');
 
   if(target){
-   target.click();
+   triggerPointerAndClick(target);
   }else{
    const optSec=getEl('options')||Array.from(document.querySelectorAll('.screen')).find(s=>/option|setting/i.test(s.id));
    if(optSec)switchScreen(optSec.id);
@@ -4452,7 +4589,6 @@ onlineUi();
   if(!battleEl)return;
   battleEl.classList.add('sa-clean-battle');
 
-  // #battle 内に「シングル / トーナメント / トレーニング / オンライン」等のモードタブ行があれば非表示化
   const candidateContainers=Array.from(battleEl.querySelectorAll('div, nav, ul'));
   for(const box of candidateContainers){
    if(box.closest('.titlebar')||box.closest('#saBattleGiveupBar')||box.classList.contains('hp-row'))continue;
@@ -4467,7 +4603,6 @@ onlineUi();
  }
 
  function advanceThroughNativeBattleUi(){
-  // 1) グローバル関数が公開されている場合
   const fnNames=['startBattle','beginBattle','startMatch','initBattle','startCpuBattle','startSingle'];
   for(const fn of fnNames){
    if(typeof window[fn]==='function'){
@@ -4475,7 +4610,6 @@ onlineUi();
    }
   }
 
-  // 2) まず #home 内のバトル入口ボタンをクリック
   const homeEl=getEl('home');
   if(homeEl){
    const btns=Array.from(homeEl.querySelectorAll('button, [role="button"], .btn')).filter(b=>!b.closest('#saHomeMenuWrap'));
@@ -4484,10 +4618,9 @@ onlineUi();
     if(/装備|ビルド|編成|カスタマイズ|オプション|設定|equip|build|custom|option|setting/.test(sig))return false;
     return /single|シングル|cpu|バトル|対戦|戦う|1p|battle|fight/.test(sig);
    });
-   if(battleEntry)battleEntry.click();
+   if(battleEntry)triggerPointerAndClick(battleEntry);
   }
 
-  // 3) 古いバトルモード選択画面・タブ・レベル選択が開いた場合、自動で「シングル／開始」を押して突破する
   const stepAutoClick=()=>{
    const activeScreens=Array.from(document.querySelectorAll('.screen.on')).filter(s=>!['battleHubScreen','matchmakingScreen','rankingScreen','home','title'].includes(s.id));
    const searchRoot=activeScreens[0]||document.body;
@@ -4496,7 +4629,6 @@ onlineUi();
     return true;
    });
 
-   // シングル／CPU／ノーマル／レベル1のタブ・ボタンを優先
    const modeOrStartBtn=buttons.find(b=>{
     const sig=((b.id||'')+' '+(b.textContent||'')+' '+(b.getAttribute('onclick')||'')).toLowerCase();
     if(/戻る|閉じる|やめる|ギブアップ|スキップ|音量|sound|mute|back|close|quit|skip|online|オンライン|トレーニング|training|トーナメント|tournament/.test(sig))return false;
@@ -4504,14 +4636,13 @@ onlineUi();
    });
 
    if(modeOrStartBtn&&!getEl('battle')?.classList.contains('on')){
-    modeOrStartBtn.click();
+    triggerPointerAndClick(modeOrStartBtn);
    }else if(getEl('battle')?.classList.contains('on')){
-    // #battle 内に「シングル」タブと「開始」ボタンがある場合の処理
     const bEl=getEl('battle');
     const singleTab=Array.from(bEl.querySelectorAll('button')).find(b=>/^(シングル|single|cpu|1p)$/i.test((b.textContent||'').trim()));
-    if(singleTab)singleTab.click();
+    if(singleTab)triggerPointerAndClick(singleTab);
     const startInsideBattle=Array.from(bEl.querySelectorAll('button')).find(b=>/^(バトル開始|対戦開始|開始|戦う|start|fight)$/i.test((b.textContent||'').trim()));
-    if(startInsideBattle)startInsideBattle.click();
+    if(startInsideBattle)triggerPointerAndClick(startInsideBattle);
    }
   };
 
@@ -4531,6 +4662,7 @@ onlineUi();
 
  function launchCustomBattle(chosenStageKey,opponentData,myBuildSlot,isRankedAsync){
   isMatchmakingActive=false;
+  stopEquipFallbackLoop();
   resetBreakablePlatforms();
   capturedFighters=[];
   livePlayerFighter=null;
@@ -4571,7 +4703,6 @@ onlineUi();
   if(getEl('trainExit'))getEl('trainExit').style.display='none';
   if(getEl('skip'))getEl('skip').style.display='inline-block';
 
-  // 直接起動できる場合
   if(typeof makeFighter==='function'&&typeof initTerrain==='function'&&typeof frame==='function'){
    try{
     const myFighter=makeFighter(160,1,myRawItems,saveData.color,saveData.orn);
@@ -4625,13 +4756,11 @@ onlineUi();
    }catch(_){}
   }
 
-  // プライベートスコープ版：古いモードタブを自動スキップして起動し、生成された機体に装備を注入
   switchScreen('battle');
   if(isMobile())enterBattleFullscreen();
   advanceThroughNativeBattleUi();
  }
 
- // 非同期対戦の勝敗監視＆RP精算（ライブファイターHP参照）
  setInterval(()=>{
   if(!activeAsyncMatch||activeAsyncMatch.settled)return;
   if(!getEl('battle')?.classList.contains('on'))return;
