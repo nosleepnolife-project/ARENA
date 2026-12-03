@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV8Applied)return;
- window.__saFullPatchV8Applied=true;
+ if(window.__saFullPatchV9Applied)return;
+ window.__saFullPatchV9Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -3543,7 +3543,6 @@ onlineUi();
   const now=performance.now();
   const cw=canvas.width||960;
 
-  // 1. 一定時間（5.0秒）経過した壊れた足場を復活させる
   for(const p of trackedPlatforms){
    if(p.broken&&(now-p.brokenAt)>=p.respawnMs){
     p.broken=false;
@@ -3555,10 +3554,8 @@ onlineUi();
    }
   }
 
-  // 古いステージの足場データを掃除
   trackedPlatforms=trackedPlatforms.filter(p=>(now-p.lastSeenAt)<450);
 
-  // 2. ファイターごとの着地回数カウント ＆ 壊れた足場のすり抜け処理
   const fighters=[
    (typeof battle!=='undefined'&&battle?.a)||livePlayerFighter,
    (typeof battle!=='undefined'&&battle?.b)||liveEnemyFighter
@@ -4171,7 +4168,7 @@ onlineUi();
     <div style="text-align:center;font-size:17px;font-weight:900;color:#ffe66d;letter-spacing:2px">
      ✨ 対戦相手が決まったよ！ ✨
     </div>
-    ${statusNote?`<div style="text-align:center;font-size:12px;color:#ffb4b4;margin-top:6px">${escapeHtml(statusNote)}</div>`:''}
+    ${statusNote?`<div style="text-align:center;font-size:12px;color:#ffe299;margin-top:6px;line-height:1.5">${escapeHtml(statusNote)}</div>`:''}
     <div class="sa-opp-flex">
      <div class="sa-opp-canvas-box">
       <canvas id="saMatchedOppCanvas" width="210" height="165"></canvas>
@@ -4245,6 +4242,27 @@ onlineUi();
   }
  }
 
+ function collectClickableCandidates(root){
+  if(!root)return [];
+  const raw=Array.from(root.querySelectorAll('button, a, [role="button"], [onclick], [data-tab], [data-mode], [data-stage], [data-key], div, span, li'));
+  const filtered=raw.filter(el=>{
+   if(el===root||!isElementRendered(el))return false;
+   if(el.id==='homeSleepMeasureBtn'||el.id==='homeOnline')return false;
+   const tag=el.tagName;
+   if(tag==='BUTTON'||tag==='A'||el.hasAttribute('role')||el.hasAttribute('onclick')||el.hasAttribute('data-tab')||el.hasAttribute('data-mode')||el.hasAttribute('data-stage')||el.hasAttribute('data-key')){
+    return true;
+   }
+   const txt=(el.textContent||'').trim();
+   if(!txt||txt.length>40)return false;
+   try{
+    return getComputedStyle(el).cursor==='pointer';
+   }catch(_){
+    return false;
+   }
+  });
+  return filtered.filter(el=>!filtered.some(other=>other!==el&&el.contains(other)));
+ }
+
  function launchConfirmedAsyncBattle(){
   if(!matchedGhostOpponent)return;
 
@@ -4263,7 +4281,6 @@ onlineUi();
   livePlayerFighter=null;
   liveEnemyFighter=null;
 
-  // #battle が起動するまで #onlineScreen を最前面に固定して途中の画面遷移を隠す
   const onlineEl=getEl('onlineScreen');
   if(onlineEl){
    onlineEl.setAttribute('data-sa-transitioning','1');
@@ -4290,11 +4307,12 @@ onlineUi();
   try{if(typeof onlineSession!=='undefined')onlineSession=null;}catch(_){}
 
   // グローバルに startBattle がある場合は直接実行
-  if(typeof startBattle==='function'){
+  const globalStart=typeof startBattle==='function'?startBattle:(typeof window.startBattle==='function'?window.startBattle:null);
+  if(globalStart){
    try{
     if(typeof stageKey!=='undefined')stageKey=pickRandomStage();
     if(typeof go==='function')go('battle');
-    startBattle('adaptive',false);
+    globalStart('adaptive',false);
     setTimeout(revealInitializedBattle,40);
     return;
    }catch(_){}
@@ -4313,15 +4331,15 @@ onlineUi();
 
   const clickedSet=new WeakSet();
   const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset/i;
-  const directStartRe=/バトル開始|対戦開始|戦う|出撃|開始|スタート|決定|バトルする|start|fight|play|go|ok/i;
-  const battleTabRe=/バトル|対戦|1人|ひとり|cpu|シングル|single/i;
+  const startTriggerRe=/バトル開始|対戦開始|戦う|出撃|開始|スタート|決定|バトルする|対戦する|挑戦|start|fight|play|go|battleStart|startBattle/i;
+  const modeTriggerRe=/1人|ひとり|cpu|ai|フリー|クイック|模擬|ロボット|通常|アーケード|シングル|single|quick|free|pve|vs\s*cpu/i;
+  const battleTabOnlyRe=/^(バトル|対戦|battle)$/i;
 
   let elapsed=0;
-  let tabOpened=false;
-  let stagePicked=false;
+  let battleTabClicked=false;
 
   const pollTimer=setInterval(()=>{
-   elapsed+=35;
+   elapsed+=40;
    const battleEl=getEl('battle');
 
    // 1. 本物のバトル画面（#battle）がアクティブになったら完了！
@@ -4332,81 +4350,74 @@ onlineUi();
     return;
    }
 
-   // 2. 現在アクティブな画面（#onlineScreen と #battle を除く）を取得
+   // 2. 表示中のオーバーレイ／モーダル（#onlineOverlay 等を除く）があれば優先して操作
+   const openModals=Array.from(document.querySelectorAll('[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .overlay, .modal'))
+    .filter(el=>el.id!=='onlineOverlay'&&el.id!=='onlineScreen'&&el.id!=='sleepScreen'&&isElementRendered(el));
+
    const activeScreens=Array.from(document.querySelectorAll('.screen.on'))
     .filter(el=>el.id!=='onlineScreen'&&el.id!=='battle');
-   const root=activeScreens[activeScreens.length-1]||homeEl;
 
-   // 3. ステージ選択専用画面（#home 以外の別スクリーン）が開いた場合
-   if(root!==homeEl){
-    const allBtns=Array.from(root.querySelectorAll('button, [role="button"], [onclick]'))
-     .filter(el=>isElementRendered(el)&&!clickedSet.has(el))
+   const searchRoots=openModals.length?[...openModals,...activeScreens,homeEl]:[...activeScreens,homeEl];
+
+   for(const root of searchRoots){
+    const items=collectClickableCandidates(root)
+     .filter(el=>!clickedSet.has(el))
      .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
 
-    const startBtn=allBtns.find(b=>directStartRe.test((b.textContent||'')+' '+(b.id||'')));
+    if(!items.length)continue;
 
-    if(!stagePicked){
-     const cards=Array.from(root.querySelectorAll('[data-stage], [data-key], .stage, .stage-card, .card, button'))
-      .filter(el=>el!==startBtn&&isElementRendered(el)&&!clickedSet.has(el))
-      .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
-     if(cards.length>0){
-      stagePicked=true;
-      const pick=cards[Math.floor(Math.random()*cards.length)];
+    // 優先度1: 「バトル開始／戦う／スタート／決定」などの直接開始トリガー
+    const directStart=items.find(el=>startTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
+    if(directStart){
+     clickedSet.add(directStart);
+     directStart.click();
+     return;
+    }
+
+    // 優先度2: 「CPU対戦／フリー／クイック／1人用」などの対戦モード選択
+    const modeItem=items.find(el=>modeTriggerRe.test((el.textContent||'')+' '+(el.id||'')));
+    if(modeItem){
+     clickedSet.add(modeItem);
+     modeItem.click();
+     return;
+    }
+
+    // 優先度3: ステージカード（モーダルや別画面が開いている場合）
+    if(root!==homeEl){
+     const stageCards=items.filter(el=>el.hasAttribute('data-stage')||el.hasAttribute('data-key')||/stage|card/i.test(el.className||'')||el.tagName!=='BUTTON');
+     if(stageCards.length>0){
+      const pick=stageCards[Math.floor(Math.random()*stageCards.length)];
       clickedSet.add(pick);
       pick.click();
       return;
      }
     }
 
-    if(startBtn){
-     clickedSet.add(startBtn);
-     startBtn.click();
-     return;
+    // 優先度4: #home が別タブ（装備・図鑑など）を開いていた場合、「バトル」タブをクリック
+    if(!battleTabClicked){
+     const tabItem=items.find(el=>battleTabOnlyRe.test((el.textContent||'').trim())||/battle/i.test(el.dataset?.tab||''));
+     if(tabItem){
+      battleTabClicked=true;
+      clickedSet.add(tabItem);
+      tabItem.click();
+      return;
+     }
     }
    }
 
-   // 4. #home 内での操作：
-   // まず画面上に「バトル開始／戦う／スタート」等の開始ボタンが既に見えているか確認
-   const homeClickables=Array.from(homeEl.querySelectorAll('button, [role="button"], [onclick], [data-tab]'))
-    .filter(el=>isElementRendered(el)&&!clickedSet.has(el))
-    .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
-
-   const visibleStartBtn=homeClickables.find(el=>directStartRe.test((el.textContent||'')+' '+(el.id||'')));
-   if(visibleStartBtn){
-    clickedSet.add(visibleStartBtn);
-    visibleStartBtn.click();
-    return;
-   }
-
-   // 開始ボタンがまだ見えない場合は「バトル／対戦／1人用／CPU」タブまたはモードボタンをクリック
-   if(!tabOpened){
-    const tabBtn=homeClickables.find(el=>battleTabRe.test((el.textContent||'')+' '+(el.id||'')));
-    if(tabBtn){
-     tabOpened=true;
-     clickedSet.add(tabBtn);
-     tabBtn.click();
-     return;
-    }
-   }
-
-   // タブを開いたあとに別のモードボタン（1人用／CPUなど）が現れた場合もクリック
-   const nextModeBtn=homeClickables.find(el=>battleTabRe.test((el.textContent||'')+' '+(el.id||'')));
-   if(nextModeBtn){
-    clickedSet.add(nextModeBtn);
-    nextModeBtn.click();
-    return;
-   }
-
-   // 5. タイムアウト保護（2.4秒）：万が一開けなかった場合も画面を固まらせず戻す
-   if(elapsed>=2400){
+   // 3. タイムアウト保護（2.2秒）：自動操作で起動しなかった場合はホーム画面を表示（相手設定は保持したまま手動開始可能）
+   if(elapsed>=2200){
     clearInterval(pollTimer);
     if(onlineEl){
      onlineEl.removeAttribute('data-sa-transitioning');
-     onlineEl.classList.add('on');
+     onlineEl.classList.remove('on');
     }
-    renderMatchedOpponentAndBuildPicker('※バトル開始の自動起動がブロックされました。もう一度ボタンを押してください。');
+    document.querySelectorAll('.screen').forEach(s=>{
+     s.classList.toggle('on',s.id==='home');
+    });
+    injectSleepButtonToHome();
    }
-  },35);
+  },40);
  }
 
  /* --------------------------------------------------------------------------
@@ -4453,7 +4464,6 @@ onlineUi();
    ctx.restore();
   }
 
-  // fillRect フック：足場の検出 ＆ 破壊中の足場の描画抑制
   const origFillRect=proto.fillRect;
   proto.fillRect=function(x,y,w,h){
    if(this.canvas&&this.canvas.id==='arena'&&getEl('battle')?.classList.contains('on')){
@@ -4472,7 +4482,6 @@ onlineUi();
    return origFillRect.call(this,x,y,w,h);
   };
 
-  // strokeRect フック：破壊中の足場の枠線を抑制
   const origStrokeRect=proto.strokeRect;
   proto.strokeRect=function(x,y,w,h){
    if(this.canvas&&this.canvas.id==='arena'&&getEl('battle')?.classList.contains('on')){
@@ -4491,7 +4500,6 @@ onlineUi();
    return origStrokeRect.call(this,x,y,w,h);
   };
 
-  // roundRect フック：角丸足場にも対応
   if(proto.roundRect){
    const origRoundRect=proto.roundRect;
    proto.roundRect=function(x,y,w,h,...rest){
@@ -4531,7 +4539,6 @@ onlineUi();
    };
   }
 
-  // arc フック：ファイター描画タイミングでの頭上バッジ＋足場更新＆描画
   const origArc=proto.arc;
   proto.arc=function(x,y,r,...rest){
    if(this.canvas&&this.canvas.id==='arena'&&x===-16&&y===-10&&Math.abs(r-3.3)<0.05){
@@ -4564,7 +4571,6 @@ onlineUi();
 
         const c=canvasRef.getContext('2d');
 
-        // 足場の着地回数・破壊・5秒復活の更新とオーバーレイ描画
         updatePlatformsAndFighters(pts,canvasRef);
         drawPlatformOverlays(c);
 
