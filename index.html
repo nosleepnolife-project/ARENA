@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 睡眠測定 × 破壊＆復活足場 統合アップデート
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV7Applied)return;
- window.__saFullPatchV7Applied=true;
+ if(window.__saFullPatchV8Applied)return;
+ window.__saFullPatchV8Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 768px)').matches||('ontouchstart' in window&&window.innerWidth<=900);
@@ -3581,9 +3581,8 @@ onlineUi();
     const horizOverlap=(fCenterX+fRadius*0.58>=p.px)&&(fCenterX-fRadius*0.58<=p.px+p.pw);
 
     if(p.broken){
-     // 壊れている間は足場の上で止まらずすり抜けて落下させる
      if(horizOverlap&&fBottomY>=p.py-10*scaleRatio&&fBottomY<=p.py+p.ph+24*scaleRatio&&fVy>=0){
-      const logicalBottom=(p.py+p.ph+14*scaleRatio-fRadius)/scaleRatio;
+      const logicalBottom=(p.py+p.ph+16*scaleRatio-fRadius)/scaleRatio;
       if(typeof f.y==='number'&&f.y<logicalBottom){
        f.y=logicalBottom;
       }
@@ -3595,7 +3594,6 @@ onlineUi();
      continue;
     }
 
-    // 壊れていない足場への着地判定
     const onSurface=horizOverlap&&Math.abs(fBottomY-p.py)<=14*scaleRatio&&fVy>=-1.2;
     const wasOn=!!p.standingState[fKey];
 
@@ -4136,7 +4134,7 @@ onlineUi();
   renderMatchedOpponentAndBuildPicker();
  }
 
- function renderMatchedOpponentAndBuildPicker(){
+ function renderMatchedOpponentAndBuildPicker(statusNote=''){
   const area=getEl('saAsyncSearchArea');
   const opp=matchedGhostOpponent;
   if(!area||!opp)return;
@@ -4173,6 +4171,7 @@ onlineUi();
     <div style="text-align:center;font-size:17px;font-weight:900;color:#ffe66d;letter-spacing:2px">
      ✨ 対戦相手が決まったよ！ ✨
     </div>
+    ${statusNote?`<div style="text-align:center;font-size:12px;color:#ffb4b4;margin-top:6px">${escapeHtml(statusNote)}</div>`:''}
     <div class="sa-opp-flex">
      <div class="sa-opp-canvas-box">
       <canvas id="saMatchedOppCanvas" width="210" height="165"></canvas>
@@ -4264,7 +4263,7 @@ onlineUi();
   livePlayerFighter=null;
   liveEnemyFighter=null;
 
-  // #battle が実際にアクティブになるまで #onlineScreen を最前面に固定して途中のタブ遷移を隠す
+  // #battle が起動するまで #onlineScreen を最前面に固定して途中の画面遷移を隠す
   const onlineEl=getEl('onlineScreen');
   if(onlineEl){
    onlineEl.setAttribute('data-sa-transitioning','1');
@@ -4301,23 +4300,26 @@ onlineUi();
    }catch(_){}
   }
 
-  // クロージャ内の場合は、アクティブな画面上の表示中ボタン・カードを段階的に自動クリックして #battle へ進める
   const homeEl=getEl('home');
   if(!homeEl){
    if(onlineEl)onlineEl.removeAttribute('data-sa-transitioning');
    return;
   }
 
-  // いったんホーム画面をアクティブにする
+  // いったんホーム画面をアクティブにして操作対象にする
   document.querySelectorAll('.screen').forEach(s=>{
    if(s.id!=='onlineScreen')s.classList.toggle('on',s.id==='home');
   });
 
   const clickedSet=new WeakSet();
-  const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room/i;
-  const startActionRe=/開始|スタート|start|決定|戦う|バトル|battle|対戦|go|ok|出撃|play|fight|進む|次へ|1人|ひとり|cpu|シングル|single/i;
+  const excludeRe=/オンライン|online|トレーニング|training|練習|装備|equip|カスタム|設定|option|トーナメント|tourney|勝ち抜き|ヘルプ|help|遊び|図鑑|睡眠|戻る|back|タイトル|title|閉|close|cancel|キャンセル|部屋|room|リセット|reset/i;
+  const directStartRe=/バトル開始|対戦開始|戦う|出撃|開始|スタート|決定|バトルする|start|fight|play|go|ok/i;
+  const battleTabRe=/バトル|対戦|1人|ひとり|cpu|シングル|single/i;
 
   let elapsed=0;
+  let tabOpened=false;
+  let stagePicked=false;
+
   const pollTimer=setInterval(()=>{
    elapsed+=35;
    const battleEl=getEl('battle');
@@ -4330,52 +4332,79 @@ onlineUi();
     return;
    }
 
-   // 2. 現在表示されている画面（#onlineScreen と #battle を除く）を取得
-   const activeContainers=Array.from(document.querySelectorAll('.screen.on'))
+   // 2. 現在アクティブな画面（#onlineScreen と #battle を除く）を取得
+   const activeScreens=Array.from(document.querySelectorAll('.screen.on'))
     .filter(el=>el.id!=='onlineScreen'&&el.id!=='battle');
-   const root=activeContainers[activeContainers.length-1]||homeEl;
+   const root=activeScreens[activeScreens.length-1]||homeEl;
 
-   // 3. 実際に画面に描画されている（getClientRects().length > 0）未クリック要素を収集
-   const allRendered=Array.from(root.querySelectorAll('button, [role="button"], [data-stage], [data-key], [data-id], [onclick], .stage-pick, .stage-card, .stage, .card, .item, div'))
-    .filter(el=>el!==root&&isElementRendered(el)&&!clickedSet.has(el));
+   // 3. ステージ選択専用画面（#home 以外の別スクリーン）が開いた場合
+   if(root!==homeEl){
+    const allBtns=Array.from(root.querySelectorAll('button, [role="button"], [onclick]'))
+     .filter(el=>isElementRendered(el)&&!clickedSet.has(el))
+     .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
 
-   const validElements=allRendered.filter(el=>{
-    const txt=(el.textContent||'').trim();
-    const idStr=el.id||'';
-    if(excludeRe.test(txt+' '+idStr))return false;
-    if(el.tagName==='BUTTON'||el.hasAttribute('data-stage')||el.hasAttribute('data-key')||el.hasAttribute('onclick'))return true;
-    try{
-     return getComputedStyle(el).cursor==='pointer'&&txt.length>0&&txt.length<45;
-    }catch(_){
-     return false;
+    const startBtn=allBtns.find(b=>directStartRe.test((b.textContent||'')+' '+(b.id||'')));
+
+    if(!stagePicked){
+     const cards=Array.from(root.querySelectorAll('[data-stage], [data-key], .stage, .stage-card, .card, button'))
+      .filter(el=>el!==startBtn&&isElementRendered(el)&&!clickedSet.has(el))
+      .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
+     if(cards.length>0){
+      stagePicked=true;
+      const pick=cards[Math.floor(Math.random()*cards.length)];
+      clickedSet.add(pick);
+      pick.click();
+      return;
+     }
     }
-   });
 
-   // 親コンテナを除いた末端のクリック要素
-   const leaves=validElements.filter(el=>!validElements.some(other=>other!==el&&el.contains(other)));
+    if(startBtn){
+     clickedSet.add(startBtn);
+     startBtn.click();
+     return;
+    }
+   }
 
-   // 4. まずステージカード候補（button以外、または data-stage 持ち）があれば1つ選択
-   const stageCardCandidates=leaves.filter(el=>el.tagName!=='BUTTON'||el.hasAttribute('data-stage')||/stage/i.test(el.className||''));
-   if(stageCardCandidates.length>0){
-    const pick=stageCardCandidates[Math.floor(Math.random()*stageCardCandidates.length)];
-    clickedSet.add(pick);
-    pick.click();
+   // 4. #home 内での操作：
+   // まず画面上に「バトル開始／戦う／スタート」等の開始ボタンが既に見えているか確認
+   const homeClickables=Array.from(homeEl.querySelectorAll('button, [role="button"], [onclick], [data-tab]'))
+    .filter(el=>isElementRendered(el)&&!clickedSet.has(el))
+    .filter(el=>!excludeRe.test(((el.textContent||'')+' '+(el.id||''))));
+
+   const visibleStartBtn=homeClickables.find(el=>directStartRe.test((el.textContent||'')+' '+(el.id||'')));
+   if(visibleStartBtn){
+    clickedSet.add(visibleStartBtn);
+    visibleStartBtn.click();
     return;
    }
 
-   // 5. 次に未クリックの <button> 要素から開始・対戦・タブボタンを優先クリック
-   const btnLeaves=leaves.filter(el=>el.tagName==='BUTTON'||el.getAttribute('role')==='button');
-   const prioritizedBtn=btnLeaves.find(b=>startActionRe.test((b.textContent||'')+' '+(b.id||'')))||btnLeaves[0];
-   if(prioritizedBtn){
-    clickedSet.add(prioritizedBtn);
-    prioritizedBtn.click();
+   // 開始ボタンがまだ見えない場合は「バトル／対戦／1人用／CPU」タブまたはモードボタンをクリック
+   if(!tabOpened){
+    const tabBtn=homeClickables.find(el=>battleTabRe.test((el.textContent||'')+' '+(el.id||'')));
+    if(tabBtn){
+     tabOpened=true;
+     clickedSet.add(tabBtn);
+     tabBtn.click();
+     return;
+    }
+   }
+
+   // タブを開いたあとに別のモードボタン（1人用／CPUなど）が現れた場合もクリック
+   const nextModeBtn=homeClickables.find(el=>battleTabRe.test((el.textContent||'')+' '+(el.id||'')));
+   if(nextModeBtn){
+    clickedSet.add(nextModeBtn);
+    nextModeBtn.click();
     return;
    }
 
-   // 6. タイムアウト保護（3.2秒）
-   if(elapsed>=3200){
+   // 5. タイムアウト保護（2.4秒）：万が一開けなかった場合も画面を固まらせず戻す
+   if(elapsed>=2400){
     clearInterval(pollTimer);
-    if(onlineEl)onlineEl.removeAttribute('data-sa-transitioning');
+    if(onlineEl){
+     onlineEl.removeAttribute('data-sa-transitioning');
+     onlineEl.classList.add('on');
+    }
+    renderMatchedOpponentAndBuildPicker('※バトル開始の自動起動がブロックされました。もう一度ボタンを押してください。');
    }
   },35);
  }
