@@ -2563,19 +2563,42 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × オンラインHP100完全固定 × 個性派強化CPU × スマホ自動全画面＆中央配置版
+   SLEEP ARENA × ステージランダム抽選修正 × オンラインHP100＆ダメージ正常化版
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV27Applied)return;
- window.__saFullPatchV27Applied=true;
+ if(window.__saFullPatchV28Applied)return;
+ window.__saFullPatchV28Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
- const getStageKeys=()=>typeof stages==='object'&&stages?Object.keys(stages):['grass'];
- const pickRandomStage=()=>{
-  const keys=getStageKeys();
-  return keys[Math.floor(Math.random()*keys.length)]||'grass';
- };
+
+ let lastPickedStageKey='';
+ function pickRandomStageFromGrid(){
+  const grid=getEl('stageGrid');
+  const btns=grid
+   ?Array.from(grid.querySelectorAll('[data-stage], button, .choice, [role="button"]')).filter(el=>el.dataset?.stage||el.textContent.trim())
+   :[];
+
+  if(btns.length){
+   let candidates=btns;
+   if(btns.length>1&&lastPickedStageKey){
+    const filtered=btns.filter(b=>(b.dataset?.stage||b.textContent.trim())!==lastPickedStageKey);
+    if(filtered.length)candidates=filtered;
+   }
+   const chosenBtn=candidates[Math.floor(Math.random()*candidates.length)];
+   const key=chosenBtn.dataset?.stage||'';
+   const name=(chosenBtn.querySelector('b,strong,.name')?.textContent||chosenBtn.textContent||'').trim().split('\n')[0];
+   lastPickedStageKey=key||name;
+   return {key,name,btn:chosenBtn};
+  }
+
+  // フォールバック（HTML要素の window.stages と衝突しないよう判定）
+  const stageObj=(typeof stages==='object'&&stages&&!(stages instanceof Element))?stages:null;
+  const keys=stageObj?Object.keys(stageObj):['grass'];
+  const key=keys[Math.floor(Math.random()*keys.length)]||'grass';
+  lastPickedStageKey=key;
+  return {key,name:stageObj?.[key]?.name||key,btn:null};
+ }
 
  const OBJECT_CPU_NAMES=[
   'ビニール傘','折りたたみ傘','マグカップ','目覚まし時計',
@@ -2745,7 +2768,6 @@ onlineUi();
    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif!important;
   }
 
-  /* タイトル画面（スマホでもPCでも上下左右ど真ん中に配置） */
   #title.sa-ui-screen.on{
    position:fixed!important;
    inset:0!important;
@@ -3359,7 +3381,6 @@ onlineUi();
   }
   #saGiveupBtn:hover{filter:brightness(1.1);}
 
-  /* 戦闘画面：PCでもスマホ全画面でも上下左右ど真ん中に配置 */
   #battle.screen.on,
   #battle.sa-mobile-fs{
    position:fixed!important;
@@ -3390,7 +3411,6 @@ onlineUi();
   @media(max-width:820px){
    .sa-sq-tile{width:142px;height:142px;gap:10px;}
    .sa-sq-tile svg{width:56px;height:56px;}
-   /* スマホ版タイトル画面を上下左右の中央にまとめる */
    .sa-title-layout{
     height:auto!important;
     max-height:94dvh!important;
@@ -3862,43 +3882,10 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. オンライン対戦のHP100完全固定 ＆ 個性派CPU強化適用
+    7. オンライン対戦の初期HP100設定（ダメージ減少は妨げない）＆ 個性派CPU強化
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
- }
-
- function lockOnlineFighterHp100(fighter){
-  if(!fighter)return;
-  if(!fighter.__saHp100Locked){
-   fighter.__saHp100Locked=true;
-   let curHp=100;
-   Object.defineProperty(fighter,'maxHp',{
-    configurable:true,
-    enumerable:true,
-    get(){return isOnlineRuleActive()?100:(fighter.__saOrigMaxHp||100);},
-    set(v){
-     fighter.__saOrigMaxHp=v;
-     if(isOnlineRuleActive()&&curHp>100)curHp=100;
-    }
-   });
-   Object.defineProperty(fighter,'hp',{
-    configurable:true,
-    enumerable:true,
-    get(){return curHp;},
-    set(v){
-     const num=Number(v);
-     if(isOnlineRuleActive()){
-      // 初期化等で100を超える値が代入されたら即座に100に固定する（ダメージ減少はそのまま通す）
-      curHp=Number.isFinite(num)?Math.min(100,num):100;
-     }else{
-      curHp=Number.isFinite(num)?num:100;
-     }
-    }
-   });
-  }
-  fighter.maxHp=100;
-  fighter.hp=100;
  }
 
  function applyFighterLoadout(fighter,loadout,equalOnlineRule=true){
@@ -3922,19 +3909,9 @@ onlineUi();
   fighter.items=rebuilt;
   fighter.initialItems=rebuilt.map(i=>({...i}));
   if(equalOnlineRule){
-   lockOnlineFighterHp100(fighter);
+   fighter.maxHp=100;
+   fighter.hp=100;
   }
- }
-
- function syncHpBarsTo100(){
-  ['hpA','hpB'].forEach(id=>{
-   const el=getEl(id);
-   if(el&&el.style)el.style.width='100%';
-  });
-  ['hpAText','hpBText','hpValA','hpValB'].forEach(id=>{
-   const el=getEl(id);
-   if(el)el.textContent='100 / 100';
-  });
  }
 
  function enforceEqualOnlineBattleStats(){
@@ -3943,7 +3920,8 @@ onlineUi();
   const dObj=typeof defs!=='undefined'?defs:{};
   for(const f of [bObj.a,bObj.b]){
    if(!f)continue;
-   lockOnlineFighterHp100(f);
+   f.maxHp=100;
+   f.hp=100;
    for(const it of f.items||[]){
     const baseHp=dObj[it.type]?.hp||it.maxHp||24;
     it.hp=baseHp;
@@ -3951,10 +3929,8 @@ onlineUi();
    }
    f.initialItems=(f.items||[]).map(i=>({...i}));
   }
-  syncHpBarsTo100();
  }
 
- // 通常CPUバトルの相手を個性派＆武器多め構成にアップグレードする
  function upgradeCpuOpponentIfNeeded(){
   if(isOnlineRuleActive())return;
   const bObj=typeof battle!=='undefined'?battle:null;
@@ -3970,7 +3946,6 @@ onlineUi();
   eF.items=arch.items.map(it=>({...it}));
   eF.initialItems=arch.items.map(it=>({...it}));
 
-  // CPUのHPも少し手応えのある値に底上げ
   const targetCpuHp=Math.max(Number(eF.maxHp)||120,135);
   eF.maxHp=targetCpuHp;
   eF.hp=targetCpuHp;
@@ -3990,11 +3965,10 @@ onlineUi();
 
  function flushPendingCustomMatch(){
   if(!pendingCustomMatch){
-   if(isOnlineRuleActive())enforceEqualOnlineBattleStats();
-   else upgradeCpuOpponentIfNeeded();
+   if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
    return;
   }
-  const {myLoadout,oppLoadout,isRankedAsync,chosenStage}=pendingCustomMatch;
+  const {myLoadout,oppLoadout,isRankedAsync,chosenStageName}=pendingCustomMatch;
   const bObj=typeof battle!=='undefined'?battle:null;
   const pF=bObj?.a||livePlayerFighter;
   const eF=bObj?.b||liveEnemyFighter;
@@ -4009,14 +3983,14 @@ onlineUi();
    labels[0].textContent=prof.name;
    labels[labels.length-1].textContent=oppLoadout.name||currentOpponentProfile.name;
   }
-  const stName=(typeof stages!=='undefined'&&stages?.[chosenStage]?.name)||chosenStage||'';
   const logEl=getEl('battlelog');
   if(logEl){
    logEl.textContent=isRankedAsync
-    ?`オンライン対戦 vs ${oppLoadout.name} (${oppLoadout.rp||970} RP) ／ HP100固定 ／ ステージ：${stName}`
+    ?`オンライン対戦 vs ${oppLoadout.name} (${oppLoadout.rp||970} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
     :`CPUバトル vs ${oppLoadout.name}`;
   }
 
+  // 両ファイターに1回適用し終えたらクリア（以降はダメージ計算を邪魔しない）
   if(pF&&eF&&pF!==eF){
    pendingCustomMatch=null;
   }
@@ -4124,7 +4098,6 @@ onlineUi();
  function registerCapturedFighter(obj){
   if(!obj||typeof obj!=='object'||!Array.isArray(obj.items))return;
   attachBreakablePlatformLogic(obj);
-  if(isOnlineRuleActive())lockOnlineFighterHp100(obj);
   if(!capturedFighters.includes(obj)){
    capturedFighters.push(obj);
    if(capturedFighters.length>2)capturedFighters=capturedFighters.slice(-2);
@@ -4137,7 +4110,8 @@ onlineUi();
    }else{
     livePlayerFighter=f0;liveEnemyFighter=f1;
    }
-   flushPendingCustomMatch();
+   if(pendingCustomMatch)flushPendingCustomMatch();
+   else if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
   }else{
    livePlayerFighter=obj;
   }
@@ -4395,12 +4369,6 @@ onlineUi();
         if(!getEl('battle')?.classList.contains('on')){
          if(activeTerrainPlatforms.size)resetBreakablePlatforms();
          return;
-        }
-
-        // 戦闘開始直後はオンラインHP100固定＆CPU強化を確実に同期
-        if(performance.now()-battleStartedAt<650){
-         if(isOnlineRuleActive())enforceEqualOnlineBattleStats();
-         else upgradeCpuOpponentIfNeeded();
         }
 
         const c=canvasRef.getContext('2d');
@@ -4720,7 +4688,6 @@ onlineUi();
    hideAllCustomOverlays();
    origGo.apply(this,arguments);
 
-   // 戦闘中だけ全画面にし、戦闘が終わったら自動で全画面解除する
    if(targetId==='battle'){
     lastMatchRateResult=null;
     battleStartedAt=performance.now();
@@ -5230,7 +5197,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    11. オンライン対戦の開始（ランダムステージ抽選 ＋ HP100固定 ＋ 武器耐久同一）
+    11. オンライン対戦の開始（ランダムステージ抽選 ＋ 初期HP100 ＋ 武器耐久同一）
     -------------------------------------------------------------------------- */
  function ensureBattleGiveupBar(){
   const battleEl=getEl('battle');
@@ -5271,31 +5238,36 @@ onlineUi();
   const opp=opponentData||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
   const oppRawItems=Array.isArray(opp.items)?opp.items:[];
 
-  const randomStage=pickRandomStage();
-  if(typeof stageKey!=='undefined')stageKey=randomStage;
-
   currentOpponentProfile={
    name:opp.name||pickRandomObjectName(),
    rp:opp.rp||970
   };
 
-  pendingCustomMatch={
-   myLoadout:{color:saveData.color,orn:saveData.orn,items:myRawItems},
-   oppLoadout:{name:currentOpponentProfile.name,rp:currentOpponentProfile.rp,color:opp.color||'#ffffff',orn:opp.orn||'star',items:oppRawItems},
-   isRankedAsync:true,
-   chosenStage:randomStage
-  };
-  activeAsyncMatch={settled:false,oppName:currentOpponentProfile.name};
-
   ensureBattleGiveupBar();
   hideAllCustomOverlays();
 
+  // 1. モード画面を開いてシングルモードを選択し、#stageGrid を生成させる
   fireNativeElement(nativeRegistry.battleBtn);
   const singleModeBtn=document.querySelector('#modes [data-mode="single"]');
   if(singleModeBtn)fireNativeElement(singleModeBtn);
 
-  const pickedStageBtn=document.querySelector(`#stageGrid [data-stage="${randomStage}"]`);
-  if(pickedStageBtn)fireNativeElement(pickedStageBtn);
+  // 2. 生成された #stageGrid のボタン一覧からランダムに1つ抽選してクリックする
+  const pickedStage=pickRandomStageFromGrid();
+  if(pickedStage.key&&typeof stageKey!=='undefined'){
+   stageKey=pickedStage.key;
+  }
+
+  pendingCustomMatch={
+   myLoadout:{color:saveData.color,orn:saveData.orn,items:myRawItems},
+   oppLoadout:{name:currentOpponentProfile.name,rp:currentOpponentProfile.rp,color:opp.color||'#ffffff',orn:opp.orn||'star',items:oppRawItems},
+   isRankedAsync:true,
+   chosenStageName:pickedStage.name||pickedStage.key
+  };
+  activeAsyncMatch={settled:false,oppName:currentOpponentProfile.name};
+
+  if(pickedStage.btn){
+   fireNativeElement(pickedStage.btn);
+  }
 
   const toOppBtn=getEl('toOpp');
   if(toOppBtn)fireNativeElement(toOppBtn);
@@ -5304,7 +5276,6 @@ onlineUi();
   flushPendingCustomMatch();
   setTimeout(flushPendingCustomMatch,60);
   setTimeout(flushPendingCustomMatch,180);
-  setTimeout(flushPendingCustomMatch,360);
  }
 
  // リザルト画面遷移時に「次へ」ボタンだけにする＆自動全画面解除の保険監視
