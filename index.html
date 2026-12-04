@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 勝敗レート修正 × 実順位表記 × 3回で壊れる足場 × 自キャラ赤矢印版
+   SLEEP ARENA × ランキングRP修正 × 攻撃特化CPU強化 × ランダムRP増減 × ヒビ記憶足場版
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV30Applied)return;
- window.__saFullPatchV30Applied=true;
+ if(window.__saFullPatchV31Applied)return;
+ window.__saFullPatchV31Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2614,7 +2614,7 @@ onlineUi();
  let rateModalTimer=null;
  let readyBannerUntil=0;
  let battleStartedAt=0;
- let currentOpponentProfile={name:pickRandomObjectName(),rp:970};
+ let currentOpponentProfile={name:pickRandomObjectName(),rp:990};
  let optionsOpenedFromTitle=false;
 
  // ライブファイター捕捉＆対戦状態
@@ -2700,6 +2700,7 @@ onlineUi();
  const PROFILE_STORAGE_KEY='sa_arena_rank_profile_v1';
  const ASYNC_GHOSTS_KEY='sa_arena_async_ghosts_v1';
  const DEVICE_UID_KEY='sa_arena_device_uid_v1';
+ const CPU_RP_STATE_KEY='sa_arena_cpu_rp_state_v1';
 
  function getDeviceUid(){
   try{
@@ -2720,15 +2721,25 @@ onlineUi();
    const raw=localStorage.getItem(PROFILE_STORAGE_KEY);
    if(raw){
     const parsed=JSON.parse(raw);
-    if(parsed&&typeof parsed==='object')prof={...prof,...parsed};
+    if(parsed&&typeof parsed==='object'){
+     prof={...prof,...parsed};
+    }
    }
   }catch(_){}
+  const safeRp=Number(prof.rp);
+  prof.rp=Number.isFinite(safeRp)?Math.max(0,Math.round(safeRp)):985;
+  prof.name=String(prof.name||'').trim()||'プレイヤー';
   return prof;
  }
 
  function savePlayerProfile(prof){
   try{
-   localStorage.setItem(PROFILE_STORAGE_KEY,JSON.stringify(prof));
+   const clean={
+    ...prof,
+    name:String(prof.name||'').trim()||'プレイヤー',
+    rp:Math.max(0,Math.round(Number(prof.rp)||0))
+   };
+   localStorage.setItem(PROFILE_STORAGE_KEY,JSON.stringify(clean));
   }catch(_){}
  }
 
@@ -3697,7 +3708,7 @@ onlineUi();
   try{
    for(let i=0;i<localStorage.length;i++){
     const k=localStorage.key(i);
-    if(!k||k===PROFILE_STORAGE_KEY||k===ASYNC_GHOSTS_KEY||k===DEVICE_UID_KEY)continue;
+    if(!k||k===PROFILE_STORAGE_KEY||k===ASYNC_GHOSTS_KEY||k===DEVICE_UID_KEY||k===CPU_RP_STATE_KEY)continue;
     const raw=localStorage.getItem(k);
     if(!raw||raw[0]!=='{')continue;
     const obj=JSON.parse(raw);
@@ -3744,7 +3755,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    6. 個性豊かな強化CPUアーキタイプ＆非同期対戦相手データ＋実順位算出
+    6. 攻撃特化など多彩な強豪CPUアーキタイプ（全10種）＋ 実順位・RP管理
     -------------------------------------------------------------------------- */
  function resolveValidWeaponType(preferred){
   const dObj=typeof defs==='object'&&defs?defs:{};
@@ -3758,85 +3769,152 @@ onlineUi();
 
  const CPU_ARCHETYPES=[
   {
-   id:'fortress',title:'鉄壁要塞',name:'ビニール傘',rp:1020,color:'#8bd0fa',orn:'diamond',
+   id:'berserker',title:'極限攻撃特化',name:'ホッチキス',rp:1095,color:'#ff7b8a',orn:'flame',
+   aggression:1.35,
+   items:[
+    {id:1,type:'blade',parent:'body',x:62,y:-34,angle:-26},
+    {id:2,type:'sword',parent:'body',x:66,y:-12,angle:-8},
+    {id:3,type:'hammer',parent:'body',x:64,y:12,angle:8},
+    {id:4,type:'blade',parent:'body',x:62,y:34,angle:26},
+    {id:5,type:'sword',parent:'body',x:44,y:-48,angle:-48},
+    {id:6,type:'sword',parent:'body',x:44,y:48,angle:48}
+   ]
+  },
+  {
+   id:'spearhead',title:'突撃ドリラー',name:'消しゴム',rp:1080,color:'#ffd466',orn:'star',
+   aggression:1.30,
+   items:[
+    {id:1,type:'connector',parent:'body',x:52,y:0,angle:0},
+    {id:2,type:'sword',parent:1,x:46,y:-12,angle:-6},
+    {id:3,type:'blade',parent:1,x:50,y:0,angle:0},
+    {id:4,type:'sword',parent:1,x:46,y:12,angle:6},
+    {id:5,type:'blade',parent:'body',x:56,y:-32,angle:-22},
+    {id:6,type:'blade',parent:'body',x:56,y:32,angle:22}
+   ]
+  },
+  {
+   id:'fortress',title:'超重装甲要塞',name:'ビニール傘',rp:1025,color:'#8bd0fa',orn:'diamond',
+   aggression:1.05,
    items:[
     {id:1,type:'shield',parent:'body',x:62,y:-24,angle:-12},
     {id:2,type:'shield',parent:'body',x:62,y:22,angle:12},
-    {id:3,type:'hammer',parent:'body',x:54,y:-44,angle:-32},
-    {id:4,type:'sword',parent:'body',x:54,y:42,angle:30},
+    {id:3,type:'hammer',parent:'body',x:56,y:-44,angle:-30},
+    {id:4,type:'sword',parent:'body',x:56,y:42,angle:28},
     {id:5,type:'weight',parent:'body',x:-56,y:18,angle:160}
    ]
   },
   {
-   id:'assassin',title:'双剣連撃',name:'折りたたみ傘',rp:1045,color:'#ff9ec4',orn:'star',
+   id:'assassin',title:'高速連撃',name:'折りたたみ傘',rp:1050,color:'#ff9ec4',orn:'star',
+   aggression:1.28,
    items:[
-    {id:1,type:'blade',parent:'body',x:60,y:-28,angle:-22},
-    {id:2,type:'blade',parent:'body',x:62,y:0,angle:0},
-    {id:3,type:'blade',parent:'body',x:60,y:28,angle:22},
-    {id:4,type:'sword',parent:'body',x:-56,y:-24,angle:155},
-    {id:5,type:'sword',parent:'body',x:-56,y:24,angle:-155}
+    {id:1,type:'blade',parent:'body',x:62,y:-30,angle:-24},
+    {id:2,type:'blade',parent:'body',x:65,y:-8,angle:-5},
+    {id:3,type:'blade',parent:'body',x:65,y:8,angle:5},
+    {id:4,type:'blade',parent:'body',x:62,y:30,angle:24},
+    {id:5,type:'sword',parent:'body',x:-56,y:-24,angle:155},
+    {id:6,type:'sword',parent:'body',x:-56,y:24,angle:-155}
    ]
   },
   {
-   id:'lancer',title:'超長槍',name:'三角定規',rp:1060,color:'#ffe07d',orn:'flame',
+   id:'lancer',title:'超長距離槍',name:'三角定規',rp:1065,color:'#ffe07d',orn:'flame',
+   aggression:1.22,
    items:[
     {id:1,type:'connector',parent:'body',x:54,y:-10,angle:-5},
     {id:2,type:'connector',parent:1,x:42,y:0,angle:0},
-    {id:3,type:'sword',parent:2,x:44,y:-10,angle:-8},
-    {id:4,type:'sword',parent:2,x:44,y:10,angle:8},
-    {id:5,type:'shield',parent:'body',x:58,y:24,angle:14},
+    {id:3,type:'sword',parent:2,x:46,y:-12,angle:-8},
+    {id:4,type:'sword',parent:2,x:46,y:12,angle:8},
+    {id:5,type:'blade',parent:'body',x:58,y:26,angle:16},
     {id:6,type:'weight',parent:'body',x:-58,y:12,angle:170}
    ]
   },
   {
-   id:'crusher',title:'重撃粉砕',name:'目覚まし時計',rp:1085,color:'#a3e6b6',orn:'sun',
+   id:'crusher',title:'重撃粉砕',name:'目覚まし時計',rp:1090,color:'#a3e6b6',orn:'sun',
+   aggression:1.25,
    items:[
-    {id:1,type:'hammer',parent:'body',x:62,y:-24,angle:-18},
-    {id:2,type:'hammer',parent:'body',x:62,y:22,angle:18},
-    {id:3,type:'weight',parent:'body',x:44,y:-48,angle:-42},
+    {id:1,type:'hammer',parent:'body',x:64,y:-24,angle:-18},
+    {id:2,type:'hammer',parent:'body',x:64,y:22,angle:18},
+    {id:3,type:'hammer',parent:'body',x:48,y:-46,angle:-40},
     {id:4,type:'weight',parent:'body',x:-58,y:20,angle:155},
-    {id:5,type:'shield',parent:'body',x:64,y:0,angle:0}
+    {id:5,type:'blade',parent:'body',x:64,y:0,angle:0}
    ]
   },
   {
-   id:'gunner',title:'弾幕砲撃',name:'マグカップ',rp:995,color:'#ffb6ce',orn:'moon',
+   id:'gunner',title:'弾幕砲撃',name:'マグカップ',rp:1005,color:'#ffb6ce',orn:'moon',
+   aggression:1.15,
    items:[
-    {id:1,type:'gun',parent:'body',x:60,y:-30,angle:-14},
+    {id:1,type:'gun',parent:'body',x:60,y:-32,angle:-14},
     {id:2,type:'gun',parent:'body',x:64,y:0,angle:0},
-    {id:3,type:'gun',parent:'body',x:60,y:30,angle:14},
-    {id:4,type:'shield',parent:'body',x:56,y:-14,angle:-4},
-    {id:5,type:'shield',parent:'body',x:56,y:14,angle:4}
+    {id:3,type:'gun',parent:'body',x:60,y:32,angle:14},
+    {id:4,type:'blade',parent:'body',x:58,y:-16,angle:-6},
+    {id:5,type:'blade',parent:'body',x:58,y:16,angle:6}
    ]
   },
   {
-   id:'hedgehog',title:'全方位武装',name:'洗濯バサミ',rp:1030,color:'#c4b5fd',orn:'cloud',
+   id:'hedgehog',title:'全方位針山',name:'洗濯バサミ',rp:1035,color:'#c4b5fd',orn:'cloud',
+   aggression:1.20,
    items:[
-    {id:1,type:'sword',parent:'body',x:62,y:-24,angle:-18},
-    {id:2,type:'sword',parent:'body',x:62,y:24,angle:18},
-    {id:3,type:'blade',parent:'body',x:12,y:-58,angle:-75},
-    {id:4,type:'blade',parent:'body',x:12,y:58,angle:75},
+    {id:1,type:'sword',parent:'body',x:64,y:-22,angle:-16},
+    {id:2,type:'sword',parent:'body',x:64,y:22,angle:16},
+    {id:3,type:'blade',parent:'body',x:12,y:-60,angle:-75},
+    {id:4,type:'blade',parent:'body',x:12,y:60,angle:75},
     {id:5,type:'sword',parent:'body',x:-60,y:-20,angle:160},
     {id:6,type:'sword',parent:'body',x:-60,y:20,angle:-160}
    ]
   },
   {
-   id:'pendulum',title:'振り子鉄球',name:'やかん',rp:1070,color:'#93c5fd',orn:'heart',
+   id:'pendulum',title:'回転鉄球',name:'やかん',rp:1075,color:'#93c5fd',orn:'heart',
+   aggression:1.26,
    items:[
     {id:1,type:'connector',parent:'body',x:50,y:-26,angle:-28},
-    {id:2,type:'weight',parent:1,x:42,y:0,angle:0},
+    {id:2,type:'weight',parent:1,x:44,y:0,angle:0},
     {id:3,type:'connector',parent:'body',x:50,y:26,angle:28},
-    {id:4,type:'weight',parent:3,x:42,y:0,angle:0},
-    {id:5,type:'blade',parent:'body',x:62,y:0,angle:0}
+    {id:4,type:'weight',parent:3,x:44,y:0,angle:0},
+    {id:5,type:'blade',parent:'body',x:64,y:0,angle:0},
+    {id:6,type:'sword',parent:'body',x:56,y:-44,angle:-42}
+   ]
+  },
+  {
+   id:'paladin',title:'攻守一体強豪',name:'懐中電灯',rp:1040,color:'#6ee7b7',orn:'leaf',
+   aggression:1.20,
+   items:[
+    {id:1,type:'shield',parent:'body',x:60,y:18,angle:10},
+    {id:2,type:'sword',parent:'body',x:64,y:-14,angle:-10},
+    {id:3,type:'blade',parent:'body',x:58,y:-36,angle:-28},
+    {id:4,type:'hammer',parent:'body',x:54,y:38,angle:30},
+    {id:5,type:'sword',parent:'body',x:-56,y:0,angle:180}
    ]
   }
  ];
 
+ function loadCpuRpOverrides(){
+  try{
+   const raw=localStorage.getItem(CPU_RP_STATE_KEY);
+   const obj=raw?JSON.parse(raw):{};
+   return (obj&&typeof obj==='object')?obj:{};
+  }catch(_){return {};}
+ }
+
+ function fluctuateNpcRatings(){
+  const cur=loadCpuRpOverrides();
+  for(const arch of CPU_ARCHETYPES){
+   const base=Number.isFinite(Number(cur[arch.id]))?Number(cur[arch.id]):arch.rp;
+   const shift=Math.floor(Math.random()*25)-12; // -12 〜 +12 ランダム変動
+   cur[arch.id]=Math.max(820,Math.min(1350,base+shift));
+  }
+  try{localStorage.setItem(CPU_RP_STATE_KEY,JSON.stringify(cur));}catch(_){}
+ }
+
+ function getArchetypeCurrentRp(arch){
+  const cur=loadCpuRpOverrides();
+  return Number.isFinite(Number(cur[arch.id]))?Number(cur[arch.id]):arch.rp;
+ }
+
  function buildNormalizedArchetype(arch,boostDurability=false){
   const dObj=typeof defs==='object'&&defs?defs:{};
-  const mult=boostDurability?1.25:1.0;
+  const mult=boostDurability?1.45:1.22;
   const items=(arch.items||[]).map((it,idx)=>{
    const wType=resolveValidWeaponType(it.type);
-   const baseHp=Math.round((dObj[wType]?.hp||24)*mult);
+   const baseHp=Math.round((dObj[wType]?.hp||26)*mult);
    return {
     ...it,
     id:it.id||(idx+1),
@@ -3850,7 +3928,8 @@ onlineUi();
    uid:'arch_'+arch.id,
    title:arch.title,
    name:arch.name,
-   rp:arch.rp,
+   aggression:arch.aggression||1.2,
+   rp:getArchetypeCurrentRp(arch),
    color:arch.color,
    orn:arch.orn,
    items
@@ -3863,7 +3942,6 @@ onlineUi();
    const raw=localStorage.getItem(ASYNC_GHOSTS_KEY);
    const arr=raw?JSON.parse(raw):[];
    if(!Array.isArray(arr))return [];
-   // 自分自身の過去ゴーストや未設定名のエントリを除外してクリーンにする
    return arr.filter(x=>{
     if(!x||typeof x!=='object')return false;
     if(x.deviceUid===myUid)return false;
@@ -3899,10 +3977,11 @@ onlineUi();
   return entry;
  }
 
- // 実際のランキング表と完全一致する順位計算（#1, #2, #3...）
+ // 実際のランキング表と完全一致する順位計算（nullを引数に渡しても絶対に0にならないよう厳密チェック）
  function getRankedLeaderboard(overrideSelfRp=null){
   const prof=loadPlayerProfile();
-  const selfRp=Number.isFinite(Number(overrideSelfRp))?Number(overrideSelfRp):prof.rp;
+  const hasOverride=(overrideSelfRp!==null&&overrideSelfRp!==undefined&&overrideSelfRp!==''&&Number.isFinite(Number(overrideSelfRp)));
+  const selfRp=hasOverride?Math.max(0,Math.round(Number(overrideSelfRp))):prof.rp;
   const others=loadSavedAsyncOpponents();
   const usedNames=new Set([prof.name]);
 
@@ -3914,13 +3993,13 @@ onlineUi();
    const nm=String(o.name||'').trim();
    if(!nm||nm==='プレイヤー'||usedNames.has(nm))continue;
    usedNames.add(nm);
-   rows.push({name:nm,rawName:nm,rp:Number(o.rp)||960,isSelf:false});
+   rows.push({name:nm,rawName:nm,rp:Math.max(0,Math.round(Number(o.rp)||960)),isSelf:false});
   }
 
   for(const arch of CPU_ARCHETYPES){
    if(usedNames.has(arch.name))continue;
    usedNames.add(arch.name);
-   rows.push({name:arch.name,rawName:arch.name,rp:arch.rp,isSelf:false});
+   rows.push({name:`${arch.name}（${arch.title}）`,rawName:arch.name,rp:getArchetypeCurrentRp(arch),isSelf:false});
   }
 
   rows.sort((a,b)=>(b.rp-a.rp)||(a.isSelf?-1:(b.isSelf?1:0)));
@@ -3934,7 +4013,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. オンライン対戦のHP上限100完全固定（開始後上書き防止＋ダメージ正常減少）
+    7. オンライン対戦HP100固定 ＋ 強豪CPUステータス＆戦闘AIアシスト
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
@@ -3997,7 +4076,7 @@ onlineUi();
   const dObj=typeof defs!=='undefined'?defs:{};
   const rebuilt=rawList.map((it,idx)=>{
    const wType=resolveValidWeaponType(it.type);
-   const baseHp=dObj[wType]?.hp||Number(it.maxHp)||Number(it.hp)||24;
+   const baseHp=Number(it.maxHp)||Number(it.hp)||dObj[wType]?.hp||28;
    return {
     ...it,
     id:it.id||(idx+1),
@@ -4009,6 +4088,7 @@ onlineUi();
   });
   fighter.items=rebuilt;
   fighter.initialItems=rebuilt.map(i=>({...i}));
+  fighter.__saAggression=Number(loadout.aggression)||1.2;
   if(equalOnlineRule){
    installOnlineHpCapOnFighter(fighter);
   }
@@ -4017,16 +4097,9 @@ onlineUi();
  function enforceEqualOnlineBattleStats(){
   const bObj=typeof battle!=='undefined'?battle:null;
   if(!isOnlineRuleActive())return;
-  const dObj=typeof defs!=='undefined'?defs:{};
   const targets=[bObj?.a,bObj?.b,livePlayerFighter,liveEnemyFighter].filter(Boolean);
   for(const f of targets){
    installOnlineHpCapOnFighter(f);
-   for(const it of f.items||[]){
-    const baseHp=dObj[it.type]?.hp||it.maxHp||24;
-    it.hp=baseHp;
-    it.maxHp=baseHp;
-   }
-   f.initialItems=(f.items||[]).map(i=>({...i}));
   }
  }
 
@@ -4044,8 +4117,9 @@ onlineUi();
   eF.orn=arch.orn;
   eF.items=arch.items.map(it=>({...it}));
   eF.initialItems=arch.items.map(it=>({...it}));
+  eF.__saAggression=arch.aggression||1.25;
 
-  const targetCpuHp=Math.max(Number(eF.maxHp)||120,135);
+  const targetCpuHp=Math.max(Number(eF.maxHp)||140,165);
   eF.maxHp=targetCpuHp;
   eF.hp=targetCpuHp;
 
@@ -4058,7 +4132,59 @@ onlineUi();
   }
   const logEl=getEl('battlelog');
   if(logEl){
-   logEl.textContent=`CPUバトル vs ${cpuLabel}（装備${arch.items.length}個）`;
+   logEl.textContent=`CPUバトル vs ${cpuLabel}（装備${arch.items.length}個・強化AI）`;
+  }
+ }
+
+ // CPU（敵キャラ）のAI行動アシスト：積極的な接近・ジャンプ追撃・武器クールダウン短縮
+ function stepSmartCpuCombatAssist(){
+  const bObj=typeof battle!=='undefined'?battle:null;
+  const pF=bObj?.a||livePlayerFighter;
+  const eF=bObj?.b||liveEnemyFighter;
+  if(!pF||!eF||pF===eF)return;
+  if(Number(pF.hp)<=0||Number(eF.hp)<=0)return;
+  if(performance.now()-battleStartedAt<950)return;
+
+  const aggr=Number(eF.__saAggression)||1.22;
+
+  // 1. 敵武器のクールダウンを少し早く回して攻撃手数を増やす
+  if(Array.isArray(eF.items)){
+   for(const it of eF.items){
+    if(it&&typeof it.cool==='number'&&it.cool>0){
+     it.cool=Math.max(0,it.cool-0.35*aggr);
+    }
+   }
+  }
+
+  // 2. 距離が離れすぎている・停滞している場合に積極接近＆段差ジャンプ
+  if(typeof pF.x==='number'&&typeof eF.x==='number'){
+   const dx=pF.x-eF.x;
+   const dy=(Number(pF.y)||0)-(Number(eF.y)||0);
+   const dist=Math.abs(dx);
+   const dir=dx>=0?1:-1;
+
+   if(typeof eF.facing==='number'&&dist>35){
+    eF.facing=dir;
+   }
+
+   if(typeof eF.vx==='number'){
+    const curSpeed=Math.abs(eF.vx);
+    // 理想の交戦距離（95〜145px）まで素早く詰める
+    if(dist>135&&curSpeed<190*aggr){
+     eF.vx+=dir*(9.5*aggr);
+    }else if(dist>75&&dist<=135&&curSpeed<120){
+     eF.vx+=dir*(5.0*aggr);
+    }
+   }
+
+   // プレイヤーが高台にいる時や、近距離の揺さぶりでジャンプを使う
+   if(typeof eF.vy==='number'&&Math.abs(eF.vy)<4){
+    if(dy<-48&&Math.random()<0.055*aggr){
+     eF.vy=-390;
+    }else if(dist<165&&Math.random()<0.018*aggr){
+     eF.vy=-330;
+    }
+   }
   }
  }
 
@@ -4092,7 +4218,7 @@ onlineUi();
   const logEl=getEl('battlelog');
   if(logEl){
    logEl.textContent=isRankedAsync
-    ?`オンライン対戦 vs ${oppLoadout.name} (${oppLoadout.rp||970} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
+    ?`オンライン対戦 vs ${oppLoadout.name} (${oppLoadout.rp||990} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
     :`CPUバトル vs ${oppLoadout.name}`;
   }
 
@@ -4102,13 +4228,53 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    8. 乗った回数でヒビが入り合計3回乗ったら壊れる足場システム（5秒後復活）
+    8. 一度乗ったら離れた後もヒビを記憶し、合計3回乗ったら壊れる足場システム
     -------------------------------------------------------------------------- */
  const PLATFORM_MAX_HITS=3;
  const PLATFORM_RESPAWN_MS=5000;
+ const platformStateStore=new Map(); // キー: stage_x_origY_w -> 永続状態
  let trackedStagePlatforms=[];
  let platformDebris=[];
  let lastWorldTransform=null;
+
+ function getCurrentStageId(){
+  return (typeof stageKey==='string'&&stageKey)?stageKey:'default';
+ }
+
+ function getPlatformPersistKey(p){
+  const origY=Number.isFinite(p.__saOrigY)?p.__saOrigY:p.y;
+  return `${getCurrentStageId()}_${Math.round(p.x)}_${Math.round(origY)}_${Math.round(p.w)}`;
+ }
+
+ function getOrCreatePlatformState(p){
+  if(!Number.isFinite(p.__saOrigY)&&p.y>-5000){
+   p.__saOrigY=p.y;
+  }
+  const key=getPlatformPersistKey(p);
+  let st=platformStateStore.get(key);
+  if(!st){
+   st={
+    origY:Number.isFinite(p.__saOrigY)?p.__saOrigY:p.y,
+    hits:0,
+    broken:false,
+    brokenAt:0,
+    justRespawnedAt:0,
+    lastStepAt:0,
+    riders:new WeakSet()
+   };
+   platformStateStore.set(key,st);
+  }
+  // 永続状態を足場オブジェクトへ同期（オブジェクトが再生成されてもヒビ数を引き継ぐ）
+  p.__saOrigY=st.origY;
+  p.__saHits=st.hits;
+  p.__saBroken=st.broken;
+  p.__saBrokenAt=st.brokenAt;
+  p.__saJustRespawnedAt=st.justRespawnedAt;
+  if(st.broken){
+   p.y=-9999;
+  }
+  return st;
+ }
 
  function resetBreakablePlatforms(){
   for(const p of trackedStagePlatforms){
@@ -4120,9 +4286,8 @@ onlineUi();
    p.__saBroken=false;
    p.__saBrokenAt=0;
    p.__saJustRespawnedAt=0;
-   p.__saLastStepAt=0;
-   p.__saRiders=new WeakSet();
   }
+  platformStateStore.clear();
   trackedStagePlatforms=[];
   platformDebris=[];
   lastWorldTransform=null;
@@ -4139,14 +4304,13 @@ onlineUi();
    if(!Array.isArray(val))continue;
    for(const item of val){
     if(item&&typeof item==='object'&&typeof item.x==='number'&&typeof item.y==='number'&&typeof item.w==='number'){
-     // 一番下のメイン地面（y >= 335 かつ幅広）以外の空中足場を対象にする
-     const isMainFloor=(item.y>=335&&item.w>=500);
-     if(!isMainFloor&&!trackedStagePlatforms.includes(item)){
-      if(!Number.isFinite(item.__saOrigY))item.__saOrigY=item.y;
-      item.__saHits=item.__saHits||0;
-      item.__saBroken=!!item.__saBroken;
-      item.__saRiders=item.__saRiders||new WeakSet();
-      trackedStagePlatforms.push(item);
+     const checkY=Number.isFinite(item.__saOrigY)?item.__saOrigY:item.y;
+     const isMainFloor=(checkY>=335&&item.w>=500);
+     if(!isMainFloor){
+      getOrCreatePlatformState(item);
+      if(!trackedStagePlatforms.includes(item)){
+       trackedStagePlatforms.push(item);
+      }
      }
     }
    }
@@ -4177,69 +4341,83 @@ onlineUi();
   // 1. 壊れた足場の復活チェック
   for(const p of trackedStagePlatforms){
    if(!p)continue;
-   if(p.__saBroken){
-    if(p.y>-5000){
-     p.__saOrigY=p.y;
-     p.y=-9999;
-    }
-    if(now-p.__saBrokenAt>=PLATFORM_RESPAWN_MS){
-     p.y=Number.isFinite(p.__saOrigY)?p.__saOrigY:220;
+   const st=getOrCreatePlatformState(p);
+   if(st.broken){
+    p.y=-9999;
+    if(now-st.brokenAt>=PLATFORM_RESPAWN_MS){
+     st.broken=false;
+     st.hits=0;
+     st.riders=new WeakSet();
+     st.justRespawnedAt=now;
+
+     p.y=st.origY;
      p.__saBroken=false;
      p.__saHits=0;
-     p.__saRiders=new WeakSet();
      p.__saJustRespawnedAt=now;
+
      spawnPlatformDebrisWorld(p.x,p.y,p.w,p.h||14,true);
      playSfx('respawn');
     }
    }
   }
 
-  // 2. 各ファイターの足元判定（空中にいた状態から足場へ着地するたびに1カウント）
+  // 2. 各ファイターの着地・離脱判定（ヒステリシス付きで「1回乗ったら記憶」を保証）
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
 
   for(const f of fighters){
    if(typeof f.x!=='number'||typeof f.y!=='number')continue;
-   // キャラ中心から足元までの距離（約48〜54px）
    const footY=f.y+50;
    const vy=Number(f.vy)||0;
 
    for(const p of trackedStagePlatforms){
-    if(!p||p.__saBroken)continue;
-    if(!p.__saRiders)p.__saRiders=new WeakSet();
+    if(!p)continue;
+    const st=getOrCreatePlatformState(p);
+    if(st.broken)continue;
 
-    const onX=(f.x>=p.x-20&&f.x<=p.x+p.w+20);
-    const onTop=(onX&&Math.abs(footY-p.y)<=14&&vy>=-25);
-    const wasOn=p.__saRiders.has(f);
+    const wasOn=st.riders.has(f);
+    const onX=(f.x>=p.x-22&&f.x<=p.x+p.w+22);
 
-    if(onTop&&!wasOn){
-     p.__saRiders.add(f);
-     if(!p.__saLastStepAt||now-p.__saLastStepAt>320){
-      p.__saLastStepAt=now;
-      p.__saHits=(p.__saHits||0)+1;
+    if(!wasOn){
+     // 新たに足場へ着地した瞬間を検出
+     const landed=(onX&&footY>=p.y-12&&footY<=p.y+15&&vy>=-35);
+     if(landed){
+      st.riders.add(f);
+      if(!st.lastStepAt||now-st.lastStepAt>280){
+       st.lastStepAt=now;
+       st.hits=(st.hits||0)+1;
+       p.__saHits=st.hits;
 
-      if(p.__saHits>=PLATFORM_MAX_HITS){
-       // 3回目で崩壊！
-       p.__saBroken=true;
-       p.__saBrokenAt=now;
-       p.__saHits=0;
-       p.__saRiders=new WeakSet();
-       if(!Number.isFinite(p.__saOrigY)||p.y>-5000)p.__saOrigY=p.y;
-       spawnPlatformDebrisWorld(p.x,p.__saOrigY,p.w,p.h||14,false);
-       p.y=-9999;
-       if(f.onPlatform===p)f.onPlatform=null;
-       f.y+=6;
-       if(typeof f.vy==='number')f.vy=Math.max(f.vy,95);
-       playSfx('break');
-      }else{
-       // 1回目・2回目はヒビが入る
-       spawnPlatformDebrisWorld(p.x,p.y,p.w,4,false);
-       playSfx('crack');
+       if(st.hits>=PLATFORM_MAX_HITS){
+        // 3回目で崩壊！
+        st.broken=true;
+        st.brokenAt=now;
+        st.hits=0;
+        st.riders=new WeakSet();
+
+        p.__saBroken=true;
+        p.__saBrokenAt=now;
+        p.__saHits=0;
+
+        spawnPlatformDebrisWorld(p.x,st.origY,p.w,p.h||14,false);
+        p.y=-9999;
+        if(f.onPlatform===p)f.onPlatform=null;
+        f.y+=6;
+        if(typeof f.vy==='number')f.vy=Math.max(f.vy,100);
+        playSfx('break');
+       }else{
+        // 1回目・2回目はヒビが入って記憶される
+        spawnPlatformDebrisWorld(p.x,p.y,p.w,4,false);
+        playSfx('crack');
+       }
       }
      }
-    }else if(!onTop&&wasOn){
-     // 足場から離れたらリセット（次に乗ったときまた1カウントされる）
-     p.__saRiders.delete(f);
+    }else{
+     // 足場から完全に離れた時だけ riders から外す（微振動では外れない）
+     const leftPlatform=(!onX)||(footY<p.y-24)||(footY>p.y+26);
+     if(leftPlatform){
+      st.riders.delete(f);
+     }
     }
    }
   }
@@ -4256,7 +4434,6 @@ onlineUi();
   }
   if(capturedFighters.length>=2){
    const [f0,f1]=capturedFighters;
-   // 初回捕捉時に「どちらがプレイヤーか（初期左側スポーン）」を固定する
    if(typeof f0.__saIsPlayer!=='boolean'||typeof f1.__saIsPlayer!=='boolean'){
     const bObj=typeof battle!=='undefined'?battle:null;
     if(bObj?.a&&bObj?.b){
@@ -4315,11 +4492,12 @@ onlineUi();
 
   for(const p of trackedStagePlatforms){
    if(!p)continue;
-   const drawY=p.__saBroken?(Number.isFinite(p.__saOrigY)?p.__saOrigY:220):p.y;
+   const st=getOrCreatePlatformState(p);
+   const drawY=st.broken?st.origY:p.y;
    const rect=worldRectToScreen(p.x,drawY,p.w,p.h||14,m);
 
-   if(p.__saBroken){
-    const elapsed=now-p.__saBrokenAt;
+   if(st.broken){
+    const elapsed=now-st.brokenAt;
     const ratio=Math.max(0,Math.min(1,elapsed/PLATFORM_RESPAWN_MS));
     const remainSec=Math.max(0,(PLATFORM_RESPAWN_MS-elapsed)/1000).toFixed(1);
 
@@ -4350,31 +4528,31 @@ onlineUi();
     continue;
    }
 
-   if(p.__saJustRespawnedAt&&(now-p.__saJustRespawnedAt)<380){
-    const alpha=1-(now-p.__saJustRespawnedAt)/380;
+   if(st.justRespawnedAt&&(now-st.justRespawnedAt)<380){
+    const alpha=1-(now-st.justRespawnedAt)/380;
     ctx.strokeStyle=`rgba(140,235,255,${alpha.toFixed(2)})`;
     ctx.lineWidth=3;
     ctx.strokeRect(rect.px-2,rect.py-2,rect.pw+4,rect.ph+4);
    }
 
-   const hits=p.__saHits||0;
+   const hits=st.hits||0;
    if(hits===1){
-    // 1回目：黄色警告＋細めのヒビ
-    ctx.fillStyle='rgba(255,214,102,0.24)';
+    // 1回目：黄色警告＋細めのヒビ（離れてもそのまま残る）
+    ctx.fillStyle='rgba(255,214,102,0.28)';
     ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
     ctx.strokeStyle='#1e140a';
-    ctx.lineWidth=2.0;
+    ctx.lineWidth=2.1;
     ctx.beginPath();
     ctx.moveTo(rect.px+rect.pw*0.30,rect.py);
     ctx.lineTo(rect.px+rect.pw*0.37,rect.py+rect.ph*0.55);
     ctx.lineTo(rect.px+rect.pw*0.33,rect.py+rect.ph);
     ctx.stroke();
    }else if(hits>=2){
-    // 2回目：赤色警告＋大きな亀裂ヒビ（次乗ると崩壊）
-    ctx.fillStyle='rgba(255,68,68,0.36)';
+    // 2回目：赤色警告＋大きな亀裂ヒビ（離れてもそのまま残り、次乗ると崩壊）
+    ctx.fillStyle='rgba(255,68,68,0.40)';
     ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
     ctx.strokeStyle='#2a0808';
-    ctx.lineWidth=2.5;
+    ctx.lineWidth=2.6;
     ctx.beginPath();
     ctx.moveTo(rect.px+rect.pw*0.24,rect.py);
     ctx.lineTo(rect.px+rect.pw*0.34,rect.py+rect.ph*0.5);
@@ -4574,6 +4752,7 @@ onlineUi();
          if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
         }
 
+        stepSmartCpuCombatAssist();
         stepBreakablePlatformsPhysics();
 
         const c=canvasRef.getContext('2d');
@@ -4585,7 +4764,6 @@ onlineUi();
          const myLabel=prof.name||'プレイヤー';
          const oppName=currentOpponentProfile?.name||pickRandomObjectName();
 
-         // 捕捉済みファイターの実座標＋ワールド変換行列からプレイヤーと敵の画面位置を正確に特定
          const bObj=typeof battle!=='undefined'?battle:null;
          const pF=bObj?.a||livePlayerFighter;
          const eF=bObj?.b||liveEnemyFighter;
@@ -4662,7 +4840,6 @@ onlineUi();
   const pHp=Number(pF?.hp);
   const eHp=Number(eF?.hp);
 
-  // 1. まずHPから判定（0以下になった方が負け）
   if(Number.isFinite(pHp)&&Number.isFinite(eHp)){
    if(pHp<=0&&eHp>0)return 'lose';
    if(eHp<=0&&pHp>0)return 'win';
@@ -4670,7 +4847,6 @@ onlineUi();
    if(pHp>eHp)return 'win';
   }
 
-  // 2. リザルト画面のテキストからも補完判定
   const resText=(getEl('result')?.textContent||'');
   if(/敗北|負け|DEFEAT|LOSE/i.test(resText))return 'lose';
   if(/勝利|勝ち|VICTORY|WIN/i.test(resText))return 'win';
@@ -4690,12 +4866,17 @@ onlineUi();
   let delta=0;
   if(isRanked){
    if(outcome==='win'){
-    delta=18;
+    // 勝ち：ランダムに +12 〜 +30 RP 増加（相手とのRP差ボーナス付き）
+    const oppRp=Number(activeAsyncMatch?.oppRp||currentOpponentProfile?.rp||oldRp);
+    const diffBonus=Math.max(-3,Math.min(6,Math.round((oppRp-oldRp)/40)));
+    delta=Math.max(11,(Math.floor(Math.random()*16)+13)+diffBonus);
     prof.wins=(prof.wins||0)+1;
    }else if(outcome==='lose'){
-    delta=-10;
+    // 負け：ランダムに -9 〜 -23 RP 減少
+    delta=-(Math.floor(Math.random()*15)+9);
     prof.losses=(prof.losses||0)+1;
    }
+   fluctuateNpcRatings();
   }
 
   const newRp=Math.max(0,oldRp+delta);
@@ -5358,7 +5539,8 @@ onlineUi();
    const pool=await fetchAsyncOpponentPool();
    if(!isMatchmakingActive)return;
    const opp=pool[Math.floor(Math.random()*pool.length)]||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
-   const oppRp=Number(opp.rp)||Math.max(800,prof.rp+(Math.floor(Math.random()*50)-25));
+   const oppRp=Number(opp.rp)||Math.max(850,prof.rp+(Math.floor(Math.random()*60)-25));
+   const oppDisplay=opp.title?`【${opp.title}】${opp.name}`:opp.name;
 
    triggerFadeTransition(()=>{
     if(!isMatchmakingActive)return;
@@ -5375,7 +5557,7 @@ onlineUi();
       <div class="sa-vs-text">VS</div>
       <div class="sa-vs-side">
        <canvas id="saVsRightCv" width="220" height="190"></canvas>
-       <div class="sa-vs-name">${escapeHtml(opp.name)}</div>
+       <div class="sa-vs-name">${escapeHtml(oppDisplay)}</div>
        <div class="sa-vs-rp">${oppRp} RP</div>
       </div>
      </div>
@@ -5396,7 +5578,7 @@ onlineUi();
      isMatchmakingActive=false;
      if(backBtn)backBtn.style.display='';
      triggerFadeTransition(()=>{
-      launchAsyncBattleViaNativeFlow({...opp,rp:oppRp},selectedBuildSlot);
+      launchAsyncBattleViaNativeFlow({...opp,name:oppDisplay,rp:oppRp},selectedBuildSlot);
      });
     },1100);
    });
@@ -5485,7 +5667,7 @@ onlineUi();
 
   currentOpponentProfile={
    name:opp.name||pickRandomObjectName(),
-   rp:opp.rp||970
+   rp:opp.rp||1010
   };
 
   ensureBattleGiveupBar();
@@ -5502,11 +5684,11 @@ onlineUi();
 
   pendingCustomMatch={
    myLoadout:{color:saveData.color,orn:saveData.orn,items:myRawItems},
-   oppLoadout:{name:currentOpponentProfile.name,rp:currentOpponentProfile.rp,color:opp.color||'#ffffff',orn:opp.orn||'star',items:oppRawItems},
+   oppLoadout:{name:currentOpponentProfile.name,rp:currentOpponentProfile.rp,color:opp.color||'#ffffff',orn:opp.orn||'star',items:oppRawItems,aggression:opp.aggression||1.25},
    isRankedAsync:true,
    chosenStageName:pickedStage.name||pickedStage.key
   };
-  activeAsyncMatch={settled:false,oppName:currentOpponentProfile.name};
+  activeAsyncMatch={settled:false,oppName:currentOpponentProfile.name,oppRp:currentOpponentProfile.rp};
 
   if(pickedStage.btn){
    fireNativeElement(pickedStage.btn);
