@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × ステージランダム抽選修正 × オンラインHP100＆ダメージ正常化版
+   SLEEP ARENA × オンライン相手HP上限100完全固定 × ランダムステージ × スマホ最適化版
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV28Applied)return;
- window.__saFullPatchV28Applied=true;
+ if(window.__saFullPatchV29Applied)return;
+ window.__saFullPatchV29Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2592,7 +2592,6 @@ onlineUi();
    return {key,name,btn:chosenBtn};
   }
 
-  // フォールバック（HTML要素の window.stages と衝突しないよう判定）
   const stageObj=(typeof stages==='object'&&stages&&!(stages instanceof Element))?stages:null;
   const keys=stageObj?Object.keys(stageObj):['grass'];
   const key=keys[Math.floor(Math.random()*keys.length)]||'grass';
@@ -3182,7 +3181,6 @@ onlineUi();
   }
   .sa-rank-item:last-child{border-bottom:none;}
 
-  /* リザルト画面：元の複数ボタンをすべて隠し、「次へ」ボタン1つだけにする */
   #result.on .result button:not(#saResultNextBtn),
   #result.on .result .row button:not(#saResultNextBtn){
    display:none!important;
@@ -3210,7 +3208,6 @@ onlineUi();
    transform:translateY(-2px);
   }
 
-  /* レート変動専用ページ＆演出完了後の小さな選択ウィンドウ */
   .sa-rate-card{
    width:min(460px,92vw);
    background:rgba(16,32,54,0.86);
@@ -3882,10 +3879,60 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. オンライン対戦の初期HP100設定（ダメージ減少は妨げない）＆ 個性派CPU強化
+    7. オンライン対戦のHP上限100完全固定（開始後上書き防止＋ダメージ正常減少）
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
+ }
+
+ function installOnlineHpCapOnFighter(fighter){
+  if(!fighter||typeof fighter!=='object')return;
+  if(!fighter.__saHpCapHooked){
+   fighter.__saHpCapHooked=true;
+   let rawMaxHp=Number(fighter.maxHp)||100;
+   let rawHp=Number.isFinite(Number(fighter.hp))?Number(fighter.hp):100;
+
+   Object.defineProperty(fighter,'maxHp',{
+    configurable:true,
+    enumerable:true,
+    get(){
+     return isOnlineRuleActive()?100:rawMaxHp;
+    },
+    set(v){
+     const num=Number(v);
+     if(Number.isFinite(num))rawMaxHp=num;
+    }
+   });
+
+   Object.defineProperty(fighter,'hp',{
+    configurable:true,
+    enumerable:true,
+    get(){
+     return rawHp;
+    },
+    set(v){
+     const num=Number(v);
+     if(!Number.isFinite(num))return;
+     if(isOnlineRuleActive()){
+      // 戦闘開始直後（350ms以内）の元ゲーム側初期HP上書きは100に揃える
+      if(performance.now()-battleStartedAt<350&&!fighter.__saTookCombatDamage){
+       rawHp=100;
+      }else{
+       if(num<rawHp)fighter.__saTookCombatDamage=true;
+       rawHp=Math.max(0,Math.min(100,num));
+      }
+     }else{
+      rawHp=num;
+     }
+    }
+   });
+  }
+
+  if(isOnlineRuleActive()){
+   fighter.__saTookCombatDamage=false;
+   fighter.maxHp=100;
+   fighter.hp=100;
+  }
  }
 
  function applyFighterLoadout(fighter,loadout,equalOnlineRule=true){
@@ -3909,19 +3956,17 @@ onlineUi();
   fighter.items=rebuilt;
   fighter.initialItems=rebuilt.map(i=>({...i}));
   if(equalOnlineRule){
-   fighter.maxHp=100;
-   fighter.hp=100;
+   installOnlineHpCapOnFighter(fighter);
   }
  }
 
  function enforceEqualOnlineBattleStats(){
   const bObj=typeof battle!=='undefined'?battle:null;
-  if(!bObj||!isOnlineRuleActive())return;
+  if(!isOnlineRuleActive())return;
   const dObj=typeof defs!=='undefined'?defs:{};
-  for(const f of [bObj.a,bObj.b]){
-   if(!f)continue;
-   f.maxHp=100;
-   f.hp=100;
+  const targets=[bObj?.a,bObj?.b,livePlayerFighter,liveEnemyFighter].filter(Boolean);
+  for(const f of targets){
+   installOnlineHpCapOnFighter(f);
    for(const it of f.items||[]){
     const baseHp=dObj[it.type]?.hp||it.maxHp||24;
     it.hp=baseHp;
@@ -3965,7 +4010,8 @@ onlineUi();
 
  function flushPendingCustomMatch(){
   if(!pendingCustomMatch){
-   if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
+   if(isOnlineRuleActive())enforceEqualOnlineBattleStats();
+   else upgradeCpuOpponentIfNeeded();
    return;
   }
   const {myLoadout,oppLoadout,isRankedAsync,chosenStageName}=pendingCustomMatch;
@@ -3990,7 +4036,6 @@ onlineUi();
     :`CPUバトル vs ${oppLoadout.name}`;
   }
 
-  // 両ファイターに1回適用し終えたらクリア（以降はダメージ計算を邪魔しない）
   if(pF&&eF&&pF!==eF){
    pendingCustomMatch=null;
   }
@@ -4098,6 +4143,9 @@ onlineUi();
  function registerCapturedFighter(obj){
   if(!obj||typeof obj!=='object'||!Array.isArray(obj.items))return;
   attachBreakablePlatformLogic(obj);
+  if(isOnlineRuleActive()&&!obj.__saHpCapHooked){
+   installOnlineHpCapOnFighter(obj);
+  }
   if(!capturedFighters.includes(obj)){
    capturedFighters.push(obj);
    if(capturedFighters.length>2)capturedFighters=capturedFighters.slice(-2);
@@ -4369,6 +4417,12 @@ onlineUi();
         if(!getEl('battle')?.classList.contains('on')){
          if(activeTerrainPlatforms.size)resetBreakablePlatforms();
          return;
+        }
+
+        // オンライン対戦中は常にmaxHp=100フックが両ファイターに有効であることを保証
+        if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
+         if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
+         if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
         }
 
         const c=canvasRef.getContext('2d');
@@ -5197,7 +5251,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    11. オンライン対戦の開始（ランダムステージ抽選 ＋ 初期HP100 ＋ 武器耐久同一）
+    11. オンライン対戦の開始（ランダムステージ抽選 ＋ HP上限100完全固定）
     -------------------------------------------------------------------------- */
  function ensureBattleGiveupBar(){
   const battleEl=getEl('battle');
@@ -5246,12 +5300,10 @@ onlineUi();
   ensureBattleGiveupBar();
   hideAllCustomOverlays();
 
-  // 1. モード画面を開いてシングルモードを選択し、#stageGrid を生成させる
   fireNativeElement(nativeRegistry.battleBtn);
   const singleModeBtn=document.querySelector('#modes [data-mode="single"]');
   if(singleModeBtn)fireNativeElement(singleModeBtn);
 
-  // 2. 生成された #stageGrid のボタン一覧からランダムに1つ抽選してクリックする
   const pickedStage=pickRandomStageFromGrid();
   if(pickedStage.key&&typeof stageKey!=='undefined'){
    stageKey=pickedStage.key;
@@ -5276,6 +5328,7 @@ onlineUi();
   flushPendingCustomMatch();
   setTimeout(flushPendingCustomMatch,60);
   setTimeout(flushPendingCustomMatch,180);
+  setTimeout(flushPendingCustomMatch,320);
  }
 
  // リザルト画面遷移時に「次へ」ボタンだけにする＆自動全画面解除の保険監視
