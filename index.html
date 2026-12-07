@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 武器赤化グラデーション＆ポロポロ脱落 × インターネット同期
+   SLEEP ARENA × 武器赤化＆ポロポロ脱落 × 銃遠距離キープAI × インターネット同期
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV37Applied)return;
- window.__saFullPatchV37Applied=true;
+ if(window.__saFullPatchV38Applied)return;
+ window.__saFullPatchV38Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2615,7 +2615,7 @@ onlineUi();
  let rateModalTimer=null;
  let readyBannerUntil=0;
  let battleStartedAt=0;
- let lastShoesStepAt=0;
+ let lastPhysicsStepAt=0;
  let currentOpponentProfile={name:pickRandomSleepName(),rp:990};
  let optionsOpenedFromTitle=false;
 
@@ -4079,7 +4079,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    5. キャラクター ＋ 武器＆シューズパーツ描画（元の白抜きスタイル＋赤化ティント対応）
+    5. キャラクター ＋ 武器＆シューズパーツ描画（赤化ティント＆脱落パーツ対応）
     -------------------------------------------------------------------------- */
  function normalizeBodyColor(col){
   if(typeof col==='string'){
@@ -4171,7 +4171,6 @@ onlineUi();
   return {minX:-14,maxX:68,minY:-16,maxY:16};
  }
 
- // customTint: {fill, stroke} を渡すと武器全体が赤く染まる（ポロッと落ちたパーツは薄グレー）
  function drawSingleWeaponVector(c,item,customTint=null){
   const t=String(item.type||'sword').toLowerCase();
   const rad=(Number(item.angle)||0)*Math.PI/180;
@@ -4181,10 +4180,10 @@ onlineUi();
   c.lineJoin='round';
   c.lineCap='round';
 
-  const applyTint=(defaultFill,defaultStroke='#1e293b',lw=2.4)=>{
+  const applyTint=(defaultFill,defaultStroke='#1e293b',lw=2.5)=>{
    c.fillStyle=customTint?customTint.fill:defaultFill;
    c.strokeStyle=customTint?customTint.stroke:defaultStroke;
-   c.lineWidth=customTint?(lw+0.3):lw;
+   c.lineWidth=customTint?(lw+0.4):lw;
   };
 
   if(t.includes('shoe')||t.includes('boot')||t.includes('シューズ')){
@@ -4440,7 +4439,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. 睡眠関連CPU20種（高密度両側武装）＋ 銃乱射防止
+    7. 睡眠関連CPU20種（高密度両側武装）＋ 銃判定ヘルパー
     -------------------------------------------------------------------------- */
  function resolveValidWeaponType(preferred){
   registerShoesWeaponDef();
@@ -4905,7 +4904,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    8. オンラインHP100固定 ＋ 武器赤化グラデーション＆ポロポロ脱落システム
+    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃遠距離キープAI
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
@@ -5034,7 +5033,7 @@ onlineUi();
   }
  }
 
- // 武器の初期耐久値を正確に取得＆記憶（未登録なら現在のhpまたはdefs[type].hpを初期値として確定）
+ // 武器の初期耐久値を正確に記録＆取得
  function getWeaponInitialHp(it){
   if(!it)return 26;
   const isShoe=String(it.type||'').toLowerCase().includes('shoe');
@@ -5080,6 +5079,8 @@ onlineUi();
   return {
    wx:(Number(f.x)||0)+lx,
    wy:(Number(f.y)||0)+ly,
+   localX:Number(local.x)||0,
+   worldOffsetX:lx,
    angle:ang,
    flip
   };
@@ -5087,19 +5088,18 @@ onlineUi();
 
  // 壊れた武器が「ポロッ」と外れて重力で落下し、地面で転がるパーツ生成
  function spawnDetachedFallingWeapon(type,wx,wy,angle,pushDir=1){
-  if(detachedFallingWeapons.length>55)detachedFallingWeapons.shift();
+  if(detachedFallingWeapons.length>60)detachedFallingWeapons.shift();
   const dir=pushDir||((Math.random()<0.5)?-1:1);
   detachedFallingWeapons.push({
    type:type||'sword',
    x:wx,
    y:wy,
    angle:angle||0,
-   vx:dir*(0.85+Math.random()*1.45),     // 勢いよく吹っ飛ばず、ポロッと外れる横速度
-   vy:-(1.3+Math.random()*1.5),          // ほんの少し浮いてからストンと落ちる
-   vAngle:dir*(2.6+Math.random()*3.4),   // コロコロ回転しながら落ちる
-   lifeMs:4400,                          // 地面に転がってしばらく残る
-   createdAt:performance.now(),
-   bounced:0
+   vx:dir*(0.75+Math.random()*1.35),
+   vy:-(0.8+Math.random()*1.4),
+   vAngle:dir*(2.4+Math.random()*3.2),
+   lifeMs:5200,
+   createdAt:performance.now()
   });
  }
 
@@ -5107,7 +5107,7 @@ onlineUi();
  function stepWeaponsDamageAndDetachPhysics(dt){
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
-  const combatActive=(performance.now()-battleStartedAt>950);
+  const combatActive=(performance.now()-battleStartedAt>900);
   const now=performance.now();
 
   for(const f of fighters){
@@ -5119,7 +5119,7 @@ onlineUi();
 
    let activeShoes=0;
 
-   // 先に初期HPを確定し、壊れた親IDも追跡する
+   // 先に初期HPを確定し、壊れた親IDも追跡
    const brokenParentIds=new Set();
    for(const it of f.items){
     if(!it)continue;
@@ -5128,7 +5128,6 @@ onlineUi();
      brokenParentIds.add(it.id);
     }
    }
-   // 連鎖的に子パーツも親が壊れていたら外れるようにする
    let addedChild=true;
    while(addedChild){
     addedChild=false;
@@ -5153,14 +5152,12 @@ onlineUi();
     const pos=getFighterWeaponWorldPos(f,it,cache);
     const prev=prevMap.get(key);
 
-    // ダメージを受けた瞬間は少し赤くフラッシュ
-    if(prev&&Number(it.hp)<prev.hp-0.05){
-     weaponFlashUntil.set(it,now+140);
+    if(prev&&Number(it.hp)<prev.hp-0.02){
+     weaponFlashUntil.set(it,now+160);
     }
 
     const isBroken=(Number(it.hp)<=0)||(it.id!=null&&brokenParentIds.has(it.id));
 
-    // 耐久0以下で壊れた瞬間 → 武器がポロッと外れて落下
     if(isBroken){
      it.hp=0;
      const pushDir=((Number(f.facing)||1)>=0)?-1:1;
@@ -5183,10 +5180,10 @@ onlineUi();
     });
    }
 
-   // 元コード側で直接 f.items から削除された武器も検知してポロッと落とす
+   // 元コード側で f.items から直接削除された武器も検知してポロッと落とす
    if(fHp>0&&combatActive){
     for(const [oldKey,oldInfo] of prevMap.entries()){
-     if(!nextMap.has(oldKey)&&oldInfo.hp>0){
+     if(!nextMap.has(oldKey)){
       const pushDir=((Number(f.facing)||1)>=0)?-1:1;
       spawnDetachedFallingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir);
       playSfx('break');
@@ -5197,7 +5194,6 @@ onlineUi();
    prevWeaponsSnapshot.set(f,nextMap);
    f.__saActiveShoes=activeShoes;
 
-   // シューズ装備中は横移動スピードをアップ
    if(activeShoes>0&&fHp>0&&typeof f.x==='number'&&typeof f.vx==='number'){
     const speedBoost=activeShoes>=2?0.62:0.38;
     if(Math.abs(f.vx)>6){
@@ -5208,48 +5204,157 @@ onlineUi();
   }
  }
 
- function stepSmartCpuCombatAssist(){
+ // 相手がいる側に銃が1つでも付いているか判定する
+ function evaluateGunsTowardOpponent(self,opp){
+  const result={hasGunOnOppSide:false,preferredFacing:null};
+  if(!self||!opp||!Array.isArray(self.items))return result;
+  const dx=(Number(opp.x)||0)-(Number(self.x)||0);
+  const towardDir=dx>=0?1:-1;
+  const curFacing=(Number(self.facing)||1)<0?-1:1;
+  const cache=new Map();
+
+  let frontGuns=0;
+  let backGuns=0;
+
+  for(const it of self.items){
+   if(!it||Number(it.hp)<=0)continue;
+   if(!isGunLikeWeapon(it.type))continue;
+
+   let local=null;
+   if(typeof itemPos==='function'){
+    try{local=itemPos(it,self.items,cache);}catch(_){}
+   }
+   if(!local||!Number.isFinite(local.x)){
+    local=computeItemWorldPos(it,self.items,cache);
+   }
+   const lx=Number(local.x)||0;
+   const worldSideX=lx*curFacing;
+
+   // 現在向いている状態で相手側に銃があるか
+   if(worldSideX*towardDir>=0){
+    result.hasGunOnOppSide=true;
+   }
+   if(lx>=0)frontGuns++;
+   else backGuns++;
+  }
+
+  // 片側だけに銃が付いている場合は、銃がある側を相手に向ける
+  if(frontGuns>0&&backGuns===0){
+   result.hasGunOnOppSide=true;
+   result.preferredFacing=towardDir;
+  }else if(backGuns>0&&frontGuns===0){
+   result.hasGunOnOppSide=true;
+   result.preferredFacing=-towardDir;
+  }
+
+  return result;
+ }
+
+ // 相手側に銃が付いている時は距離を取って遠距離から撃つ動き＋近接CPUアシスト
+ function stepGunRangeAndCombatAI(dt){
   const bObj=typeof battle!=='undefined'?battle:null;
   const pF=bObj?.a||livePlayerFighter;
   const eF=bObj?.b||liveEnemyFighter;
   if(!pF||!eF||pF===eF)return;
   if(Number(pF.hp)<=0||Number(eF.hp)<=0)return;
-  if(performance.now()-battleStartedAt<950)return;
+  if(performance.now()-battleStartedAt<900)return;
 
-  const aggr=Number(eF.__saAggression)||1.25;
+  const pairs=[[pF,eF,false],[eF,pF,true]];
 
-  if(Array.isArray(eF.items)){
-   for(const it of eF.items){
-    if(!it||typeof it.cool!=='number'||it.cool<=0)continue;
-    if(isGunLikeWeapon(it.type))continue;
-    it.cool=Math.max(0,it.cool-Math.min(0.0025*aggr,it.cool*0.05));
-   }
-  }
-
-  if(typeof pF.x==='number'&&typeof eF.x==='number'){
-   const dx=pF.x-eF.x;
-   const dy=(Number(pF.y)||0)-(Number(eF.y)||0);
+  for(const [self,opp,isEnemyCpu] of pairs){
+   if(typeof self.x!=='number'||typeof opp.x!=='number')continue;
+   const dx=opp.x-self.x;
+   const dy=(Number(opp.y)||0)-(Number(self.y)||0);
    const dist=Math.abs(dx);
-   const dir=dx>=0?1:-1;
+   const towardDir=dx>=0?1:-1;
+   const awayDir=-towardDir;
 
-   if(typeof eF.facing==='number'&&dist>35){
-    eF.facing=dir;
-   }
+   const gunInfo=evaluateGunsTowardOpponent(self,opp);
 
-   if(typeof eF.vx==='number'){
-    const curSpeed=Math.abs(eF.vx);
-    if(dist>135&&curSpeed<195*aggr){
-     eF.vx+=dir*(9.8*aggr);
-    }else if(dist>75&&dist<=135&&curSpeed<125){
-     eF.vx+=dir*(5.2*aggr);
+   if(gunInfo.hasGunOnOppSide){
+    // 1) 銃が付いている側を相手に向け続ける
+    if(typeof self.facing==='number'&&gunInfo.preferredFacing!==null){
+     self.facing=gunInfo.preferredFacing;
     }
+
+    // 2) 相手と距離を取って遠距離（340px〜490px）から撃つ動き
+    const minSafeDist=340;
+    const maxShootDist=495;
+
+    if(dist<minSafeDist){
+     // 近すぎる → 相手から離れる方向へ後退する
+     const retreatSpeed=dist<210?235:190;
+     if(typeof self.vx==='number'){
+      self.vx=awayDir*retreatSpeed;
+     }
+     // 元のAIが近接突撃してくる分を打ち消して確実に距離を取る
+     self.x+=awayDir*(dist<220?95:55)*dt;
+     self.x=Math.max(46,Math.min(914,self.x));
+
+     // 画面端の壁際に追い詰められていて相手が近い時はジャンプして反対側へ逃げる
+     const corneredLeft=(self.x<115&&awayDir<0);
+     const corneredRight=(self.x>845&&awayDir>0);
+     if((corneredLeft||corneredRight)&&dist<250&&typeof self.vy==='number'&&Math.abs(self.vy)<6){
+      self.vy=-415;
+      self.vx=towardDir*240;
+     }
+    }else if(dist>maxShootDist){
+     // 遠すぎる → 射程内（460px付近）まで少しだけ近づく
+     if(typeof self.vx==='number'){
+      self.vx=towardDir*135;
+     }
+    }else{
+     // 理想的な遠距離射程内 → 距離を保ってホバリング＆射撃
+     if(typeof self.vx==='number'){
+      self.vx*=0.76;
+     }
+     if(dy<-55&&typeof self.vy==='number'&&Math.abs(self.vy)<5&&Math.random()<0.035){
+      self.vy=-360;
+     }
+    }
+
+    // 遠距離から銃のクールダウンをスムーズに回す
+    if(Array.isArray(self.items)){
+     for(const it of self.items){
+      if(!it||typeof it.cool!=='number'||it.cool<=0)continue;
+      if(isGunLikeWeapon(it.type)){
+       it.cool=Math.max(0,it.cool-0.004);
+      }
+     }
+    }
+    continue;
    }
 
-   if(typeof eF.vy==='number'&&Math.abs(eF.vy)<4){
-    if(dy<-48&&Math.random()<0.055*aggr){
-     eF.vy=-390;
-    }else if(dist<165&&Math.random()<0.018*aggr){
-     eF.vy=-330;
+   // 銃が相手側に付いていない場合の敵CPU近接アシスト
+   if(isEnemyCpu){
+    const aggr=Number(self.__saAggression)||1.25;
+    if(Array.isArray(self.items)){
+     for(const it of self.items){
+      if(!it||typeof it.cool!=='number'||it.cool<=0)continue;
+      if(isGunLikeWeapon(it.type))continue;
+      it.cool=Math.max(0,it.cool-Math.min(0.0025*aggr,it.cool*0.05));
+     }
+    }
+
+    if(typeof self.facing==='number'&&dist>35){
+     self.facing=towardDir;
+    }
+
+    if(typeof self.vx==='number'){
+     const curSpeed=Math.abs(self.vx);
+     if(dist>135&&curSpeed<195*aggr){
+      self.vx+=towardDir*(9.8*aggr);
+     }else if(dist>75&&dist<=135&&curSpeed<125){
+      self.vx+=towardDir*(5.2*aggr);
+     }
+    }
+
+    if(typeof self.vy==='number'&&Math.abs(self.vy)<4){
+     if(dy<-48&&Math.random()<0.055*aggr){
+      self.vy=-390;
+     }else if(dist<165&&Math.random()<0.018*aggr){
+      self.vy=-330;
+     }
     }
    }
   }
@@ -5539,8 +5644,14 @@ onlineUi();
   });
  })();
 
+ function getEffectiveWorldTransform(canvas){
+  if(lastWorldTransform)return lastWorldTransform;
+  const cw=canvas?.width||960;
+  const ch=canvas?.height||440;
+  return {a:cw/960,b:0,c:0,d:ch/440,e:0,f:0};
+ }
+
  function worldRectToScreen(wx,wy,ww,wh,m){
-  if(!m)return {px:wx,py:wy,pw:ww,ph:wh};
   return {
    px:m.a*wx+m.e,
    py:m.d*wy+m.f,
@@ -5552,7 +5663,7 @@ onlineUi();
  // 耐久値に応じた赤色ティント（白 → 薄ピンク → 赤 → 真っ赤）とポロポロ落ちた武器の描画
  function drawPlatformAndReadyOverlays(ctx){
   const now=performance.now();
-  const m=lastWorldTransform;
+  const m=getEffectiveWorldTransform(ctx.canvas);
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
 
@@ -5572,41 +5683,41 @@ onlineUi();
     const isFlashing=(weaponFlashUntil.get(it)||0)>now;
     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
-    if(dmgRatio<=0.02&&!isFlashing&&!isShoe)continue;
+    if(dmgRatio<=0.01&&!isFlashing&&!isShoe)continue;
 
     const pos=getFighterWeaponWorldPos(f,it,cache);
     const wx=isShoe?(Number(f.x)||0):(pos.wx);
     const wy=isShoe?((Number(f.y)||0)+46):(pos.wy);
     const ang=isShoe?0:pos.angle;
 
-    const spx=m?(m.a*wx+m.e):wx;
-    const spy=m?(m.d*wy+m.f):wy;
-    const sx=m?m.a:1;
-    const sy=m?m.d:1;
+    const spx=m.a*wx+m.e;
+    const spy=m.d*wy+m.f;
+    const sx=m.a;
+    const sy=m.d;
 
-    // 壊れかけ（残り耐久25%以下）は小刻みに震える
-    const shake=(dmgRatio>=0.75)?((Math.random()-0.5)*2.4):0;
+    // 壊れかけ（残り耐久30%以下）は小刻みに震える
+    const shake=(dmgRatio>=0.70)?((Math.random()-0.5)*2.8):0;
 
     ctx.save();
     ctx.translate(spx+shake,spy+shake);
     ctx.scale(isShoe?(sx*pos.flip*0.85):sx,isShoe?(sy*0.85):sy);
 
-    if(dmgRatio>0.02||isFlashing){
-     const effRatio=isFlashing?Math.max(dmgRatio,0.65):dmgRatio;
-     // 残り耐久が減るほど緑・青成分が抜けて鮮やかな赤〜真っ赤へ変化
-     const gb=Math.round(215*(1-effRatio));
-     const fillAlpha=(0.20+effRatio*0.76).toFixed(2);
-     const strokeAlpha=(0.45+effRatio*0.55).toFixed(2);
-     if(effRatio>=0.60){
-      ctx.shadowColor='rgba(255, 30, 50, 0.85)';
-      ctx.shadowBlur=7;
+    if(dmgRatio>0.01||isFlashing){
+     const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
+     // ダメージが入るほど緑・青成分が抜けて鮮やかな赤〜真っ赤へ変化
+     const gb=Math.round(185*(1-effRatio));
+     const fillAlpha=(0.32+effRatio*0.66).toFixed(2);
+     const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
+     if(effRatio>=0.50){
+      ctx.shadowColor='rgba(255, 24, 48, 0.90)';
+      ctx.shadowBlur=9;
      }
      drawSingleWeaponVector(
       ctx,
       {type:it.type,x:0,y:0,angle:ang},
       {
        fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
-       stroke:`rgba(225, ${Math.round(45*(1-effRatio))}, ${Math.round(45*(1-effRatio))}, ${strokeAlpha})`
+       stroke:`rgba(225, ${Math.round(30*(1-effRatio))}, ${Math.round(30*(1-effRatio))}, ${strokeAlpha})`
       }
      );
     }else if(isShoe){
@@ -5617,7 +5728,7 @@ onlineUi();
 
    // シューズ装着中の疾走ライン
    if((f.__saActiveShoes||0)>0&&Math.abs(Number(f.vx)||0)>35&&typeof f.x==='number'&&typeof f.y==='number'){
-    const sp=m?{x:m.a*f.x+m.e,y:m.d*f.y+m.f}:{x:f.x,y:f.y};
+    const sp={x:m.a*f.x+m.e,y:m.d*f.y+m.f};
     const dir=f.vx>=0?-1:1;
     ctx.save();
     ctx.strokeStyle='rgba(255,230,110,0.75)';
@@ -5645,32 +5756,29 @@ onlineUi();
    dw.vy+=0.26;
    dw.angle+=dw.vAngle;
 
-   // 画面端の壁で軽く跳ね返る
    if(dw.x<28){dw.x=28;dw.vx=Math.abs(dw.vx)*0.5;}
    if(dw.x>932){dw.x=932;dw.vx=-Math.abs(dw.vx)*0.5;}
 
-   // 地面に着地したら軽くバウンドしてコロコロ転がる
    if(dw.y>=groundY){
     dw.y=groundY;
     if(Math.abs(dw.vy)>1.1){
      dw.vy=-dw.vy*0.36;
-     dw.bounced++;
     }else{
      dw.vy=0;
     }
-    dw.vx*=0.86;
-    dw.vAngle*=0.80;
+    dw.vx*=0.85;
+    dw.vAngle*=0.78;
     if(Math.abs(dw.vx)<0.05)dw.vx=0;
     if(Math.abs(dw.vAngle)<0.12)dw.vAngle=0;
    }
 
    const remainMs=dw.lifeMs-age;
-   const alpha=remainMs<800?Math.max(0,remainMs/800):0.92;
+   const alpha=remainMs<900?Math.max(0,remainMs/900):0.94;
 
-   const spx=m?(m.a*dw.x+m.e):dw.x;
-   const spy=m?(m.d*dw.y+m.f):dw.y;
-   const sx=m?m.a:1;
-   const sy=m?m.d:1;
+   const spx=m.a*dw.x+m.e;
+   const spy=m.d*dw.y+m.f;
+   const sx=m.a;
+   const sy=m.d;
 
    ctx.save();
    ctx.globalAlpha=alpha;
@@ -5679,7 +5787,7 @@ onlineUi();
    drawSingleWeaponVector(
     ctx,
     {type:dw.type,x:0,y:0,angle:dw.angle},
-    {fill:'rgba(226, 232, 240, 0.90)',stroke:'rgba(71, 85, 105, 0.95)'}
+    {fill:'rgba(255, 125, 130, 0.90)',stroke:'rgba(165, 28, 38, 0.96)'}
    );
    ctx.restore();
   }
@@ -5790,7 +5898,7 @@ onlineUi();
     platformDebris.splice(i,1);
     continue;
    }
-   const sp=m?{x:m.a*d.x+m.e,y:m.d*d.y+m.f}:{x:d.x,y:d.y};
+   const sp={x:m.a*d.x+m.e,y:m.d*d.y+m.f};
    ctx.globalAlpha=Math.max(0,d.alpha);
    ctx.fillStyle=d.color;
    ctx.fillRect(sp.x,sp.y,d.size,d.size);
@@ -5820,7 +5928,7 @@ onlineUi();
   proto.__saBattleCanvasHooked=true;
 
   let frameEyes=[];
-  let drawScheduled=false;
+  let frameMicrotaskQueued=false;
 
   function isBattleCanvasActive(canvas){
    return !isDrawingOverlay&&canvas&&canvas.id==='arena'&&!!getEl('battle')?.classList.contains('on');
@@ -5916,9 +6024,84 @@ onlineUi();
    ctx.restore();
   }
 
+  // 1フレームの描画が全て終わった直後（clearRect前）に必ず1回だけ同期実行する
+  function scheduleEndOfFrameRender(canvasRef){
+   if(frameMicrotaskQueued)return;
+   frameMicrotaskQueued=true;
+   queueMicrotask(()=>{
+    frameMicrotaskQueued=false;
+    const pts=frameEyes.slice();
+    frameEyes=[];
+    if(!getEl('battle')?.classList.contains('on')){
+     if(trackedStagePlatforms.length)resetBreakablePlatforms();
+     return;
+    }
+
+    const now=performance.now();
+    const dt=lastPhysicsStepAt?Math.min(0.08,Math.max(0.005,(now-lastPhysicsStepAt)/1000)):(1/60);
+    lastPhysicsStepAt=now;
+
+    if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
+     if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
+     if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
+    }
+
+    stepWeaponsDamageAndDetachPhysics(dt);
+    stepGunRangeAndCombatAI(dt);
+    stepBreakablePlatformsPhysics();
+
+    const c=canvasRef.getContext('2d');
+    isDrawingOverlay=true;
+    try{
+     drawPlatformAndReadyOverlays(c);
+
+     const prof=loadPlayerProfile();
+     const myLabel=prof.name||'プレイヤー';
+     const oppName=currentOpponentProfile?.name||pickRandomSleepName();
+
+     const bObj=typeof battle!=='undefined'?battle:null;
+     const pF=bObj?.a||livePlayerFighter;
+     const eF=bObj?.b||liveEnemyFighter;
+     const m=getEffectiveWorldTransform(canvasRef);
+
+     let playerScreenPt=null;
+     let enemyScreenPt=null;
+
+     if(pF&&typeof pF.x==='number'&&typeof pF.y==='number'){
+      playerScreenPt={x:m.a*pF.x+m.e,y:m.d*pF.y+m.f};
+     }
+     if(eF&&typeof eF.x==='number'&&typeof eF.y==='number'){
+      enemyScreenPt={x:m.a*eF.x+m.e,y:m.d*eF.y+m.f};
+     }
+
+     if(pts.length){
+      if(playerScreenPt&&pts.length>=2){
+       const d0=Math.hypot(pts[0].x-playerScreenPt.x,pts[0].y-playerScreenPt.y);
+       const d1=Math.hypot(pts[1].x-playerScreenPt.x,pts[1].y-playerScreenPt.y);
+       playerScreenPt=(d0<=d1)?pts[0]:pts[1];
+       enemyScreenPt=(d0<=d1)?pts[1]:pts[0];
+      }else if(!playerScreenPt){
+       playerScreenPt=pts[0];
+       if(pts.length>=2)enemyScreenPt=pts[1];
+      }
+     }
+
+     if(playerScreenPt){
+      drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel);
+     }
+     if(enemyScreenPt){
+      drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName);
+     }
+    }finally{
+     isDrawingOverlay=false;
+    }
+   });
+  }
+
   const origFillRect=proto.fillRect;
   proto.fillRect=function(x,y,w,h){
    if(isBattleCanvasActive(this.canvas)){
+    scheduleEndOfFrameRender(this.canvas);
     if(h===14&&w>=110){
      const m=this.getTransform();
      if(Math.abs(m.b)<0.002&&Math.abs(m.c)<0.002){
@@ -5934,96 +6117,30 @@ onlineUi();
 
   const origStrokeRect=proto.strokeRect;
   proto.strokeRect=function(x,y,w,h){
-   if(isBattleCanvasActive(this.canvas)&&isWeaponDurabilityGaugeRect(this,x,y,w,h)){
-    return;
+   if(isBattleCanvasActive(this.canvas)){
+    scheduleEndOfFrameRender(this.canvas);
+    if(isWeaponDurabilityGaugeRect(this,x,y,w,h)){
+     return;
+    }
    }
    return origStrokeRect.call(this,x,y,w,h);
   };
 
   const origArc=proto.arc;
   proto.arc=function(x,y,r,...rest){
-   if(isBattleCanvasActive(this.canvas)&&x===-16&&y===-10&&Math.abs(r-3.2)<0.2){
-    try{
-     const m=this.getTransform();
-     const sx=m.e,sy=m.f;
-     if(Number.isFinite(sx)&&Number.isFinite(sy)){
-      if(!frameEyes.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
-       frameEyes.push({x:sx,y:sy});
+   if(isBattleCanvasActive(this.canvas)){
+    scheduleEndOfFrameRender(this.canvas);
+    if(x===-16&&y===-10&&r>=2.5&&r<=4.2){
+     try{
+      const m=this.getTransform();
+      const sx=m.e,sy=m.f;
+      if(Number.isFinite(sx)&&Number.isFinite(sy)){
+       if(!frameEyes.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
+        frameEyes.push({x:sx,y:sy});
+       }
       }
-      if(!drawScheduled){
-       drawScheduled=true;
-       const canvasRef=this.canvas;
-       requestAnimationFrame(()=>{
-        drawScheduled=false;
-        const pts=frameEyes.slice();
-        frameEyes=[];
-        if(!getEl('battle')?.classList.contains('on')){
-         if(trackedStagePlatforms.length)resetBreakablePlatforms();
-         return;
-        }
-
-        const now=performance.now();
-        const dt=lastShoesStepAt?Math.min(0.08,Math.max(0.005,(now-lastShoesStepAt)/1000)):(1/60);
-        lastShoesStepAt=now;
-
-        if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
-         if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
-         if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
-        }
-
-        stepWeaponsDamageAndDetachPhysics(dt);
-        stepSmartCpuCombatAssist();
-        stepBreakablePlatformsPhysics();
-
-        const c=canvasRef.getContext('2d');
-        isDrawingOverlay=true;
-        try{
-         drawPlatformAndReadyOverlays(c);
-
-         const prof=loadPlayerProfile();
-         const myLabel=prof.name||'プレイヤー';
-         const oppName=currentOpponentProfile?.name||pickRandomSleepName();
-
-         const bObj=typeof battle!=='undefined'?battle:null;
-         const pF=bObj?.a||livePlayerFighter;
-         const eF=bObj?.b||liveEnemyFighter;
-         const m=lastWorldTransform;
-
-         let playerScreenPt=null;
-         let enemyScreenPt=null;
-
-         if(m&&pF&&typeof pF.x==='number'&&typeof pF.y==='number'){
-          playerScreenPt={x:m.a*pF.x+m.e,y:m.d*pF.y+m.f};
-         }
-         if(m&&eF&&typeof eF.x==='number'&&typeof eF.y==='number'){
-          enemyScreenPt={x:m.a*eF.x+m.e,y:m.d*eF.y+m.f};
-         }
-
-         if(pts.length){
-          if(playerScreenPt&&pts.length>=2){
-           const d0=Math.hypot(pts[0].x-playerScreenPt.x,pts[0].y-playerScreenPt.y);
-           const d1=Math.hypot(pts[1].x-playerScreenPt.x,pts[1].y-playerScreenPt.y);
-           playerScreenPt=(d0<=d1)?pts[0]:pts[1];
-           enemyScreenPt=(d0<=d1)?pts[1]:pts[0];
-          }else if(!playerScreenPt){
-           playerScreenPt=pts[0];
-           if(pts.length>=2)enemyScreenPt=pts[1];
-          }
-         }
-
-         if(playerScreenPt){
-          drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel);
-         }
-         if(enemyScreenPt){
-          drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName);
-         }
-        }finally{
-         isDrawingOverlay=false;
-        }
-       });
-      }
-     }
-    }catch(_){}
+     }catch(_){}
+    }
    }
    return origArc.call(this,x,y,r,...rest);
   };
@@ -6351,7 +6468,7 @@ onlineUi();
 
    if(targetId==='battle'){
     lastMatchRateResult=null;
-    lastShoesStepAt=0;
+    lastPhysicsStepAt=0;
     resetBreakablePlatforms();
     battleStartedAt=performance.now();
     readyBannerUntil=battleStartedAt+950;
@@ -6959,7 +7076,7 @@ onlineUi();
  function launchAsyncBattleViaNativeFlow(opponentData,myBuildSlot){
   isMatchmakingActive=false;
   lastMatchRateResult=null;
-  lastShoesStepAt=0;
+  lastPhysicsStepAt=0;
   resetBreakablePlatforms();
   capturedFighters=[];
   livePlayerFighter=null;
