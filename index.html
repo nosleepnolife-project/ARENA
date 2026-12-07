@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 実プレイヤー同期強化 × 睡眠CPU20種高密度武装 × 新装備シューズ
+   SLEEP ARENA × 武器赤化＆飛散破壊 × インターネット確実同期 × リアル6.5:CPU3.5
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV35Applied)return;
- window.__saFullPatchV35Applied=true;
+ if(window.__saFullPatchV36Applied)return;
+ window.__saFullPatchV36Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2627,6 +2627,11 @@ onlineUi();
  let activeAsyncMatch=null;
  let lastMatchRateResult=null;
  let isDrawingOverlay=false;
+
+ // 武器のダメージ赤化＆飛散破壊エフェクト管理
+ let prevWeaponsSnapshot=new WeakMap();
+ let weaponFlashUntil=new WeakMap();
+ let brokenFlyingWeapons=[];
 
  /* --------------------------------------------------------------------------
     0. 元のHTMLのボタンをスキャンして記憶する
@@ -2700,8 +2705,8 @@ onlineUi();
  /* --------------------------------------------------------------------------
     1. 新装備「シューズ」定義＆装備画面UI自動追加
     -------------------------------------------------------------------------- */
- const SHOES_MAX_HP=16; // 通常の武器よりちょっと低い耐久値
- const SHOES_DECAY_PER_SEC=1.55; // 時間経過で壊れる（約10.3秒で耐久0）
+ const SHOES_MAX_HP=16;
+ const SHOES_DECAY_PER_SEC=1.55;
 
  function registerShoesWeaponDef(){
   const shoeSpec={
@@ -2741,10 +2746,8 @@ onlineUi();
   const equipEl=getEl('equip');
   if(!equipEl)return;
 
-  // すでにシューズボタンがあれば何もしない
   if(equipEl.querySelector('[data-type="shoes"], [data-part="shoes"], [data-item="shoes"], #saEquipShoesBtn'))return;
 
-  // 既存のパーツ選択ボタンを探す
   const sampleBtn=equipEl.querySelector('[data-type], [data-part], [data-item]')
    ||Array.from(equipEl.querySelectorAll('button')).find(b=>/剣|ブレード|ハンマー|盾|銃|重り|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
 
@@ -2763,7 +2766,6 @@ onlineUi();
 
    btn.onclick=e=>{
     registerShoesWeaponDef();
-    // 元のボタンと同じ選択状態を反映
     sampleBtn.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('on','active','selected'));
     btn.classList.add('on','active','selected');
     try{
@@ -2773,7 +2775,6 @@ onlineUi();
      if(typeof tool!=='undefined'&&typeof tool==='string')tool='shoes';
      if(typeof curTool!=='undefined')curTool='shoes';
     }catch(_){}
-    // 親要素のイベント委譲がある場合も発火させる
     if(sampleBtn.getAttribute('onclick')){
      e.stopPropagation();
      if(typeof selectPart==='function')try{selectPart('shoes');}catch(_){}
@@ -2788,7 +2789,7 @@ onlineUi();
  registerShoesWeaponDef();
 
  /* --------------------------------------------------------------------------
-    2. プレイヤープロフィール ＆ クラウド実プレイヤー同期強化
+    2. インターネット完全同期（MQTT over WebSocket 2系統 + Firebase + BroadcastChannel）
     -------------------------------------------------------------------------- */
  const PROFILE_STORAGE_KEY='sa_arena_rank_profile_v1';
  const ASYNC_GHOSTS_KEY='sa_arena_async_ghosts_v1';
@@ -2800,6 +2801,8 @@ onlineUi();
  let cloudSyncDebounceTimer=null;
  let discoveredRtdbUrl=null;
  let syncChannel=null;
+ let latestMySyncPayload=null;
+ let onlineSyncConnectedCount=0;
 
  try{
   if(typeof BroadcastChannel!=='undefined'){
@@ -2808,6 +2811,8 @@ onlineUi();
     const msg=ev?.data;
     if(msg&&msg.type==='player_sync'&&msg.entry){
      mergeSingleCloudPlayer(msg.entry);
+    }else if(msg&&msg.type==='who_is_there'&&latestMySyncPayload){
+     try{syncChannel.postMessage({type:'player_sync',entry:latestMySyncPayload});}catch(_){}
     }
    };
   }
@@ -2817,12 +2822,12 @@ onlineUi();
   try{
    let uid=localStorage.getItem(DEVICE_UID_KEY);
    if(!uid){
-    uid='dev_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);
+    uid='dev_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
     localStorage.setItem(DEVICE_UID_KEY,uid);
    }
    return uid;
   }catch(_){
-   return 'dev_local_self';
+   return 'dev_local_'+Math.random().toString(36).slice(2,8);
   }
  }
 
@@ -2858,7 +2863,246 @@ onlineUi();
   return String(str||'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
  }
 
- // Firebase Realtime Database URL を自動検出（SDK形式を問わず確実にRESTでも通信可能にする）
+ function loadCachedCloudPlayers(){
+  if(cachedCloudPlayers.length)return cachedCloudPlayers;
+  try{
+   const raw=localStorage.getItem(CLOUD_CACHE_KEY);
+   const arr=raw?JSON.parse(raw):[];
+   if(Array.isArray(arr))cachedCloudPlayers=arr;
+  }catch(_){}
+  return cachedCloudPlayers;
+ }
+
+ function saveCachedCloudPlayers(list){
+  cachedCloudPlayers=list;
+  try{
+   localStorage.setItem(CLOUD_CACHE_KEY,JSON.stringify(list.slice(0,80)));
+  }catch(_){}
+ }
+
+ function normalizeRemotePlayerEntry(k,item,myUid,myName){
+  if(!item||typeof item!=='object')return null;
+  const uid=String(item.deviceUid||item.uid||item.id||k||'').trim();
+  if(!uid||uid===myUid)return null;
+  let nm=String(item.name||item.playerName||item.nick||'').trim()||'プレイヤー';
+  if(nm===myName){
+   nm=`${nm}#${uid.slice(-4)}`;
+  }
+  const rawItems=Array.isArray(item.items)?item.items:(Array.isArray(item.build)?item.build:[]);
+  return {
+   uid,
+   deviceUid:uid,
+   name:nm,
+   rp:Math.max(0,Math.round(Number(item.rp)||985)),
+   color:normalizeBodyColor(item.color),
+   orn:item.orn||'star',
+   items:rawItems,
+   isOnlinePlayer:true,
+   updatedAt:Number(item.updatedAt)||Date.now()
+  };
+ }
+
+ function mergeSingleCloudPlayer(entry){
+  const myUid=getDeviceUid();
+  const prof=loadPlayerProfile();
+  const norm=normalizeRemotePlayerEntry(entry?.uid||entry?.deviceUid,entry,myUid,prof.name);
+  if(!norm)return;
+  const cur=loadCachedCloudPlayers();
+  const map=new Map(cur.map(x=>[x.deviceUid||x.uid,x]));
+  const prev=map.get(norm.deviceUid);
+  if(!prev||(norm.updatedAt>=(prev.updatedAt||0))){
+   map.set(norm.deviceUid,norm);
+   const next=Array.from(map.values()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+   saveCachedCloudPlayers(next);
+   updateLiveOnlineStatusBadges();
+  }
+ }
+
+ function updateLiveOnlineStatusBadges(){
+  const humans=loadSavedAsyncOpponents();
+  const badge=getEl('saMmPoolBadge');
+  if(badge){
+   if(humans.length>0){
+    badge.textContent=`🌐 インターネットプレイヤー ${humans.length}人オンライン検出中`;
+   }else{
+    badge.textContent=onlineSyncConnectedCount>0
+     ?'🌐 インターネットサーバー接続完了（相手を探しています）'
+     :'🌐 インターネット接続中...';
+   }
+  }
+  if(getEl('rankingScreen')?.classList.contains('on')){
+   drawRankingRows();
+  }
+ }
+
+ // 軽量 MQTT v3.1.1 over WebSocket クライアント（Retainedメッセージで世界中の全プレイヤーと永続同期）
+ const MQTT_BROKERS=[
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+ ];
+ const MQTT_TOPIC_PREFIX='sleep_arena_global_v1/players/';
+ const activeMqttSockets=[];
+
+ function encodeUtf8Bytes(str){
+  return new TextEncoder().encode(String(str||''));
+ }
+ function encodeMqttString(str){
+  const b=encodeUtf8Bytes(str);
+  const out=new Uint8Array(2+b.length);
+  out[0]=(b.length>>8)&0xff;
+  out[1]=b.length&0xff;
+  out.set(b,2);
+  return out;
+ }
+ function encodeVarint(len){
+  const bytes=[];
+  let x=len;
+  do{
+   let d=x%128;
+   x=Math.floor(x/128);
+   if(x>0)d|=128;
+   bytes.push(d);
+  }while(x>0);
+  return new Uint8Array(bytes);
+ }
+ function concatBytes(arrays){
+  const total=arrays.reduce((s,a)=>s+a.length,0);
+  const out=new Uint8Array(total);
+  let off=0;
+  for(const a of arrays){out.set(a,off);off+=a.length;}
+  return out;
+ }
+ function buildMqttConnectPacket(clientId){
+  const proto=new Uint8Array([0x00,0x04,0x4d,0x51,0x54,0x54,0x04,0x02,0x00,0x3c]);
+  const payload=encodeMqttString(clientId);
+  const rem=encodeVarint(proto.length+payload.length);
+  return concatBytes([new Uint8Array([0x10]),rem,proto,payload]);
+ }
+ function buildMqttSubscribePacket(packetId,topicFilter){
+  const pid=new Uint8Array([(packetId>>8)&0xff,packetId&0xff]);
+  const tf=encodeMqttString(topicFilter);
+  const qos=new Uint8Array([0x00]);
+  const rem=encodeVarint(pid.length+tf.length+qos.length);
+  return concatBytes([new Uint8Array([0x82]),rem,pid,tf,qos]);
+ }
+ function buildMqttPublishRetainPacket(topic,jsonStr){
+  const tp=encodeMqttString(topic);
+  const body=encodeUtf8Bytes(jsonStr);
+  const rem=encodeVarint(tp.length+body.length);
+  return concatBytes([new Uint8Array([0x31]),rem,tp,body]); // 0x31 = PUBLISH + RETAIN
+ }
+
+ function publishEntryToMqttBrokers(entry){
+  if(!entry)return;
+  const topic=MQTT_TOPIC_PREFIX+entry.deviceUid;
+  const json=JSON.stringify(entry);
+  const pkt=buildMqttPublishRetainPacket(topic,json);
+  for(const st of activeMqttSockets){
+   if(st.ready&&st.ws&&st.ws.readyState===1){
+    try{st.ws.send(pkt);}catch(_){}
+   }
+  }
+ }
+
+ function connectSingleMqttBroker(url){
+  const state={url,ws:null,ready:false,buf:new Uint8Array(0),pingTimer:null};
+  activeMqttSockets.push(state);
+
+  const connect=()=>{
+   try{
+    const ws=new WebSocket(url,'mqtt');
+    ws.binaryType='arraybuffer';
+    state.ws=ws;
+    state.ready=false;
+    state.buf=new Uint8Array(0);
+
+    ws.onopen=()=>{
+     const cid='sa_'+getDeviceUid().slice(-10)+'_'+Math.random().toString(36).slice(2,6);
+     try{ws.send(buildMqttConnectPacket(cid));}catch(_){}
+    };
+
+    ws.onmessage=ev=>{
+     if(!(ev.data instanceof ArrayBuffer))return;
+     const chunk=new Uint8Array(ev.data);
+     state.buf=concatBytes([state.buf,chunk]);
+
+     while(state.buf.length>=2){
+      const header=state.buf[0];
+      const pktType=header>>4;
+      let mult=1,remLen=0,idx=1,hasAllLen=false;
+      while(idx<state.buf.length){
+       const b=state.buf[idx++];
+       remLen+=(b&127)*mult;
+       if((b&128)===0){hasAllLen=true;break;}
+       mult*=128;
+      }
+      if(!hasAllLen||state.buf.length<idx+remLen)break;
+
+      const body=state.buf.slice(idx,idx+remLen);
+      state.buf=state.buf.slice(idx+remLen);
+
+      if(pktType===2){
+       // CONNACK
+       if(!state.ready){
+        state.ready=true;
+        onlineSyncConnectedCount++;
+        updateLiveOnlineStatusBadges();
+       }
+       try{
+        ws.send(buildMqttSubscribePacket(1,MQTT_TOPIC_PREFIX+'+'));
+        if(latestMySyncPayload){
+         ws.send(buildMqttPublishRetainPacket(MQTT_TOPIC_PREFIX+latestMySyncPayload.deviceUid,JSON.stringify(latestMySyncPayload)));
+        }
+       }catch(_){}
+       clearInterval(state.pingTimer);
+       state.pingTimer=setInterval(()=>{
+        if(ws.readyState===1){
+         try{ws.send(new Uint8Array([0xc0,0x00]));}catch(_){}
+        }
+       },28000);
+      }else if(pktType===3){
+       // PUBLISH (Retained & Live)
+       try{
+        const qos=(header>>1)&3;
+        if(body.length<2)continue;
+        const tLen=(body[0]<<8)|body[1];
+        let pos=2+tLen;
+        if(qos>0)pos+=2;
+        if(pos<=body.length){
+         const payloadStr=new TextDecoder().decode(body.slice(pos));
+         const obj=JSON.parse(payloadStr);
+         if(obj&&typeof obj==='object'){
+          mergeSingleCloudPlayer(obj);
+         }
+        }
+       }catch(_){}
+      }
+     }
+    };
+
+    const handleClose=()=>{
+     if(state.ready){
+      state.ready=false;
+      onlineSyncConnectedCount=Math.max(0,onlineSyncConnectedCount-1);
+     }
+     clearInterval(state.pingTimer);
+     setTimeout(connect,3200);
+    };
+    ws.onclose=handleClose;
+    ws.onerror=()=>{try{ws.close();}catch(_){}};
+   }catch(_){
+    setTimeout(connect,4000);
+   }
+  };
+
+  connect();
+ }
+
+ for(const brokerUrl of MQTT_BROKERS){
+  connectSingleMqttBroker(brokerUrl);
+ }
+
+ // 既存HTML側のFirebaseも自動検出して併用
  function detectFirebaseDatabaseUrl(){
   if(discoveredRtdbUrl!==null)return discoveredRtdbUrl||null;
   const candidates=[];
@@ -2915,9 +3159,7 @@ onlineUi();
    }
   }catch(_){}
   try{
-   if(typeof db!=='undefined'&&db&&typeof db.ref==='function'){
-    return db.ref(path);
-   }
+   if(typeof db!=='undefined'&&db&&typeof db.ref==='function')return db.ref(path);
   }catch(_){}
   try{
    if(typeof firebase!=='undefined'&&firebase?.apps?.length&&typeof firebase.database==='function'){
@@ -2927,7 +3169,7 @@ onlineUi();
   return null;
  }
 
- async function readDbSnapshotOnce(ref,timeoutMs=2600){
+ async function readDbSnapshotOnce(ref,timeoutMs=1800){
   if(!ref)return null;
   const fetchPromise=(typeof ref.once==='function')
    ?ref.once('value')
@@ -2952,57 +3194,6 @@ onlineUi();
   return obj;
  }
 
- function loadCachedCloudPlayers(){
-  if(cachedCloudPlayers.length)return cachedCloudPlayers;
-  try{
-   const raw=localStorage.getItem(CLOUD_CACHE_KEY);
-   const arr=raw?JSON.parse(raw):[];
-   if(Array.isArray(arr))cachedCloudPlayers=arr;
-  }catch(_){}
-  return cachedCloudPlayers;
- }
-
- function saveCachedCloudPlayers(list){
-  cachedCloudPlayers=list;
-  try{
-   localStorage.setItem(CLOUD_CACHE_KEY,JSON.stringify(list.slice(0,50)));
-  }catch(_){}
- }
-
- function normalizeRemotePlayerEntry(k,item,myUid,myName){
-  if(!item||typeof item!=='object')return null;
-  const uid=String(item.deviceUid||item.uid||item.id||k||'').trim();
-  if(!uid||uid===myUid)return null;
-  let nm=String(item.name||item.playerName||item.nick||'').trim()||'プレイヤー';
-  if(nm===myName){
-   nm=`${nm}#${uid.slice(-4)}`;
-  }
-  const rawItems=Array.isArray(item.items)?item.items:(Array.isArray(item.build)?item.build:[]);
-  return {
-   uid,
-   deviceUid:uid,
-   name:nm,
-   rp:Math.max(0,Math.round(Number(item.rp)||985)),
-   color:normalizeBodyColor(item.color),
-   orn:item.orn||'star',
-   items:rawItems,
-   isOnlinePlayer:true,
-   updatedAt:Number(item.updatedAt)||Date.now()
-  };
- }
-
- function mergeSingleCloudPlayer(entry){
-  const myUid=getDeviceUid();
-  const prof=loadPlayerProfile();
-  const norm=normalizeRemotePlayerEntry(entry?.uid||entry?.deviceUid,entry,myUid,prof.name);
-  if(!norm)return;
-  const cur=loadCachedCloudPlayers();
-  const map=new Map(cur.map(x=>[x.deviceUid||x.uid,x]));
-  map.set(norm.deviceUid,norm);
-  const next=Array.from(map.values()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
-  saveCachedCloudPlayers(next);
- }
-
  async function syncCloudPlayersFromDb(){
   const myUid=getDeviceUid();
   const prof=loadPlayerProfile();
@@ -3016,25 +3207,23 @@ onlineUi();
    }
   };
 
-  // 1) SDK経由での取得（async_builds / sa_async_players）
   const paths=['sa_async_players','async_builds'];
   for(const p of paths){
    const ref=getRealtimeDbRef(p);
    if(ref){
     try{
-     const val=await readDbSnapshotOnce(ref,2200);
+     const val=await readDbSnapshotOnce(ref,1600);
      collectObjectMap(val);
     }catch(_){}
    }
   }
 
-  // 2) REST API経由での取得（Firebase SDK形式を問わず確実に取得）
   const rtdbUrl=detectFirebaseDatabaseUrl();
   if(rtdbUrl){
    await Promise.all(paths.map(async p=>{
     try{
      const ctrl=new AbortController();
-     const tid=setTimeout(()=>ctrl.abort(),2500);
+     const tid=setTimeout(()=>ctrl.abort(),1800);
      const res=await fetch(`${rtdbUrl}/${p}.json`,{signal:ctrl.signal,cache:'no-store'});
      clearTimeout(tid);
      if(res.ok){
@@ -3045,7 +3234,6 @@ onlineUi();
    }));
   }
 
-  // 既存のローカルキャッシュも統合
   for(const old of loadCachedCloudPlayers()){
    if(old&&old.deviceUid!==myUid&&!foundMap.has(old.deviceUid)){
     foundMap.set(old.deviceUid,old);
@@ -3055,6 +3243,7 @@ onlineUi();
   const list=Array.from(foundMap.values()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   if(list.length){
    saveCachedCloudPlayers(list);
+   updateLiveOnlineStatusBadges();
   }
   return list;
  }
@@ -3063,11 +3252,17 @@ onlineUi();
   const myUid=getDeviceUid();
   if(!entry)return;
   const clean=sanitizeForFirebase(entry);
+  latestMySyncPayload=clean;
 
+  // 1) MQTT over WebSocket 2系統へ即時配信（Retained保持）
+  publishEntryToMqttBrokers(clean);
+
+  // 2) 同一ブラウザ別タブへ即時配信
   try{
    if(syncChannel)syncChannel.postMessage({type:'player_sync',entry:clean});
   }catch(_){}
 
+  // 3) Firebase（設定されている場合）へ配信
   const paths=['sa_async_players/'+myUid,'async_builds/'+myUid];
   for(const p of paths){
    const ref=getRealtimeDbRef(p);
@@ -3093,7 +3288,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    3. スタイル定義（スマホ中央揃え・自動全画面・統一背景・VS画面拡大）
+    3. スタイル定義
     -------------------------------------------------------------------------- */
  const patchStyle=document.createElement('style');
  patchStyle.textContent=`
@@ -3474,9 +3669,9 @@ onlineUi();
    display:inline-block;
    font-size:12px;
    font-weight:900;
-   padding:3px 12px;
+   padding:4px 13px;
    border-radius:999px;
-   background:rgba(16,185,129,0.22);
+   background:rgba(16,185,129,0.24);
    border:1.5px solid #34d399;
    color:#6ee7b7;
    margin-bottom:10px;
@@ -3890,7 +4085,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    5. キャラクター ＋ 武器＆シューズパーツ描画（オートフィット見切れ防止）
+    5. キャラクター ＋ 武器＆シューズパーツ描画（赤化オーバーレイ対応）
     -------------------------------------------------------------------------- */
  function normalizeBodyColor(col){
   if(typeof col==='string'){
@@ -3982,7 +4177,8 @@ onlineUi();
   return {minX:-14,maxX:68,minY:-16,maxY:16};
  }
 
- function drawSingleWeaponVector(c,item){
+ // customTint: {fill, stroke} を指定すると武器本体を任意の赤み色で描画できる
+ function drawSingleWeaponVector(c,item,customTint=null){
   const t=String(item.type||'sword').toLowerCase();
   const rad=(Number(item.angle)||0)*Math.PI/180;
   c.save();
@@ -3991,11 +4187,14 @@ onlineUi();
   c.lineJoin='round';
   c.lineCap='round';
 
+  const applyTint=(defaultFill,defaultStroke='#1e293b',lw=2.4)=>{
+   c.fillStyle=customTint?customTint.fill:defaultFill;
+   c.strokeStyle=customTint?customTint.stroke:defaultStroke;
+   c.lineWidth=customTint?(lw+0.4):lw;
+  };
+
   if(t.includes('shoe')||t.includes('boot')||t.includes('シューズ')){
-   // スニーカー（シューズ）描画
-   c.fillStyle='#ff477e';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.3;
+   applyTint('#ff477e','#1e293b',2.3);
    c.beginPath();
    c.moveTo(-13,-10);
    c.lineTo(1,-10);
@@ -4005,71 +4204,64 @@ onlineUi();
    c.closePath();
    c.fill();
    c.stroke();
-   // 白い靴底
-   c.fillStyle='#ffffff';
-   c.fillRect(-14,5,34,4.5);
-   c.strokeRect(-14,5,34,4.5);
-   // スピードライン（羽根模様）
-   c.strokeStyle='#ffe066';
-   c.lineWidth=2;
-   c.beginPath();
-   c.moveTo(-8,-2);c.lineTo(5,-2);
-   c.moveTo(-10,1.5);c.lineTo(2,1.5);
-   c.stroke();
+   if(!customTint){
+    c.fillStyle='#ffffff';
+    c.fillRect(-14,5,34,4.5);
+    c.strokeRect(-14,5,34,4.5);
+    c.strokeStyle='#ffe066';
+    c.lineWidth=2;
+    c.beginPath();
+    c.moveTo(-8,-2);c.lineTo(5,-2);
+    c.moveTo(-10,1.5);c.lineTo(2,1.5);
+    c.stroke();
+   }
   }else if(t.includes('shield')||t.includes('buckler')){
-   c.fillStyle='#93c5fd';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.5;
+   applyTint('#93c5fd','#1e293b',2.5);
    c.beginPath();c.roundRect(-9,-26,18,52,7);c.fill();c.stroke();
-   c.strokeStyle='#ffffff';
-   c.lineWidth=1.5;
-   c.beginPath();c.moveTo(0,-16);c.lineTo(0,16);c.stroke();
+   if(!customTint){
+    c.strokeStyle='#ffffff';
+    c.lineWidth=1.5;
+    c.beginPath();c.moveTo(0,-16);c.lineTo(0,16);c.stroke();
+   }
   }else if(t.includes('hammer')||t.includes('mace')){
-   c.fillStyle='#d1d5db';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.4;
+   applyTint('#d1d5db','#1e293b',2.4);
    c.fillRect(-6,-4,44,8);c.strokeRect(-6,-4,44,8);
-   c.fillStyle='#fbbf24';
+   if(!customTint)c.fillStyle='#fbbf24';
    c.beginPath();c.roundRect(28,-19,22,38,5);c.fill();c.stroke();
   }else if(t.includes('blade')||t.includes('katana')||t.includes('scythe')){
-   c.fillStyle='#f8fafc';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.4;
+   applyTint('#f8fafc','#1e293b',2.4);
    c.beginPath();c.moveTo(0,-7);c.quadraticCurveTo(38,-12,64,-2);c.quadraticCurveTo(38,10,0,7);c.closePath();c.fill();c.stroke();
-   c.fillStyle='#f43f5e';
+   if(!customTint)c.fillStyle='#f43f5e';
    c.fillRect(-6,-10,7,20);c.strokeRect(-6,-10,7,20);
   }else if(t.includes('spear')||t.includes('lance')){
-   c.fillStyle='#cbd5e1';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.3;
+   applyTint('#cbd5e1','#1e293b',2.3);
    c.fillRect(-8,-3.5,58,7);c.strokeRect(-8,-3.5,58,7);
-   c.fillStyle='#38bdf8';
+   if(!customTint)c.fillStyle='#38bdf8';
    c.beginPath();c.moveTo(48,-9);c.lineTo(72,0);c.lineTo(48,9);c.closePath();c.fill();c.stroke();
   }else if(t.includes('gun')||t.includes('blaster')||t.includes('cannon')){
-   c.fillStyle='#cbd5e1';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.4;
+   applyTint('#cbd5e1','#1e293b',2.4);
    c.beginPath();c.roundRect(-8,-9,44,16,4);c.fill();c.stroke();
-   c.fillStyle='#64748b';
+   if(!customTint)c.fillStyle='#64748b';
    c.fillRect(-4,6,10,13);c.strokeRect(-4,6,10,13);
-   c.fillStyle='#38bdf8';
-   c.fillRect(32,-6,6,10);
+   if(!customTint){
+    c.fillStyle='#38bdf8';
+    c.fillRect(32,-6,6,10);
+   }
   }else if(t.includes('weight')||t.includes('ball')){
-   c.strokeStyle='#1e293b';c.lineWidth=3.2;
+   applyTint('#64748b','#1e293b',3.2);
    c.beginPath();c.moveTo(-10,0);c.lineTo(18,0);c.stroke();
-   c.fillStyle='#64748b';
    c.beginPath();c.arc(28,0,17,0,Math.PI*2);c.fill();c.stroke();
-   c.fillStyle='#cbd5e1';
-   c.beginPath();c.arc(23,-5,4.5,0,Math.PI*2);c.fill();
+   if(!customTint){
+    c.fillStyle='#cbd5e1';
+    c.beginPath();c.arc(23,-5,4.5,0,Math.PI*2);c.fill();
+   }
   }else if(t.includes('connector')){
-   c.fillStyle='#94a3b8';c.strokeStyle='#1e293b';c.lineWidth=2.2;
+   applyTint('#94a3b8','#1e293b',2.2);
    c.fillRect(-8,-5,48,10);c.strokeRect(-8,-5,48,10);
   }else{
-   c.fillStyle='#ffffff';
-   c.strokeStyle='#1e293b';
-   c.lineWidth=2.4;
+   applyTint('#ffffff','#1e293b',2.4);
    c.beginPath();c.moveTo(4,-6);c.lineTo(50,-6);c.lineTo(62,0);c.lineTo(50,6);c.lineTo(4,6);c.closePath();c.fill();c.stroke();
-   c.fillStyle='#f59e0b';
+   if(!customTint)c.fillStyle='#f59e0b';
    c.fillRect(-2,-13,7,26);c.strokeRect(-2,-13,7,26);
    c.fillRect(-11,-4,9,8);c.strokeRect(-11,-4,9,8);
   }
@@ -4254,7 +4446,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    7. 睡眠関連CPU20種（肩書き完全廃止・高密度両側武装）＋ 銃乱射防止
+    7. 睡眠関連CPU20種（高密度両側武装）＋ 銃乱射防止
     -------------------------------------------------------------------------- */
  function resolveValidWeaponType(preferred){
   registerShoesWeaponDef();
@@ -4309,7 +4501,6 @@ onlineUi();
   return list;
  }
 
- // 睡眠に関係ある動物・物のみの名前＋高密度両側武装（20バリエーション）
  const CPU_ARCHETYPES=[
   {
    id:'koala',name:'コアラ',rp:1095,color:'#94a3b8',orn:'leaf',aggression:1.32,
@@ -4663,12 +4854,12 @@ onlineUi();
   };
   try{
    const others=loadSavedAsyncOpponents();
-   const nextList=[entry,...others].slice(0,40);
+   const nextList=[entry,...others].slice(0,50);
    localStorage.setItem(ASYNC_GHOSTS_KEY,JSON.stringify(nextList));
   }catch(_){}
 
   clearTimeout(cloudSyncDebounceTimer);
-  cloudSyncDebounceTimer=setTimeout(()=>pushMyProfileToCloud(entry),200);
+  cloudSyncDebounceTimer=setTimeout(()=>pushMyProfileToCloud(entry),120);
   return entry;
  }
 
@@ -4843,46 +5034,123 @@ onlineUi();
   }
  }
 
- // シューズ効果：早く走れる ＋ 時間経過で耐久が減って壊れる
- function stepShoesPhysicsAndDurability(dt){
+ // 武器のワールド座標を算出（向き反転にも対応）
+ function getFighterWeaponWorldPos(f,it,cache){
+  let local=null;
+  if(typeof itemPos==='function'){
+   try{local=itemPos(it,f.items,cache);}catch(_){}
+  }
+  if(!local||!Number.isFinite(local.x)||!Number.isFinite(local.y)){
+   local=computeItemWorldPos(it,f.items,cache);
+  }
+  const flip=(Number(f.facing)||1)<0?-1:1;
+  const lx=(Number(local.x)||0)*flip;
+  const ly=Number(local.y)||0;
+  let ang=Number(local.angle??it.angle)||0;
+  if(flip<0)ang=180-ang;
+  return {
+   wx:(Number(f.x)||0)+lx,
+   wy:(Number(f.y)||0)+ly,
+   angle:ang,
+   flip
+  };
+ }
+
+ // 壊れた武器がポーンと弾き飛んで落下するエフェクト生成
+ function spawnBrokenFlyingWeapon(type,wx,wy,angle,pushDir=1){
+  if(brokenFlyingWeapons.length>45)brokenFlyingWeapons.shift();
+  const dir=pushDir||((Math.random()<0.5)?-1:1);
+  brokenFlyingWeapons.push({
+   type:type||'sword',
+   x:wx,
+   y:wy,
+   angle:angle||0,
+   vx:dir*(3.2+Math.random()*3.8),
+   vy:-(4.6+Math.random()*3.4),
+   vAngle:(dir*(6.5+Math.random()*7.5)),
+   alpha:1.0
+  });
+ }
+
+ // 武器のダメージ蓄積・赤化・破壊飛散・シューズ耐久減少を毎フレーム監視
+ function stepWeaponsDamageAndBreakPhysics(dt){
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
   const combatActive=(performance.now()-battleStartedAt>950);
+  const now=performance.now();
 
   for(const f of fighters){
-   if(!Array.isArray(f.items)||Number(f.hp)<=0)continue;
+   if(!Array.isArray(f.items))continue;
+   const prevMap=prevWeaponsSnapshot.get(f)||new Map();
+   const nextMap=new Map();
+   const cache=new Map();
+   const fHp=Number(f.hp);
 
    let activeShoes=0;
+
    for(let i=f.items.length-1;i>=0;i--){
     const it=f.items[i];
     if(!it)continue;
+    const key=it.id!=null?it.id:('idx_'+i+'_'+it.type);
     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
-    if(!isShoe)continue;
 
+    if(!Number.isFinite(Number(it.maxHp))){
+     it.maxHp=isShoe?SHOES_MAX_HP:(Number(it.hp)||26);
+    }
     if(!Number.isFinite(Number(it.hp))){
-     it.hp=SHOES_MAX_HP;
-     it.maxHp=SHOES_MAX_HP;
+     it.hp=it.maxHp;
     }
 
-    if(combatActive&&it.hp>0){
+    // シューズの時間経過耐久減少
+    if(isShoe&&combatActive&&fHp>0&&it.hp>0){
      it.hp-=SHOES_DECAY_PER_SEC*dt;
-     if(it.hp<=0){
-      it.hp=0;
-      if(typeof f.x==='number'&&typeof f.y==='number'){
-       spawnPlatformDebrisWorld(f.x-16,f.y+36,32,8,false);
-      }
-      playSfx('break');
-      f.items.splice(i,1);
-      continue;
-     }
     }
-    if(it.hp>0)activeShoes++;
+
+    const pos=getFighterWeaponWorldPos(f,it,cache);
+    const prev=prevMap.get(key);
+
+    // ダメージを受けた瞬間（HPが減った）に赤フラッシュ予約
+    if(prev&&Number(it.hp)<prev.hp-0.05){
+     weaponFlashUntil.set(it,now+130);
+    }
+
+    // 耐久0以下で壊れた瞬間 → 武器を弾き飛ばして配列から除去
+    if(Number(it.hp)<=0){
+     it.hp=0;
+     const pushDir=((Number(f.facing)||1)>=0)?-1:1;
+     spawnBrokenFlyingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir);
+     playSfx('break');
+     f.items.splice(i,1);
+     continue;
+    }
+
+    if(isShoe&&it.hp>0)activeShoes++;
+
+    nextMap.set(key,{
+     type:it.type,
+     wx:pos.wx,
+     wy:pos.wy,
+     angle:pos.angle,
+     hp:Number(it.hp)
+    });
    }
 
+   // 元コード側で直接 f.items から削除された武器も検知して弾き飛ばす
+   if(fHp>0&&combatActive){
+    for(const [oldKey,oldInfo] of prevMap.entries()){
+     if(!nextMap.has(oldKey)&&oldInfo.hp>0){
+      const pushDir=((Number(f.facing)||1)>=0)?-1:1;
+      spawnBrokenFlyingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir);
+      playSfx('break');
+     }
+    }
+   }
+
+   prevWeaponsSnapshot.set(f,nextMap);
    f.__saActiveShoes=activeShoes;
 
    // シューズ装備中は横移動スピードを大幅にアップ
-   if(activeShoes>0&&typeof f.x==='number'&&typeof f.vx==='number'){
+   if(activeShoes>0&&fHp>0&&typeof f.x==='number'&&typeof f.vx==='number'){
     const speedBoost=activeShoes>=2?0.62:0.38;
     if(Math.abs(f.vx)>6){
      f.x+=f.vx*speedBoost*dt;
@@ -4902,7 +5170,6 @@ onlineUi();
 
   const aggr=Number(eF.__saAggression)||1.25;
 
-  // 銃・遠距離武器のクールダウンは絶対にいじらない（異常乱射防止）
   if(Array.isArray(eF.items)){
    for(const it of eF.items){
     if(!it||typeof it.cool!=='number'||it.cool<=0)continue;
@@ -4969,7 +5236,7 @@ onlineUi();
   }
   const logEl=getEl('battlelog');
   if(logEl){
-   const tag=oppLoadout.isOnlinePlayer?' [ONLINE PLAYER]':'';
+   const tag=oppLoadout.isOnlinePlayer?' [INTERNET]':'';
    logEl.textContent=isRankedAsync
     ?`オンライン対戦 vs ${oppLoadout.name}${tag} (${oppLoadout.rp||990} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
     :`CPUバトル vs ${oppLoadout.name}`;
@@ -5042,6 +5309,9 @@ onlineUi();
   platformStateStore.clear();
   trackedStagePlatforms=[];
   platformDebris=[];
+  brokenFlyingWeapons=[];
+  prevWeaponsSnapshot=new WeakMap();
+  weaponFlashUntil=new WeakMap();
   lastWorldTransform=null;
  }
 
@@ -5230,16 +5500,75 @@ onlineUi();
   };
  }
 
+ // 武器の赤化オーバーレイ＋弾き飛び破壊武器＋足場描画
  function drawPlatformAndReadyOverlays(ctx){
   const now=performance.now();
   const m=lastWorldTransform;
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
 
-  // シューズ装着時の疾走風エフェクト描画
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
+
+  // 1) 武器＆シューズがダメージに応じてどんどん赤くなる描画
   for(const f of fighters){
+   if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
+   const cache=new Map();
+
+   for(const it of f.items){
+    if(!it||!it.type)continue;
+    const maxHp=Math.max(1,Number(it.maxHp)||26);
+    const curHp=Math.max(0,Number(it.hp)??maxHp);
+    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/maxHp)));
+    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
+    const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+
+    // シューズは常時足元に表示、他武器はダメージが入るとどんどん赤くなる
+    if(dmgRatio<=0.01&&!isFlashing&&!isShoe)continue;
+
+    const pos=getFighterWeaponWorldPos(f,it,cache);
+    const wx=isShoe?(Number(f.x)||0):(pos.wx);
+    const wy=isShoe?((Number(f.y)||0)+46):(pos.wy);
+    const ang=isShoe?0:pos.angle;
+
+    const spx=m?(m.a*wx+m.e):wx;
+    const spy=m?(m.d*wy+m.f):wy;
+    const sx=m?m.a:1;
+    const sy=m?m.d:1;
+
+    // 壊れかけ（ダメージ72%以上）は小刻みに震える
+    const shake=(dmgRatio>=0.72)?((Math.random()-0.5)*2.6):0;
+
+    ctx.save();
+    ctx.translate(spx+shake,spy+shake);
+    ctx.scale(isShoe?(sx*pos.flip*0.85):sx,isShoe?(sy*0.85):sy);
+
+    if(dmgRatio>0.01||isFlashing){
+     const effRatio=isFlashing?Math.max(dmgRatio,0.75):dmgRatio;
+     // 白 → 薄ピンク → 赤 → 真っ赤へと変化する赤色ティント
+     const gVal=Math.round(145*(1-effRatio));
+     const bVal=Math.round(145*(1-effRatio));
+     const fillAlpha=(0.24+effRatio*0.72).toFixed(2);
+     const strokeAlpha=(0.50+effRatio*0.50).toFixed(2);
+     if(effRatio>=0.65){
+      ctx.shadowColor='rgba(255, 24, 48, 0.85)';
+      ctx.shadowBlur=8;
+     }
+     drawSingleWeaponVector(
+      ctx,
+      {type:it.type,x:0,y:0,angle:ang},
+      {
+       fill:`rgba(255, ${gVal}, ${bVal}, ${fillAlpha})`,
+       stroke:`rgba(235, ${Math.round(35*(1-effRatio))}, ${Math.round(35*(1-effRatio))}, ${strokeAlpha})`
+      }
+     );
+    }else if(isShoe){
+     drawSingleWeaponVector(ctx,{type:'shoes',x:0,y:0,angle:0});
+    }
+    ctx.restore();
+   }
+
+   // シューズ装着中の疾走ライン
    if((f.__saActiveShoes||0)>0&&Math.abs(Number(f.vx)||0)>35&&typeof f.x==='number'&&typeof f.y==='number'){
     const sp=m?{x:m.a*f.x+m.e,y:m.d*f.y+m.f}:{x:f.x,y:f.y};
     const dir=f.vx>=0?-1:1;
@@ -5254,6 +5583,43 @@ onlineUi();
    }
   }
 
+  // 2) 壊れて弾き飛ぶ武器のアニメーション描画
+  for(let i=brokenFlyingWeapons.length-1;i>=0;i--){
+   const bw=brokenFlyingWeapons[i];
+   bw.x+=bw.vx;
+   bw.y+=bw.vy;
+   bw.vy+=0.34;
+   bw.angle+=bw.vAngle;
+   if(bw.y>=342){
+    bw.y=342;
+    bw.vy=-bw.vy*0.42;
+    bw.vx*=0.76;
+    bw.vAngle*=0.72;
+   }
+   bw.alpha-=0.015;
+   if(bw.alpha<=0){
+    brokenFlyingWeapons.splice(i,1);
+    continue;
+   }
+   const spx=m?(m.a*bw.x+m.e):bw.x;
+   const spy=m?(m.d*bw.y+m.f):bw.y;
+   const sx=m?m.a:1;
+   const sy=m?m.d:1;
+
+   ctx.save();
+   ctx.globalAlpha=Math.max(0,bw.alpha);
+   ctx.translate(spx,spy);
+   ctx.scale(sx,sy);
+   drawSingleWeaponVector(
+    ctx,
+    {type:bw.type,x:0,y:0,angle:bw.angle},
+    {fill:'rgba(255, 110, 120, 0.85)',stroke:'rgba(220, 38, 38, 0.95)'}
+   );
+   ctx.restore();
+  }
+  ctx.globalAlpha=1;
+
+  // 3) 壊れる足場描画
   for(const p of trackedStagePlatforms){
    if(!p)continue;
    const st=getOrCreatePlatformState(p);
@@ -5394,6 +5760,19 @@ onlineUi();
    return !isDrawingOverlay&&canvas&&canvas.id==='arena'&&!!getEl('battle')?.classList.contains('on');
   }
 
+  // 元のゲームが描画する「武器の耐久値ゲージ（小さな横長バー）」を検出してスキップする
+  function isWeaponDurabilityGaugeRect(ctx,x,y,w,h){
+   if(h>=1.5&&h<=8&&w>=8&&w<=64){
+    const m=ctx.getTransform();
+    const sy=m.d*y+m.f;
+    // 画面最上部のプレイヤーHPバー（sy < 38）は除外し、フィールド上の武器HPゲージだけ消す
+    if(sy>42){
+     return true;
+    }
+   }
+   return false;
+  }
+
   function drawPlayerRedArrowIndicator(ctx,x,y,label){
    const text=String(label||'あなた').trim();
    const bob=Math.sin(performance.now()*0.008)*4;
@@ -5474,13 +5853,26 @@ onlineUi();
 
   const origFillRect=proto.fillRect;
   proto.fillRect=function(x,y,w,h){
-   if(isBattleCanvasActive(this.canvas)&&h===14&&w>=110){
-    const m=this.getTransform();
-    if(Math.abs(m.b)<0.002&&Math.abs(m.c)<0.002){
-     lastWorldTransform=m;
+   if(isBattleCanvasActive(this.canvas)){
+    if(h===14&&w>=110){
+     const m=this.getTransform();
+     if(Math.abs(m.b)<0.002&&Math.abs(m.c)<0.002){
+      lastWorldTransform=m;
+     }
+    }
+    if(isWeaponDurabilityGaugeRect(this,x,y,w,h)){
+     return;
     }
    }
    return origFillRect.call(this,x,y,w,h);
+  };
+
+  const origStrokeRect=proto.strokeRect;
+  proto.strokeRect=function(x,y,w,h){
+   if(isBattleCanvasActive(this.canvas)&&isWeaponDurabilityGaugeRect(this,x,y,w,h)){
+    return;
+   }
+   return origStrokeRect.call(this,x,y,w,h);
   };
 
   const origArc=proto.arc;
@@ -5514,7 +5906,7 @@ onlineUi();
          if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
         }
 
-        stepShoesPhysicsAndDurability(dt);
+        stepWeaponsDamageAndBreakPhysics(dt);
         stepSmartCpuCombatAssist();
         stepBreakablePlatformsPhysics();
 
@@ -5531,23 +5923,6 @@ onlineUi();
          const pF=bObj?.a||livePlayerFighter;
          const eF=bObj?.b||liveEnemyFighter;
          const m=lastWorldTransform;
-
-         // シューズ装着中のキャラの足元にシューズアイコンを描画
-         for(const f of [pF,eF]){
-          if(!f||!Array.isArray(f.items))continue;
-          const shoeItems=f.items.filter(it=>it&&String(it.type||'').toLowerCase().includes('shoe')&&Number(it.hp)>0);
-          if(shoeItems.length&&m&&typeof f.x==='number'&&typeof f.y==='number'){
-           c.save();
-           c.setTransform(1,0,0,1,0,0);
-           const spx=m.a*f.x+m.e;
-           const spy=m.d*(f.y+46)+m.f;
-           const dir=(f.facing||1)>=0?1:-1;
-           c.translate(spx,spy);
-           c.scale(dir*0.85,0.85);
-           drawSingleWeaponVector(c,{type:'shoes',x:0,y:0,angle:0});
-           c.restore();
-          }
-         }
 
          let playerScreenPt=null;
          let enemyScreenPt=null;
@@ -6318,7 +6693,8 @@ onlineUi();
   clearTimeout(vsLaunchTimer);
 
   buildMatchmakingScreen();
-  saveMyBuildToAsyncPool();
+  const myEntry=saveMyBuildToAsyncPool();
+  pushMyProfileToCloud(myEntry);
 
   const prof=loadPlayerProfile();
   const saveData=readPlayerSaveData();
@@ -6334,8 +6710,8 @@ onlineUi();
   const box=getEl('saMmContent');
   if(!box)return;
   box.innerHTML=`
-   <div class="sa-mm-status">対戦相手を検索中...</div>
-   ${cachedHumans.length?`<div class="sa-mm-pool-badge">🌐 オンラインプレイヤー ${cachedHumans.length}人検出</div>`:''}
+   <div class="sa-mm-status">インターネットの対戦相手を検索中...</div>
+   <div class="sa-mm-pool-badge" id="saMmPoolBadge">${cachedHumans.length?`🌐 インターネットプレイヤー ${cachedHumans.length}人オンライン検出中`:'🌐 インターネットサーバーへ接続中...'}</div>
    <canvas id="saMmSelfCv" width="320" height="280" style="width:min(280px,70vw);height:auto;"></canvas>
    <div class="sa-vs-name">${escapeHtml(prof.name)}</div>
    <div class="sa-vs-rp">${prof.rp} RP</div>
@@ -6358,14 +6734,22 @@ onlineUi();
    );
   }
 
-  matchmakingTimer=setTimeout(async()=>{
+  // MQTT / Firebase から実プレイヤーが届くまで最大1.4秒ポーリング待機（届き次第すぐ進む）
+  const searchStart=performance.now();
+  const pollForOnlineOpponents=async()=>{
    if(!isMatchmakingActive)return;
    const {humans,cpus}=await fetchAsyncOpponentPool();
    if(!isMatchmakingActive)return;
 
-   // 実プレイヤーが存在する場合は85%の確率で実プレイヤーを優先マッチング
+   const elapsed=performance.now()-searchStart;
+   if(humans.length===0&&elapsed<1400){
+    matchmakingTimer=setTimeout(pollForOnlineOpponents,180);
+    return;
+   }
+
+   // リアル対CPU ＝ 6.5 対 3.5（65%の確率でインターネットの実プレイヤーとマッチング）
    let opp=null;
-   if(humans.length>0&&Math.random()<0.85){
+   if(humans.length>0&&Math.random()<0.65){
     opp=humans[Math.floor(Math.random()*humans.length)];
    }else{
     opp=cpus[Math.floor(Math.random()*cpus.length)]||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
@@ -6390,7 +6774,7 @@ onlineUi();
       <div class="sa-vs-text">VS</div>
       <div class="sa-vs-side">
        <canvas id="saVsRightCv" width="320" height="280"></canvas>
-       <div class="sa-vs-name">${escapeHtml(oppDisplay)}${opp.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':''}</div>
+       <div class="sa-vs-name">${escapeHtml(oppDisplay)}${opp.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}</div>
        <div class="sa-vs-rp">${oppRp} RP</div>
       </div>
      </div>
@@ -6439,7 +6823,9 @@ onlineUi();
      });
     },1200);
    });
-  },650);
+  };
+
+  matchmakingTimer=setTimeout(pollForOnlineOpponents,450);
  }
 
  function buildRankingScreen(){
@@ -6471,7 +6857,7 @@ onlineUi();
      <span style="color:#7ee0ff;margin-right:10px">#${idx+1}</span>
      <span>${escapeHtml(row.name)}</span>
      ${row.isSelf?'<span class="sa-tag-self">あなた</span>':''}
-     ${row.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':''}
+     ${row.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}
     </div>
     <div style="font-weight:900;color:#ffe066">${row.rp} RP</div>
    </div>
@@ -6601,7 +6987,7 @@ onlineUi();
  },true);
 
  /* --------------------------------------------------------------------------
-    13. スマホ全画面切替（戦闘開始で自動全画面／終了で自動解除）
+    13. スマホ全画面切替
     -------------------------------------------------------------------------- */
  function enterBattleFullscreen(){
   const el=getEl('battle');
@@ -6647,11 +7033,13 @@ onlineUi();
  buildRateUpdateScreen();
  renderTitleScreen();
  renderHomeMenuScreen();
- saveMyBuildToAsyncPool();
+ const initEntry=saveMyBuildToAsyncPool();
+ pushMyProfileToCloud(initEntry);
  syncCloudPlayersFromDb();
  setInterval(()=>{
+  if(latestMySyncPayload)publishEntryToMqttBrokers(latestMySyncPayload);
   syncCloudPlayersFromDb();
- },15000);
+ },12000);
 })();
 </script>
 </body></html>
