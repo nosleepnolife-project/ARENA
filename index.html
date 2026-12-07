@@ -2563,11 +2563,11 @@ onlineUi();
 </script>
 <script>
 /* ============================================================================
-   SLEEP ARENA × 武器赤化＆飛散破壊 × インターネット確実同期 × リアル6.5:CPU3.5
+   SLEEP ARENA × 武器赤化グラデーション＆ポロポロ脱落 × インターネット同期
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV36Applied)return;
- window.__saFullPatchV36Applied=true;
+ if(window.__saFullPatchV37Applied)return;
+ window.__saFullPatchV37Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2628,10 +2628,11 @@ onlineUi();
  let lastMatchRateResult=null;
  let isDrawingOverlay=false;
 
- // 武器のダメージ赤化＆飛散破壊エフェクト管理
+ // 武器の初期耐久値記録・赤化・ポロポロ脱落パーツ管理
+ let weaponInitialHpMap=new WeakMap();
  let prevWeaponsSnapshot=new WeakMap();
  let weaponFlashUntil=new WeakMap();
- let brokenFlyingWeapons=[];
+ let detachedFallingWeapons=[];
 
  /* --------------------------------------------------------------------------
     0. 元のHTMLのボタンをスキャンして記憶する
@@ -2935,7 +2936,6 @@ onlineUi();
   }
  }
 
- // 軽量 MQTT v3.1.1 over WebSocket クライアント（Retainedメッセージで世界中の全プレイヤーと永続同期）
  const MQTT_BROKERS=[
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
@@ -2989,7 +2989,7 @@ onlineUi();
   const tp=encodeMqttString(topic);
   const body=encodeUtf8Bytes(jsonStr);
   const rem=encodeVarint(tp.length+body.length);
-  return concatBytes([new Uint8Array([0x31]),rem,tp,body]); // 0x31 = PUBLISH + RETAIN
+  return concatBytes([new Uint8Array([0x31]),rem,tp,body]);
  }
 
  function publishEntryToMqttBrokers(entry){
@@ -3042,7 +3042,6 @@ onlineUi();
       state.buf=state.buf.slice(idx+remLen);
 
       if(pktType===2){
-       // CONNACK
        if(!state.ready){
         state.ready=true;
         onlineSyncConnectedCount++;
@@ -3061,7 +3060,6 @@ onlineUi();
         }
        },28000);
       }else if(pktType===3){
-       // PUBLISH (Retained & Live)
        try{
         const qos=(header>>1)&3;
         if(body.length<2)continue;
@@ -3102,7 +3100,6 @@ onlineUi();
   connectSingleMqttBroker(brokerUrl);
  }
 
- // 既存HTML側のFirebaseも自動検出して併用
  function detectFirebaseDatabaseUrl(){
   if(discoveredRtdbUrl!==null)return discoveredRtdbUrl||null;
   const candidates=[];
@@ -3254,15 +3251,12 @@ onlineUi();
   const clean=sanitizeForFirebase(entry);
   latestMySyncPayload=clean;
 
-  // 1) MQTT over WebSocket 2系統へ即時配信（Retained保持）
   publishEntryToMqttBrokers(clean);
 
-  // 2) 同一ブラウザ別タブへ即時配信
   try{
    if(syncChannel)syncChannel.postMessage({type:'player_sync',entry:clean});
   }catch(_){}
 
-  // 3) Firebase（設定されている場合）へ配信
   const paths=['sa_async_players/'+myUid,'async_builds/'+myUid];
   for(const p of paths){
    const ref=getRealtimeDbRef(p);
@@ -4079,13 +4073,13 @@ onlineUi();
    else if(type==='decide'){tone(ctx,'square',587,880,0.06,0.04,0);tone(ctx,'square',880,1174,0.09,0.04,0.05);}
    else if(type==='found'){tone(ctx,'triangle',523,659,0.08,0.05,0);tone(ctx,'triangle',784,1046,0.16,0.055,0.08);}
    else if(type==='crack')tone(ctx,'triangle',310,165,0.065,0.045,0);
-   else if(type==='break'){tone(ctx,'sawtooth',260,95,0.14,0.055,0);tone(ctx,'square',190,65,0.18,0.05,0.04);}
+   else if(type==='break'){tone(ctx,'triangle',320,140,0.09,0.045,0);tone(ctx,'sine',210,95,0.12,0.04,0.03);}
    else if(type==='respawn'){tone(ctx,'sine',523,784,0.08,0.045,0);tone(ctx,'triangle',784,1046,0.12,0.05,0.06);}
   }catch(_){}
  }
 
  /* --------------------------------------------------------------------------
-    5. キャラクター ＋ 武器＆シューズパーツ描画（赤化オーバーレイ対応）
+    5. キャラクター ＋ 武器＆シューズパーツ描画（元の白抜きスタイル＋赤化ティント対応）
     -------------------------------------------------------------------------- */
  function normalizeBodyColor(col){
   if(typeof col==='string'){
@@ -4177,7 +4171,7 @@ onlineUi();
   return {minX:-14,maxX:68,minY:-16,maxY:16};
  }
 
- // customTint: {fill, stroke} を指定すると武器本体を任意の赤み色で描画できる
+ // customTint: {fill, stroke} を渡すと武器全体が赤く染まる（ポロッと落ちたパーツは薄グレー）
  function drawSingleWeaponVector(c,item,customTint=null){
   const t=String(item.type||'sword').toLowerCase();
   const rad=(Number(item.angle)||0)*Math.PI/180;
@@ -4190,7 +4184,7 @@ onlineUi();
   const applyTint=(defaultFill,defaultStroke='#1e293b',lw=2.4)=>{
    c.fillStyle=customTint?customTint.fill:defaultFill;
    c.strokeStyle=customTint?customTint.stroke:defaultStroke;
-   c.lineWidth=customTint?(lw+0.4):lw;
+   c.lineWidth=customTint?(lw+0.3):lw;
   };
 
   if(t.includes('shoe')||t.includes('boot')||t.includes('シューズ')){
@@ -4911,7 +4905,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    8. オンラインHP100固定 ＋ シューズ高速移動＆時間耐久減少 ＋ 強豪CPUアシスト
+    8. オンラインHP100固定 ＋ 武器赤化グラデーション＆ポロポロ脱落システム
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
@@ -4976,7 +4970,7 @@ onlineUi();
    const wType=resolveValidWeaponType(it.type);
    const isShoe=String(wType).toLowerCase().includes('shoe');
    const baseHp=isShoe?SHOES_MAX_HP:(Number(it.maxHp)||Number(it.hp)||dObj[wType]?.hp||28);
-   return {
+   const itemObj={
     ...it,
     id:it.id||(idx+1),
     type:wType,
@@ -4984,6 +4978,8 @@ onlineUi();
     maxHp:baseHp,
     cool:0
    };
+   weaponInitialHpMap.set(itemObj,baseHp);
+   return itemObj;
   });
   fighter.items=rebuilt;
   fighter.initialItems=rebuilt.map(i=>({...i}));
@@ -5014,7 +5010,11 @@ onlineUi();
 
   eF.color=arch.color;
   eF.orn=arch.orn;
-  eF.items=arch.items.map(it=>({...it}));
+  eF.items=arch.items.map(it=>{
+   const copy={...it};
+   weaponInitialHpMap.set(copy,Number(copy.maxHp)||Number(copy.hp)||26);
+   return copy;
+  });
   eF.initialItems=arch.items.map(it=>({...it}));
   eF.__saAggression=arch.aggression||1.25;
 
@@ -5032,6 +5032,35 @@ onlineUi();
   if(logEl){
    logEl.textContent=`CPUバトル vs ${arch.name}（装備${arch.items.length}個）`;
   }
+ }
+
+ // 武器の初期耐久値を正確に取得＆記憶（未登録なら現在のhpまたはdefs[type].hpを初期値として確定）
+ function getWeaponInitialHp(it){
+  if(!it)return 26;
+  const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+  if(isShoe)return SHOES_MAX_HP;
+
+  let initHp=weaponInitialHpMap.get(it);
+  const curHp=Number(it.hp);
+  const explicitMax=Number(it.maxHp);
+  const defHp=(typeof defs==='object'&&defs&&it.type&&defs[it.type])?Number(defs[it.type].hp):NaN;
+
+  if(!Number.isFinite(initHp)||initHp<=0){
+   if(Number.isFinite(explicitMax)&&explicitMax>0){
+    initHp=explicitMax;
+   }else if(Number.isFinite(curHp)&&curHp>0){
+    initHp=Number.isFinite(defHp)&&defHp>0?Math.max(curHp,defHp):curHp;
+   }else if(Number.isFinite(defHp)&&defHp>0){
+    initHp=defHp;
+   }else{
+    initHp=26;
+   }
+   weaponInitialHpMap.set(it,initHp);
+  }else if(Number.isFinite(curHp)&&curHp>initHp){
+   initHp=curHp;
+   weaponInitialHpMap.set(it,initHp);
+  }
+  return initHp;
  }
 
  // 武器のワールド座標を算出（向き反転にも対応）
@@ -5056,24 +5085,26 @@ onlineUi();
   };
  }
 
- // 壊れた武器がポーンと弾き飛んで落下するエフェクト生成
- function spawnBrokenFlyingWeapon(type,wx,wy,angle,pushDir=1){
-  if(brokenFlyingWeapons.length>45)brokenFlyingWeapons.shift();
+ // 壊れた武器が「ポロッ」と外れて重力で落下し、地面で転がるパーツ生成
+ function spawnDetachedFallingWeapon(type,wx,wy,angle,pushDir=1){
+  if(detachedFallingWeapons.length>55)detachedFallingWeapons.shift();
   const dir=pushDir||((Math.random()<0.5)?-1:1);
-  brokenFlyingWeapons.push({
+  detachedFallingWeapons.push({
    type:type||'sword',
    x:wx,
    y:wy,
    angle:angle||0,
-   vx:dir*(3.2+Math.random()*3.8),
-   vy:-(4.6+Math.random()*3.4),
-   vAngle:(dir*(6.5+Math.random()*7.5)),
-   alpha:1.0
+   vx:dir*(0.85+Math.random()*1.45),     // 勢いよく吹っ飛ばず、ポロッと外れる横速度
+   vy:-(1.3+Math.random()*1.5),          // ほんの少し浮いてからストンと落ちる
+   vAngle:dir*(2.6+Math.random()*3.4),   // コロコロ回転しながら落ちる
+   lifeMs:4400,                          // 地面に転がってしばらく残る
+   createdAt:performance.now(),
+   bounced:0
   });
  }
 
- // 武器のダメージ蓄積・赤化・破壊飛散・シューズ耐久減少を毎フレーム監視
- function stepWeaponsDamageAndBreakPhysics(dt){
+ // 武器の耐久値監視・シューズ減少・壊れたらポロポロ取れる処理
+ function stepWeaponsDamageAndDetachPhysics(dt){
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
   const combatActive=(performance.now()-battleStartedAt>950);
@@ -5088,43 +5119,60 @@ onlineUi();
 
    let activeShoes=0;
 
+   // 先に初期HPを確定し、壊れた親IDも追跡する
+   const brokenParentIds=new Set();
+   for(const it of f.items){
+    if(!it)continue;
+    getWeaponInitialHp(it);
+    if(Number(it.hp)<=0&&it.id!=null){
+     brokenParentIds.add(it.id);
+    }
+   }
+   // 連鎖的に子パーツも親が壊れていたら外れるようにする
+   let addedChild=true;
+   while(addedChild){
+    addedChild=false;
+    for(const it of f.items){
+     if(it&&it.id!=null&&!brokenParentIds.has(it.id)&&it.parent&&it.parent!=='body'&&brokenParentIds.has(it.parent)){
+      brokenParentIds.add(it.id);
+      addedChild=true;
+     }
+    }
+   }
+
    for(let i=f.items.length-1;i>=0;i--){
     const it=f.items[i];
     if(!it)continue;
     const key=it.id!=null?it.id:('idx_'+i+'_'+it.type);
     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
-    if(!Number.isFinite(Number(it.maxHp))){
-     it.maxHp=isShoe?SHOES_MAX_HP:(Number(it.hp)||26);
-    }
-    if(!Number.isFinite(Number(it.hp))){
-     it.hp=it.maxHp;
-    }
-
-    // シューズの時間経過耐久減少
-    if(isShoe&&combatActive&&fHp>0&&it.hp>0){
-     it.hp-=SHOES_DECAY_PER_SEC*dt;
+    if(isShoe&&combatActive&&fHp>0&&Number(it.hp)>0){
+     it.hp=Number(it.hp)-SHOES_DECAY_PER_SEC*dt;
     }
 
     const pos=getFighterWeaponWorldPos(f,it,cache);
     const prev=prevMap.get(key);
 
-    // ダメージを受けた瞬間（HPが減った）に赤フラッシュ予約
+    // ダメージを受けた瞬間は少し赤くフラッシュ
     if(prev&&Number(it.hp)<prev.hp-0.05){
-     weaponFlashUntil.set(it,now+130);
+     weaponFlashUntil.set(it,now+140);
     }
 
-    // 耐久0以下で壊れた瞬間 → 武器を弾き飛ばして配列から除去
-    if(Number(it.hp)<=0){
+    const isBroken=(Number(it.hp)<=0)||(it.id!=null&&brokenParentIds.has(it.id));
+
+    // 耐久0以下で壊れた瞬間 → 武器がポロッと外れて落下
+    if(isBroken){
      it.hp=0;
      const pushDir=((Number(f.facing)||1)>=0)?-1:1;
-     spawnBrokenFlyingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir);
+     const dropX=isShoe?(Number(f.x)||0):pos.wx;
+     const dropY=isShoe?((Number(f.y)||0)+44):pos.wy;
+     spawnDetachedFallingWeapon(it.type,dropX,dropY,pos.angle,pushDir);
      playSfx('break');
      f.items.splice(i,1);
      continue;
     }
 
-    if(isShoe&&it.hp>0)activeShoes++;
+    if(isShoe&&Number(it.hp)>0)activeShoes++;
 
     nextMap.set(key,{
      type:it.type,
@@ -5135,12 +5183,12 @@ onlineUi();
     });
    }
 
-   // 元コード側で直接 f.items から削除された武器も検知して弾き飛ばす
+   // 元コード側で直接 f.items から削除された武器も検知してポロッと落とす
    if(fHp>0&&combatActive){
     for(const [oldKey,oldInfo] of prevMap.entries()){
      if(!nextMap.has(oldKey)&&oldInfo.hp>0){
       const pushDir=((Number(f.facing)||1)>=0)?-1:1;
-      spawnBrokenFlyingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir);
+      spawnDetachedFallingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir);
       playSfx('break');
      }
     }
@@ -5149,7 +5197,7 @@ onlineUi();
    prevWeaponsSnapshot.set(f,nextMap);
    f.__saActiveShoes=activeShoes;
 
-   // シューズ装備中は横移動スピードを大幅にアップ
+   // シューズ装備中は横移動スピードをアップ
    if(activeShoes>0&&fHp>0&&typeof f.x==='number'&&typeof f.vx==='number'){
     const speedBoost=activeShoes>=2?0.62:0.38;
     if(Math.abs(f.vx)>6){
@@ -5309,7 +5357,8 @@ onlineUi();
   platformStateStore.clear();
   trackedStagePlatforms=[];
   platformDebris=[];
-  brokenFlyingWeapons=[];
+  detachedFallingWeapons=[];
+  weaponInitialHpMap=new WeakMap();
   prevWeaponsSnapshot=new WeakMap();
   weaponFlashUntil=new WeakMap();
   lastWorldTransform=null;
@@ -5500,7 +5549,7 @@ onlineUi();
   };
  }
 
- // 武器の赤化オーバーレイ＋弾き飛び破壊武器＋足場描画
+ // 耐久値に応じた赤色ティント（白 → 薄ピンク → 赤 → 真っ赤）とポロポロ落ちた武器の描画
  function drawPlatformAndReadyOverlays(ctx){
   const now=performance.now();
   const m=lastWorldTransform;
@@ -5510,21 +5559,20 @@ onlineUi();
   const bObj=typeof battle!=='undefined'?battle:null;
   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
 
-  // 1) 武器＆シューズがダメージに応じてどんどん赤くなる描画
+  // 1) 武器＆シューズが耐久値減少に比例してどんどん赤くなる描画
   for(const f of fighters){
    if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
    const cache=new Map();
 
    for(const it of f.items){
     if(!it||!it.type)continue;
-    const maxHp=Math.max(1,Number(it.maxHp)||26);
-    const curHp=Math.max(0,Number(it.hp)??maxHp);
-    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/maxHp)));
+    const initHp=Math.max(1,getWeaponInitialHp(it));
+    const curHp=Math.max(0,Number(it.hp)??initHp);
+    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
     const isFlashing=(weaponFlashUntil.get(it)||0)>now;
     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
-    // シューズは常時足元に表示、他武器はダメージが入るとどんどん赤くなる
-    if(dmgRatio<=0.01&&!isFlashing&&!isShoe)continue;
+    if(dmgRatio<=0.02&&!isFlashing&&!isShoe)continue;
 
     const pos=getFighterWeaponWorldPos(f,it,cache);
     const wx=isShoe?(Number(f.x)||0):(pos.wx);
@@ -5536,30 +5584,29 @@ onlineUi();
     const sx=m?m.a:1;
     const sy=m?m.d:1;
 
-    // 壊れかけ（ダメージ72%以上）は小刻みに震える
-    const shake=(dmgRatio>=0.72)?((Math.random()-0.5)*2.6):0;
+    // 壊れかけ（残り耐久25%以下）は小刻みに震える
+    const shake=(dmgRatio>=0.75)?((Math.random()-0.5)*2.4):0;
 
     ctx.save();
     ctx.translate(spx+shake,spy+shake);
     ctx.scale(isShoe?(sx*pos.flip*0.85):sx,isShoe?(sy*0.85):sy);
 
-    if(dmgRatio>0.01||isFlashing){
-     const effRatio=isFlashing?Math.max(dmgRatio,0.75):dmgRatio;
-     // 白 → 薄ピンク → 赤 → 真っ赤へと変化する赤色ティント
-     const gVal=Math.round(145*(1-effRatio));
-     const bVal=Math.round(145*(1-effRatio));
-     const fillAlpha=(0.24+effRatio*0.72).toFixed(2);
-     const strokeAlpha=(0.50+effRatio*0.50).toFixed(2);
-     if(effRatio>=0.65){
-      ctx.shadowColor='rgba(255, 24, 48, 0.85)';
-      ctx.shadowBlur=8;
+    if(dmgRatio>0.02||isFlashing){
+     const effRatio=isFlashing?Math.max(dmgRatio,0.65):dmgRatio;
+     // 残り耐久が減るほど緑・青成分が抜けて鮮やかな赤〜真っ赤へ変化
+     const gb=Math.round(215*(1-effRatio));
+     const fillAlpha=(0.20+effRatio*0.76).toFixed(2);
+     const strokeAlpha=(0.45+effRatio*0.55).toFixed(2);
+     if(effRatio>=0.60){
+      ctx.shadowColor='rgba(255, 30, 50, 0.85)';
+      ctx.shadowBlur=7;
      }
      drawSingleWeaponVector(
       ctx,
       {type:it.type,x:0,y:0,angle:ang},
       {
-       fill:`rgba(255, ${gVal}, ${bVal}, ${fillAlpha})`,
-       stroke:`rgba(235, ${Math.round(35*(1-effRatio))}, ${Math.round(35*(1-effRatio))}, ${strokeAlpha})`
+       fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
+       stroke:`rgba(225, ${Math.round(45*(1-effRatio))}, ${Math.round(45*(1-effRatio))}, ${strokeAlpha})`
       }
      );
     }else if(isShoe){
@@ -5583,37 +5630,56 @@ onlineUi();
    }
   }
 
-  // 2) 壊れて弾き飛ぶ武器のアニメーション描画
-  for(let i=brokenFlyingWeapons.length-1;i>=0;i--){
-   const bw=brokenFlyingWeapons[i];
-   bw.x+=bw.vx;
-   bw.y+=bw.vy;
-   bw.vy+=0.34;
-   bw.angle+=bw.vAngle;
-   if(bw.y>=342){
-    bw.y=342;
-    bw.vy=-bw.vy*0.42;
-    bw.vx*=0.76;
-    bw.vAngle*=0.72;
-   }
-   bw.alpha-=0.015;
-   if(bw.alpha<=0){
-    brokenFlyingWeapons.splice(i,1);
+  // 2) ポロッと外れて地面に落ち、バウンドして転がる壊れた武器の描画
+  const groundY=342;
+  for(let i=detachedFallingWeapons.length-1;i>=0;i--){
+   const dw=detachedFallingWeapons[i];
+   const age=now-dw.createdAt;
+   if(age>=dw.lifeMs){
+    detachedFallingWeapons.splice(i,1);
     continue;
    }
-   const spx=m?(m.a*bw.x+m.e):bw.x;
-   const spy=m?(m.d*bw.y+m.f):bw.y;
+
+   dw.x+=dw.vx;
+   dw.y+=dw.vy;
+   dw.vy+=0.26;
+   dw.angle+=dw.vAngle;
+
+   // 画面端の壁で軽く跳ね返る
+   if(dw.x<28){dw.x=28;dw.vx=Math.abs(dw.vx)*0.5;}
+   if(dw.x>932){dw.x=932;dw.vx=-Math.abs(dw.vx)*0.5;}
+
+   // 地面に着地したら軽くバウンドしてコロコロ転がる
+   if(dw.y>=groundY){
+    dw.y=groundY;
+    if(Math.abs(dw.vy)>1.1){
+     dw.vy=-dw.vy*0.36;
+     dw.bounced++;
+    }else{
+     dw.vy=0;
+    }
+    dw.vx*=0.86;
+    dw.vAngle*=0.80;
+    if(Math.abs(dw.vx)<0.05)dw.vx=0;
+    if(Math.abs(dw.vAngle)<0.12)dw.vAngle=0;
+   }
+
+   const remainMs=dw.lifeMs-age;
+   const alpha=remainMs<800?Math.max(0,remainMs/800):0.92;
+
+   const spx=m?(m.a*dw.x+m.e):dw.x;
+   const spy=m?(m.d*dw.y+m.f):dw.y;
    const sx=m?m.a:1;
    const sy=m?m.d:1;
 
    ctx.save();
-   ctx.globalAlpha=Math.max(0,bw.alpha);
+   ctx.globalAlpha=alpha;
    ctx.translate(spx,spy);
    ctx.scale(sx,sy);
    drawSingleWeaponVector(
     ctx,
-    {type:bw.type,x:0,y:0,angle:bw.angle},
-    {fill:'rgba(255, 110, 120, 0.85)',stroke:'rgba(220, 38, 38, 0.95)'}
+    {type:dw.type,x:0,y:0,angle:dw.angle},
+    {fill:'rgba(226, 232, 240, 0.90)',stroke:'rgba(71, 85, 105, 0.95)'}
    );
    ctx.restore();
   }
@@ -5760,12 +5826,11 @@ onlineUi();
    return !isDrawingOverlay&&canvas&&canvas.id==='arena'&&!!getEl('battle')?.classList.contains('on');
   }
 
-  // 元のゲームが描画する「武器の耐久値ゲージ（小さな横長バー）」を検出してスキップする
+  // 武器の小さな耐久値ゲージ矩形だけを非表示にする
   function isWeaponDurabilityGaugeRect(ctx,x,y,w,h){
    if(h>=1.5&&h<=8&&w>=8&&w<=64){
     const m=ctx.getTransform();
     const sy=m.d*y+m.f;
-    // 画面最上部のプレイヤーHPバー（sy < 38）は除外し、フィールド上の武器HPゲージだけ消す
     if(sy>42){
      return true;
     }
@@ -5906,7 +5971,7 @@ onlineUi();
          if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
         }
 
-        stepWeaponsDamageAndBreakPhysics(dt);
+        stepWeaponsDamageAndDetachPhysics(dt);
         stepSmartCpuCombatAssist();
         stepBreakablePlatformsPhysics();
 
@@ -6734,7 +6799,6 @@ onlineUi();
    );
   }
 
-  // MQTT / Firebase から実プレイヤーが届くまで最大1.4秒ポーリング待機（届き次第すぐ進む）
   const searchStart=performance.now();
   const pollForOnlineOpponents=async()=>{
    if(!isMatchmakingActive)return;
