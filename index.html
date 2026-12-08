@@ -12819,7 +12819,7 @@ onlineUi();
 
       1.15,
 
-      opp.color||'#ffffff',
+      opp.color||'#ffe28a',
 
       opp.orn||'star',
 
@@ -12839,17 +12839,33 @@ onlineUi();
 
     vsLaunchTimer=setTimeout(()=>{
 
+     if(!isMatchmakingActive)return;
+
      isMatchmakingActive=false;
 
-     if(backBtn)backBtn.style.display='';
+     const curtain=getEl('saFadeCurtain');
 
-     triggerFadeTransition(()=>{
+     if(curtain)curtain.classList.remove('show');
 
-      launchAsyncBattleViaNativeFlow({...opp,name:oppDisplay,rp:oppRp,items:oppItems},selectedBuildSlot);
+     launchAsyncRankedBattle({
+
+      name:oppDisplay,
+
+      rp:oppRp,
+
+      color:opp.color||'#ffe28a',
+
+      orn:opp.orn||'star',
+
+      aggression:opp.aggression||1.25,
+
+      isOnlinePlayer:!!opp.isOnlinePlayer,
+
+      items:oppItems
 
      });
 
-    },1200);
+    },1800);
 
    });
 
@@ -12857,7 +12873,7 @@ onlineUi();
 
 
 
-  matchmakingTimer=setTimeout(pollForOnlineOpponents,450);
+  matchmakingTimer=setTimeout(pollForOnlineOpponents,280);
 
  }
 
@@ -12877,15 +12893,13 @@ onlineUi();
 
    <button type="button" class="sa-back-btn" id="saRankBackBtn">戻る</button>
 
-   <div style="font-size:20px;font-weight:900;margin-bottom:12px">🏆 ランクポイントランキング</div>
+   <div style="font-size:20px;font-weight:900;margin-bottom:10px">オンラインランキング</div>
 
    <div class="sa-rank-panel" id="saRankListBox"></div>
 
   `;
 
   document.body.appendChild(sec);
-
-
 
   getEl('saRankBackBtn').onclick=e=>{
 
@@ -12903,29 +12917,29 @@ onlineUi();
 
  function drawRankingRows(){
 
-  const list=getRankedLeaderboard();
-
   const box=getEl('saRankListBox');
 
   if(!box)return;
 
-  box.innerHTML=list.map((row,idx)=>`
+  const rows=getRankedLeaderboard();
 
-   <div class="sa-rank-item" style="${row.isSelf?'background:rgba(59,111,143,0.45);border-radius:8px':''}">
+  box.innerHTML=rows.slice(0,50).map((r,idx)=>`
 
-    <div style="font-weight:900;font-size:15px">
+   <div class="sa-rank-item" style="${r.isSelf?'background:rgba(255,224,102,0.16);border-radius:8px;':''}">
 
-     <span style="color:#7ee0ff;margin-right:10px">#${idx+1}</span>
+    <div style="font-weight:900;color:${idx===0?'#ffe066':'#9bd7ff'};min-width:44px">#${idx+1}</div>
 
-     <span>${escapeHtml(row.name)}</span>
+    <div style="flex:1;font-weight:800">
 
-     ${row.isSelf?'<span class="sa-tag-self">あなた</span>':''}
+     ${escapeHtml(r.name)}
 
-     ${row.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}
+     ${r.isSelf?'<span class="sa-tag-self">あなた</span>':''}
+
+     ${r.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}
 
     </div>
 
-    <div style="font-weight:900;color:#ffe066">${row.rp} RP</div>
+    <div style="font-weight:900;color:#ffe066">${r.rp} RP</div>
 
    </div>
 
@@ -12935,21 +12949,17 @@ onlineUi();
 
 
 
- async function renderRankingScreen(){
+ function renderRankingScreen(){
 
   buildRankingScreen();
 
-  saveMyBuildToAsyncPool();
+  const myEntry=saveMyBuildToAsyncPool();
+
+  pushMyProfileToCloud(myEntry);
 
   drawRankingRows();
 
-  await syncCloudPlayersFromDb();
-
-  if(getEl('rankingScreen')?.classList.contains('on')){
-
-   drawRankingRows();
-
-  }
+  syncCloudPlayersFromDb().then(()=>drawRankingRows()).catch(()=>{});
 
  }
 
@@ -12961,11 +12971,207 @@ onlineUi();
 
     -------------------------------------------------------------------------- */
 
+ function launchAsyncRankedBattle(opp){
+
+  syncSelectedBuildSlotToSave(selectedBuildSlot);
+
+  const saveData=readPlayerSaveData();
+
+  const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(i=>({...i}));
+
+  const pickedStage=pickRandomStageFromGrid();
+
+
+
+  currentOpponentProfile={name:opp.name,rp:opp.rp};
+
+  activeAsyncMatch={
+
+   oppName:opp.name,
+
+   oppRp:opp.rp,
+
+   stageKey:pickedStage.key,
+
+   stageName:pickedStage.name
+
+  };
+
+  lastMatchRateResult=null;
+
+
+
+  pendingCustomMatch={
+
+   isRankedAsync:true,
+
+   chosenStageKey:pickedStage.key,
+
+   chosenStageName:pickedStage.name,
+
+   myLoadout:{
+
+    color:saveData.color,
+
+    orn:saveData.orn,
+
+    items:myItems
+
+   },
+
+   oppLoadout:{
+
+    name:opp.name,
+
+    rp:opp.rp,
+
+    color:opp.color,
+
+    orn:opp.orn,
+
+    aggression:opp.aggression||1.25,
+
+    isOnlinePlayer:!!opp.isOnlinePlayer,
+
+    items:(opp.items||[]).map(i=>({...i}))
+
+   }
+
+  };
+
+
+
+  if(typeof gameMode!=='undefined')gameMode='online';
+
+  if(typeof onlineRole!=='undefined')onlineRole='host';
+
+  if(typeof stageKey!=='undefined'&&pickedStage.key)stageKey=pickedStage.key;
+
+
+
+  if(pickedStage.btn){
+
+   try{pickedStage.btn.click();}catch(_){}
+
+  }
+
+
+
+  hideAllCustomOverlays();
+
+
+
+  const curtain=getEl('saFadeCurtain');
+
+  if(curtain)curtain.classList.remove('show');
+
+
+
+  let started=false;
+
+  if(typeof startOnlineCpuFallback==='function'){
+
+   try{
+
+    startOnlineCpuFallback();
+
+    started=true;
+
+   }catch(_){}
+
+  }
+
+
+
+  if(!started||!getEl('battle')?.classList.contains('on')){
+
+   if(typeof battle!=='undefined'&&battle){
+
+    battle.online=true;
+
+    battle.stage=pickedStage.key||battle.stage||'grass';
+
+   }
+
+   forceSwitchScreen('battle');
+
+   if(typeof startBattle==='function'){
+
+    try{startBattle();}catch(_){}
+
+   }
+
+  }
+
+
+
+  enforceEqualOnlineBattleStats();
+
+  setTimeout(flushPendingCustomMatch,20);
+
+  setTimeout(flushPendingCustomMatch,90);
+
+  setTimeout(flushPendingCustomMatch,200);
+
+ }
+
+
+
+ /* --------------------------------------------------------------------------
+
+    13. スマホ全画面切替 ＆ ギブアップボタン（即レート減少）
+
+    -------------------------------------------------------------------------- */
+
+ function enterBattleFullscreen(){
+
+  const b=getEl('battle');
+
+  if(!b)return;
+
+  b.classList.add('sa-mobile-fs');
+
+  document.documentElement.style.overflow='hidden';
+
+  document.body.style.overflow='hidden';
+
+  if(!document.fullscreenElement&&b.requestFullscreen){
+
+   b.requestFullscreen().catch(()=>{});
+
+  }
+
+  setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
+
+ }
+
+
+
+ function exitBattleFullscreen(){
+
+  const b=getEl('battle');
+
+  if(b)b.classList.remove('sa-mobile-fs');
+
+  document.documentElement.style.overflow='';
+
+  document.body.style.overflow='';
+
+  if(document.fullscreenElement&&document.exitFullscreen){
+
+   document.exitFullscreen().catch(()=>{});
+
+  }
+
+ }
+
+
+
  function ensureBattleGiveupBar(){
 
-  const battleEl=getEl('battle');
+  const box=document.querySelector('#battle .battlebox');
 
-  if(!battleEl||getEl('saBattleGiveupBar'))return;
+  if(!box||getEl('saBattleGiveupBar'))return;
 
   const bar=document.createElement('div');
 
@@ -12973,13 +13179,11 @@ onlineUi();
 
   bar.innerHTML=`<button type="button" id="saGiveupBtn">ギブアップ</button>`;
 
-  const box=battleEl.querySelector('.battlebox')||battleEl;
-
   box.appendChild(bar);
 
+  getEl('saGiveupBtn').onclick=e=>{
 
-
-  getEl('saGiveupBtn').onclick=()=>{
+   e.preventDefault();e.stopPropagation();
 
    playSfx('decide');
 
@@ -12991,275 +13195,135 @@ onlineUi();
 
 
 
- function launchAsyncBattleViaNativeFlow(opponentData,myBuildSlot){
+ function ensureBackButtonsOnNativeScreens(){
 
-  isMatchmakingActive=false;
+  const configs=[
 
-  lastMatchRateResult=null;
+   {screenId:'modes',target:'home'},
 
-  lastPhysicsStepAt=0;
+   {screenId:'stages',target:'modes'},
 
-  resetBreakablePlatforms();
+   {screenId:'equip',target:'home'},
 
-  capturedFighters=[];
+   {screenId:'options',target:'home'},
 
-  livePlayerFighter=null;
+   {screenId:'replay',target:'home'}
 
-  liveEnemyFighter=null;
+  ];
 
-  battleStartedAt=performance.now();
+  configs.forEach(({screenId,target})=>{
 
-  readyBannerUntil=battleStartedAt+950;
+   const sec=getEl(screenId);
 
+   if(!sec)return;
 
+   let hasBack=false;
 
-  syncSelectedBuildSlotToSave(myBuildSlot);
+   sec.querySelectorAll('button').forEach(b=>{
 
+    if(/戻る|back/i.test(b.textContent||'')){
 
+     hasBack=true;
 
-  const saveData=readPlayerSaveData();
+     if(!b.classList.contains('sa-back-btn')){
 
-  const safeIdx=Math.min(saveData.builds.length-1,Math.max(0,Number(myBuildSlot)||0));
+      b.style.position='fixed';
 
-  const myRawItems=saveData.builds[safeIdx]||saveData.builds[0]||[];
+      b.style.top='16px';
 
-  const opp=opponentData||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
+      b.style.right='18px';
 
-  const oppRawItems=ensureBothSidesArmed(Array.isArray(opp.items)?opp.items:[]);
+      b.style.zIndex='1200';
 
+     }
 
+     if(screenId==='options'&&!b.__saOptBackHooked){
 
-  currentOpponentProfile={
+      b.__saOptBackHooked=true;
 
-   name:opp.name||pickRandomSleepName(),
+      b.addEventListener('click',e=>{
 
-   rp:opp.rp||1010
+       if(optionsOpenedFromTitle){
 
-  };
+        e.preventDefault();
 
+        e.stopPropagation();
 
+        optionsOpenedFromTitle=false;
 
-  ensureBattleGiveupBar();
+        forceSwitchScreen('title');
 
-  hideAllCustomOverlays();
+       }
 
+      },true);
 
+     }
 
-  fireNativeElement(nativeRegistry.battleBtn);
+    }
 
-  const singleModeBtn=document.querySelector('#modes [data-mode="single"]');
+   });
 
-  if(singleModeBtn)fireNativeElement(singleModeBtn);
+   if(!hasBack&&!sec.querySelector('.sa-back-btn')){
 
+    const btn=document.createElement('button');
 
+    btn.type='button';
 
-  const pickedStage=pickRandomStageFromGrid();
+    btn.className='sa-back-btn';
 
-  if(pickedStage.key&&typeof stageKey!=='undefined'){
+    btn.textContent='戻る';
 
-   stageKey=pickedStage.key;
+    btn.onclick=e=>{
 
-  }
+     e.preventDefault();e.stopPropagation();
 
+     playSfx('decide');
 
+     if(screenId==='options'&&optionsOpenedFromTitle){
 
-  pendingCustomMatch={
+      optionsOpenedFromTitle=false;
 
-   myLoadout:{color:saveData.color,orn:saveData.orn,items:myRawItems},
+      forceSwitchScreen('title');
 
-   oppLoadout:{
+      return;
 
-    name:currentOpponentProfile.name,
+     }
 
-    rp:currentOpponentProfile.rp,
+     forceSwitchScreen(target);
 
-    color:opp.color||'#ffffff',
+    };
 
-    orn:opp.orn||'star',
-
-    items:oppRawItems,
-
-    aggression:opp.aggression||1.25,
-
-    isOnlinePlayer:!!opp.isOnlinePlayer
-
-   },
-
-   isRankedAsync:true,
-
-   chosenStageName:pickedStage.name||pickedStage.key
-
-  };
-
-  activeAsyncMatch={settled:false,oppName:currentOpponentProfile.name,oppRp:currentOpponentProfile.rp};
-
-
-
-  if(pickedStage.btn){
-
-   fireNativeElement(pickedStage.btn);
-
-  }
-
-
-
-  const toOppBtn=getEl('toOpp');
-
-  if(toOppBtn)fireNativeElement(toOppBtn);
-
-
-
-  if(isMobile())enterBattleFullscreen();
-
-  flushPendingCustomMatch();
-
-  setTimeout(flushPendingCustomMatch,60);
-
-  setTimeout(flushPendingCustomMatch,180);
-
-  setTimeout(flushPendingCustomMatch,320);
-
- }
-
-
-
- setInterval(()=>{
-
-  if(getEl('result')?.classList.contains('on')){
-
-   exitBattleFullscreen();
-
-   finalizeMatchRateOnce();
-
-   prepareResultSingleNextButton();
-
-  }
-
- },200);
-
-
-
- document.addEventListener('click',e=>{
-
-  const trigger=e.target?.closest('button');
-
-  if(!trigger)return;
-
-  if(trigger.closest('#battle')&&trigger.id!=='saGiveupBtn'){
-
-   const txt=(trigger.textContent||'')+' '+(trigger.id||'');
-
-   if(/ギブアップ|降参|giveup|surrender/i.test(txt)){
-
-    e.preventDefault();
-
-    e.stopPropagation();
-
-    playSfx('decide');
-
-    executeGiveUpAndPenalize();
-
-   }else if(/終了|戻る|やめる|quit|back/i.test(txt)){
-
-    pendingCustomMatch=null;
-
-    activeAsyncMatch=null;
-
-    lastMatchRateResult=null;
-
-    resetBreakablePlatforms();
-
-    exitBattleFullscreen();
+    sec.appendChild(btn);
 
    }
 
-  }
-
- },true);
-
-
-
- /* --------------------------------------------------------------------------
-
-    13. スマホ全画面切替
-
-    -------------------------------------------------------------------------- */
-
- function enterBattleFullscreen(){
-
-  const el=getEl('battle');
-
-  if(!el)return;
-
-  el.classList.add('sa-mobile-fs');
-
-  const req=el.requestFullscreen||el.webkitRequestFullscreen;
-
-  if(req&&!document.fullscreenElement){
-
-   try{const p=req.call(el);if(p&&p.catch)p.catch(()=>{});}catch(_){}
-
-  }
-
-  if(getEl('arenaFullscreen'))getEl('arenaFullscreen').textContent='⤢ 全画面解除';
-
- }
-
- function exitBattleFullscreen(){
-
-  const el=getEl('battle');
-
-  if(el)el.classList.remove('sa-mobile-fs');
-
-  if(document.fullscreenElement){
-
-   const ex=document.exitFullscreen||document.webkitExitFullscreen;
-
-   if(ex){try{ex.call(document);}catch(_){}}
-
-  }
-
-  if(getEl('arenaFullscreen'))getEl('arenaFullscreen').textContent='⛶ 全画面';
+  });
 
  }
 
 
 
- (function setupBattleBarControls(){
+ const modesGrid=document.querySelector('#modes .grid');
 
-  const bar=getEl('battle')?.querySelector('.titlebar');
+ if(modesGrid){
 
-  if(!bar||getEl('arenaFullscreen'))return;
+  modesGrid.querySelectorAll('.choice').forEach(card=>{
 
-  const fsBtn=document.createElement('button');
+   if((card.dataset?.mode||'')==='online'||/オンライン/.test(card.textContent||'')){
 
-  fsBtn.id='arenaFullscreen';
+    card.style.display='none';
 
-  fsBtn.type='button';
+   }
 
-  fsBtn.textContent='⛶ 全画面';
+  });
 
-  fsBtn.onclick=()=>{
-
-   const active=!!document.fullscreenElement||getEl('battle')?.classList.contains('sa-mobile-fs');
-
-   if(active)exitBattleFullscreen();
-
-   else enterBattleFullscreen();
-
-  };
-
-  bar.appendChild(fsBtn);
-
- })();
+ }
 
 
 
- // 初期化＆定期クラウド同期
+ ensureBackButtonsOnNativeScreens();
 
- registerShoesWeaponDef();
-
- ensureShoesInEquipUI();
+ ensureBattleGiveupBar();
 
  buildBattleHubScreen();
 
@@ -13269,26 +13333,40 @@ onlineUi();
 
  buildRateUpdateScreen();
 
- renderTitleScreen();
+ prepareResultSingleNextButton();
 
- renderHomeMenuScreen();
 
- const initEntry=saveMyBuildToAsyncPool();
 
- pushMyProfileToCloud(initEntry);
+ // 初回起動時に自分の最新プロフィールとビルドを即座にインターネットへブロードキャスト
 
- syncCloudPlayersFromDb();
+ const initialMyEntry=saveMyBuildToAsyncPool();
+
+ pushMyProfileToCloud(initialMyEntry);
+
+ syncCloudPlayersFromDb().catch(()=>{});
+
+
 
  setInterval(()=>{
 
-  if(latestMySyncPayload)publishEntryToMqttBrokers(latestMySyncPayload);
+  if(latestMySyncPayload){
 
-  syncCloudPlayersFromDb();
+   latestMySyncPayload.updatedAt=Date.now();
 
- },12000);
+   publishEntryToMqttBrokers(latestMySyncPayload);
+
+  }
+
+ },18000);
+
+
+
+ renderTitleScreen();
 
 })();
 
 </script>
+
+
 
 </body></html>
