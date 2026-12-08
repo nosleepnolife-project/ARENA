@@ -2571,9 +2571,9 @@ onlineUi();
 
 (()=>{
 
- if(window.__saFullPatchV38Applied)return;
+ if(window.__saFullPatchV39Applied)return;
 
- window.__saFullPatchV38Applied=true;
+ window.__saFullPatchV39Applied=true;
 
 
 
@@ -2727,6 +2727,8 @@ onlineUi();
 
   battleBtn:null,
 
+  cpuModeBtn:null,
+
   optionBtn:null
 
  };
@@ -2774,6 +2776,18 @@ onlineUi();
    nativeRegistry.equipBtn=hBtns.find(b=>b.dataset?.go==='equip'||/装備|ビルド|equip|build/.test(getSig(b)))||hBtns[0]||null;
 
    nativeRegistry.battleBtn=hBtns.find(b=>b.dataset?.go==='modes'||/バトル|対戦|battle|mode/.test(getSig(b)))||hBtns[1]||null;
+
+  }
+
+
+
+  const modesEl=getEl('modes');
+
+  if(modesEl){
+
+   const mBtns=Array.from(modesEl.querySelectorAll('.choice, button, [data-mode]'));
+
+   nativeRegistry.cpuModeBtn=mBtns.find(b=>(b.dataset?.mode==='cpu'||b.dataset?.mode==='single'||/cpu|1p|ひとり/i.test(getSig(b)))&&(b.dataset?.mode!=='online'))||mBtns[0]||null;
 
   }
 
@@ -3115,8 +3129,6 @@ onlineUi();
 
 
 
-   // 他の武器ボタンが押された時はシューズ強制モードを解除
-
    equipEl.addEventListener('click',e=>{
 
     const clickedBtn=e.target?.closest('button, [data-type], [data-part], [data-item]');
@@ -3144,8 +3156,6 @@ onlineUi();
    },true);
 
 
-
-   // キャンバス上をクリックして配置した直後、ネイティブ側が剣などを追加した場合も自動でシューズへ変換
 
    const handleCanvasPlaceAfter=()=>{
 
@@ -3261,8 +3271,6 @@ onlineUi();
 
 
 
-    // 元の武器ボタンのネイティブ選択状態を同期させる（剣をベースに選択状態にし、すぐshoesへ差し替える）
-
     const swordSample=equipEl.querySelector('[data-type="sword"], [data-part="sword"], [data-item="sword"]')||sampleBtn;
 
     if(swordSample&&swordSample!==btn){
@@ -3291,8 +3299,6 @@ onlineUi();
 
 
 
-    // もしボタン押下と同時にパーツが追加される仕様だった場合は即座にシューズへ置換
-
     if(beforeSet){
 
      convertLatestSwordToShoesInActiveBuild(beforeSet);
@@ -3316,8 +3322,6 @@ onlineUi();
  registerShoesWeaponDef();
 
 
-
- // 装備画面の再描画でシューズボタンが消えても即復元する監視
 
  const equipObserver=new MutationObserver(()=>{
 
@@ -4323,7 +4327,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    3. スタイル定義
+    3. スタイル定義（バトル画面が絶対に潰れない・隠れない保護CSS込み）
 
     -------------------------------------------------------------------------- */
 
@@ -4340,6 +4344,28 @@ onlineUi();
   #rateUpdateScreen:not(.on){
 
    display:none!important;
+
+   pointer-events:none!important;
+
+  }
+
+
+
+  /* バトル画面表示中はカスタムオーバーレイと暗転幕を確実に非表示にする */
+
+  body:has(#battle.screen.on) #battleHubScreen,
+
+  body:has(#battle.screen.on) #matchmakingScreen,
+
+  body:has(#battle.screen.on) #rankingScreen,
+
+  body:has(#battle.screen.on) #rateUpdateScreen,
+
+  body:has(#battle.screen.on) #saFadeCurtain{
+
+   display:none!important;
+
+   opacity:0!important;
 
    pointer-events:none!important;
 
@@ -5715,6 +5741,8 @@ onlineUi();
 
 
 
+  /* バトル画面と内部キャンバスの確実なサイズ・表示保証 */
+
   #battle.screen.on,
 
   #battle.sa-mobile-fs{
@@ -5731,7 +5759,7 @@ onlineUi();
 
    margin:0!important;
 
-   padding:8px!important;
+   padding:10px!important;
 
    box-sizing:border-box!important;
 
@@ -5741,29 +5769,65 @@ onlineUi();
 
    align-items:center!important;
 
-   justify-content:center!important;
+   justify-content:flex-start!important;
 
    overflow-y:auto!important;
 
   }
 
-  #battle .titlebar{
+  #battle.screen.on > *{
 
-   width:min(980px,98vw)!important;
+   width:min(980px,96vw)!important;
 
-   margin:0 auto 6px auto!important;
+   max-width:100%!important;
 
    box-sizing:border-box!important;
+
+   flex-shrink:0!important;
+
+  }
+
+  #battle .titlebar{
+
+   margin:0 auto 6px auto!important;
 
   }
 
   #battle .battlebox{
 
-   width:min(980px,98vw)!important;
-
    margin:0 auto!important;
 
-   box-sizing:border-box!important;
+   display:block!important;
+
+  }
+
+  #battle .arena{
+
+   display:block!important;
+
+   width:100%!important;
+
+   aspect-ratio:960 / 440!important;
+
+   min-height:220px!important;
+
+   visibility:visible!important;
+
+   opacity:1!important;
+
+  }
+
+  #battle #arena{
+
+   display:block!important;
+
+   width:100%!important;
+
+   height:100%!important;
+
+   visibility:visible!important;
+
+   opacity:1!important;
 
   }
 
@@ -5827,6 +5891,16 @@ onlineUi();
 
    }
 
+   #battle.screen.on,
+
+   #battle.sa-mobile-fs{
+
+    justify-content:center!important;
+
+    padding:8px!important;
+
+   }
+
    #battle .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;}
 
    #battle .titlebar h2{font-size:14px}
@@ -5840,6 +5914,8 @@ onlineUi();
     width:100%!important;
 
     height:min(48dvh,56vw)!important;
+
+    min-height:170px!important;
 
     max-height:none!important;
 
@@ -6169,11 +6245,7 @@ onlineUi();
 
   if(t.includes('shoe')||t.includes('boot')||t.includes('シューズ')){
 
-   // シューズ専用デザイン：鮮やかなエメラルドグリーンのウイングスニーカー（銃と全く違う形・色）
-
    applyTint('#10b981','#064e3b',2.4);
-
-   // 履き口〜甲〜丸いつま先
 
    c.beginPath();
 
@@ -6197,8 +6269,6 @@ onlineUi();
 
    if(!customTint){
 
-    // 履き口のイエローアクセント
-
     c.fillStyle='#fde047';
 
     c.fillRect(-16,-13,14,3.5);
@@ -6206,8 +6276,6 @@ onlineUi();
     c.strokeRect(-16,-13,14,3.5);
 
 
-
-    // 白い厚底ソール＆つま先キャップ
 
     c.fillStyle='#ffffff';
 
@@ -6217,15 +6285,15 @@ onlineUi();
 
     c.beginPath();
 
-    c.roundRect(-18,4.5,42,6.5,3);
+    if(c.roundRect)c.roundRect(-18,4.5,42,6.5,3);
+
+    else c.rect(-18,4.5,42,6.5);
 
     c.fill();
 
     c.stroke();
 
 
-
-    // つま先の白いラバー
 
     c.beginPath();
 
@@ -6234,8 +6302,6 @@ onlineUi();
     c.fill();
 
 
-
-    // 2本の白い靴ひも
 
     c.strokeStyle='#ffffff';
 
@@ -6250,8 +6316,6 @@ onlineUi();
     c.stroke();
 
 
-
-    // かかとのスピード羽根（ウイング）
 
     c.fillStyle='#fef08a';
 
@@ -6283,7 +6347,13 @@ onlineUi();
 
    applyTint('#93c5fd','#1e293b',2.5);
 
-   c.beginPath();c.roundRect(-9,-26,18,52,7);c.fill();c.stroke();
+   c.beginPath();
+
+   if(c.roundRect)c.roundRect(-9,-26,18,52,7);
+
+   else c.rect(-9,-26,18,52);
+
+   c.fill();c.stroke();
 
    if(!customTint){
 
@@ -6303,7 +6373,13 @@ onlineUi();
 
    if(!customTint)c.fillStyle='#fbbf24';
 
-   c.beginPath();c.roundRect(28,-19,22,38,5);c.fill();c.stroke();
+   c.beginPath();
+
+   if(c.roundRect)c.roundRect(28,-19,22,38,5);
+
+   else c.rect(28,-19,22,38);
+
+   c.fill();c.stroke();
 
   }else if(t.includes('blade')||t.includes('katana')||t.includes('scythe')){
 
@@ -6327,11 +6403,7 @@ onlineUi();
 
   }else if(t.includes('gun')||t.includes('blaster')||t.includes('cannon')){
 
-   // 銃専用デザイン：ロイヤルブルー本体＋明るいオレンジ銃口＋発射方向矢印（▸）で向きが一目瞭然
-
    applyTint('#1d4ed8','#0f172a',2.4);
-
-   // グリップ（斜め後ろ）
 
    if(!customTint)c.fillStyle='#334155';
 
@@ -6353,13 +6425,13 @@ onlineUi();
 
 
 
-   // 銃身（メインバレル）
-
    if(!customTint)c.fillStyle='#2563eb';
 
    c.beginPath();
 
-   c.roundRect(-10,-9,44,15,4);
+   if(c.roundRect)c.roundRect(-10,-9,44,15,4);
+
+   else c.rect(-10,-9,44,15);
 
    c.fill();
 
@@ -6368,8 +6440,6 @@ onlineUi();
 
 
    if(!customTint){
-
-    // 上部の照準サイト（発射方向を指す三角サイト）
 
     c.fillStyle='#38bdf8';
 
@@ -6389,15 +6459,11 @@ onlineUi();
 
 
 
-    // 銃身サイドのエネルギーライン
-
     c.fillStyle='#93c5fd';
 
     c.fillRect(-3,-4,28,4);
 
 
-
-    // 発射口（フレア状の鮮やかなオレンジ銃口）
 
     c.fillStyle='#f97316';
 
@@ -6423,15 +6489,11 @@ onlineUi();
 
 
 
-    // 銃口コアの光
-
     c.fillStyle='#fef08a';
 
     c.fillRect(39,-7,4,11);
 
 
-
-    // 発射方向を示す前方の三角形インジケーター（▸）
 
     c.fillStyle='#fb923c';
 
@@ -7777,7 +7839,7 @@ onlineUi();
 
  function isOnlineRuleActive(){
 
-  return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||(typeof gameMode!=='undefined'&&gameMode==='online'));
+  return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync);
 
  }
 
@@ -8085,8 +8147,6 @@ onlineUi();
 
 
 
- // ファイターの実際の描画変換行列（m）を使って武器の正確な画面座標・ワールド座標を算出
-
  function computeExactWeaponTransformForFighter(f,it,cache,canvas){
 
   let local=null;
@@ -8118,8 +8178,6 @@ onlineUi();
   const scaleY=worldM.d||1;
 
 
-
-  // 実際の描画フレームで捕捉されたファイター変換行列がある場合は100%それを使う
 
   const rm=f.__saRenderMatrix;
 
@@ -8161,8 +8219,6 @@ onlineUi();
 
 
 
-  // フォールバック（初回フレーム前など）
-
   const flip=(Number(f.facing)||1)<0?-1:1;
 
   const bodyScale=Number(f.scale)||0.52;
@@ -8196,8 +8252,6 @@ onlineUi();
  }
 
 
-
- // 壊れた武器が「ポロッ」と外れて重力で落下し、地面で転がるパーツ生成
 
  function spawnDetachedFallingWeapon(type,wx,wy,angle,pushDir=1,bodyScale=0.55){
 
@@ -8233,7 +8287,7 @@ onlineUi();
 
 
 
- // 武器の耐久値監視（シューズ＋銃の時間経過耐久減少＆銃の連射力微アップ＆壊れたらポロポロ脱落）
+ // 配列を直接破壊(splice)せず hp=0 + __saDetached で安全に脱落処理
 
  function stepWeaponsDamageAndDetachPhysics(dt,canvasRef){
 
@@ -8303,7 +8357,7 @@ onlineUi();
 
 
 
-   for(let i=f.items.length-1;i>=0;i--){
+   for(let i=0;i<f.items.length;i++){
 
     const it=f.items[i];
 
@@ -8316,8 +8370,6 @@ onlineUi();
     const isGun=isGunLikeWeapon(it.type);
 
 
-
-    // シューズと銃は時間経過でも耐久値が減少して壊れる
 
     if(combatActive&&fHp>0&&Number(it.hp)>0){
 
@@ -8334,8 +8386,6 @@ onlineUi();
     }
 
 
-
-    // 銃の連射力（クールダウン回復）をほんの少しだけ上げる
 
     if(isGun&&combatActive&&fHp>0&&Number(it.hp)>0){
 
@@ -8383,13 +8433,17 @@ onlineUi();
 
      it.hp=0;
 
-     const pushDir=pos.flipped?1:-1;
+     if(!it.__saDetached){
 
-     spawnDetachedFallingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir,pos.bodyScale);
+      it.__saDetached=true;
 
-     playSfx('break');
+      const pushDir=pos.flipped?1:-1;
 
-     f.items.splice(i,1);
+      spawnDetachedFallingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir,pos.bodyScale);
+
+      playSfx('break');
+
+     }
 
      continue;
 
@@ -8422,8 +8476,6 @@ onlineUi();
    }
 
 
-
-   // 元コード側で f.items から直接削除された武器も検知して正確な位置からポロッと落とす
 
    if(fHp>0&&combatActive){
 
@@ -8470,8 +8522,6 @@ onlineUi();
  }
 
 
-
- // 相手がいる側に銃が1つでも付いているか判定する
 
  function evaluateGunsTowardOpponent(self,opp){
 
@@ -8559,8 +8609,6 @@ onlineUi();
 
 
 
- // 相手側に銃が付いている時は距離を取りつつ、壁際自滅を完全に防ぐAI
-
  function stepGunRangeAndCombatAI(dt){
 
   const bObj=typeof battle!=='undefined'?battle:null;
@@ -8578,8 +8626,6 @@ onlineUi();
   if(now-battleStartedAt<850)return;
 
 
-
-  // ステージ端のダメージ壁手前で確実に止まるための安全境界（0〜960のステージ内）
 
   const SAFE_LEFT_X=128;
 
@@ -8617,8 +8663,6 @@ onlineUi();
 
    if(gunInfo.hasGunOnOppSide){
 
-    // 1) 銃が付いている側を相手に向け続ける
-
     if(typeof self.facing==='number'&&gunInfo.preferredFacing!==null){
 
      self.facing=gunInfo.preferredFacing;
@@ -8626,8 +8670,6 @@ onlineUi();
     }
 
 
-
-    // 2) すでに壁際から反対側へ抜ける緊急回避中の場合（途中で後退に上書きされないよう完遂する）
 
     if((self.__saWallEscapeUntil||0)>now){
 
@@ -8638,8 +8680,6 @@ onlineUi();
      self.x+=escDir*78*dt;
 
      self.x=Math.max(SAFE_LEFT_X,Math.min(SAFE_RIGHT_X,self.x));
-
-     // 相手を飛び越えて反対側の安全圏に出たら回避完了
 
      if((opp.x-self.x)*escDir<-45){
 
@@ -8652,8 +8692,6 @@ onlineUi();
     }
 
 
-
-    // 3) もし何らかのノックバック等で安全境界より外（壁近く）に入っていたら即座に中央側へ戻す
 
     if(self.x<=SAFE_LEFT_X){
 
@@ -8697,8 +8735,6 @@ onlineUi();
 
 
 
-    // 4) 壁際に追い詰められつつ相手が迫っている時は、壁に下がらずジャンプして反対側へ抜ける
-
     const corneredLeft=(self.x<CORNER_TRIGGER_LEFT&&awayDir<0);
 
     const corneredRight=(self.x>CORNER_TRIGGER_RIGHT&&awayDir>0);
@@ -8731,8 +8767,6 @@ onlineUi();
 
 
 
-    // 5) 壁の手前では減速してピタッと止まり、それ以外は遠距離射程（330〜490px）を保つ
-
     const minSafeDist=330;
 
     const maxShootDist=490;
@@ -8741,13 +8775,9 @@ onlineUi();
 
     if(dist<minSafeDist){
 
-     // 後ろの壁までの余裕を計算し、壁手前60pxから滑らかに減速して停止する
-
      const spaceBehind=awayDir<0?(self.x-SAFE_LEFT_X):(SAFE_RIGHT_X-self.x);
 
      if(spaceBehind<=14){
-
-      // 壁の手前：後ろへは一切下がらずその場で踏ん張って迎撃
 
       if(typeof self.vx==='number')self.vx*=0.45;
 
@@ -8798,8 +8828,6 @@ onlineUi();
    }
 
 
-
-   // 銃が相手側に付いていない場合の敵CPU近接アシスト
 
    if(isEnemyCpu){
 
@@ -8868,8 +8896,6 @@ onlineUi();
  }
 
 
-
- // 勝敗視覚エフェクトの起動・進行・描画
 
  function triggerBattleOutcomeEffect(outcome){
 
@@ -9065,291 +9091,277 @@ onlineUi();
 
   ctx.save();
 
-  ctx.setTransform(1,0,0,1,0,0);
+  try{
+
+   ctx.setTransform(1,0,0,1,0,0);
 
 
 
-  if(isWin){
+   if(isWin){
 
-   // 勝利フラッシュ（最初の0.45秒）
+    if(elapsed<0.45){
 
-   if(elapsed<0.45){
+     const flashAlpha=(1-elapsed/0.45)*0.55;
 
-    const flashAlpha=(1-elapsed/0.45)*0.55;
+     ctx.fillStyle=`rgba(255, 246, 185, ${flashAlpha.toFixed(3)})`;
 
-    ctx.fillStyle=`rgba(255, 246, 185, ${flashAlpha.toFixed(3)})`;
-
-    ctx.fillRect(0,0,cw,ch);
-
-   }
-
-
-
-   // 放射状の黄金ライトバースト
-
-   const burstAlpha=Math.min(0.28,elapsed*0.8)*Math.max(0,1-elapsed/4.2);
-
-   if(burstAlpha>0.01){
-
-    ctx.save();
-
-    ctx.translate(cw/2,ch*0.44);
-
-    ctx.rotate(elapsed*0.35);
-
-    ctx.fillStyle=`rgba(255, 224, 102, ${burstAlpha.toFixed(3)})`;
-
-    for(let i=0;i<12;i++){
-
-     ctx.rotate(Math.PI/6);
-
-     ctx.beginPath();
-
-     ctx.moveTo(0,0);
-
-     ctx.lineTo(-26*sx,-cw);
-
-     ctx.lineTo(26*sx,-cw);
-
-     ctx.closePath();
-
-     ctx.fill();
+     ctx.fillRect(0,0,cw,ch);
 
     }
 
-    ctx.restore();
-
-   }
 
 
+    const burstAlpha=Math.min(0.28,elapsed*0.8)*Math.max(0,1-elapsed/4.2);
 
-   // 紙吹雪＆スパークル更新・描画
-
-   for(const p of battleOutcomeFx.particles){
-
-    if(p.kind==='confetti'){
-
-     p.x+=p.vx*dt+Math.sin(elapsed*5+p.swayPhase)*38*dt;
-
-     p.y+=p.vy*dt;
-
-     p.rot+=p.vRot*dt;
-
-     if(p.y>460){
-
-      p.y=-15;
-
-      p.x=Math.random()*960;
-
-     }
+    if(burstAlpha>0.01){
 
      ctx.save();
 
-     ctx.translate(p.x*sx,p.y*sy);
+     ctx.translate(cw/2,ch*0.44);
 
-     ctx.rotate(p.rot);
+     ctx.rotate(elapsed*0.35);
 
-     ctx.scale(1,Math.cos(p.rot*1.7));
+     ctx.fillStyle=`rgba(255, 224, 102, ${burstAlpha.toFixed(3)})`;
 
-     ctx.fillStyle=p.color;
+     for(let i=0;i<12;i++){
 
-     ctx.fillRect(-p.w*sx/2,-p.h*sy/2,p.w*sx,p.h*sy);
-
-     ctx.restore();
-
-    }else{
-
-     p.x+=p.vx*dt;
-
-     p.y+=p.vy*dt;
-
-     p.vy+=240*dt;
-
-     const spAlpha=Math.max(0,1-elapsed/1.4);
-
-     if(spAlpha>0){
-
-      ctx.globalAlpha=spAlpha;
-
-      ctx.fillStyle=p.color;
+      ctx.rotate(Math.PI/6);
 
       ctx.beginPath();
 
-      ctx.arc(p.x*sx,p.y*sy,p.size*sx,0,Math.PI*2);
+      ctx.moveTo(0,0);
+
+      ctx.lineTo(-26*sx,-cw);
+
+      ctx.lineTo(26*sx,-cw);
+
+      ctx.closePath();
 
       ctx.fill();
 
      }
 
-    }
-
-   }
-
-   ctx.globalAlpha=1;
-
-
-
-   // 中央の VICTORY! バナー
-
-   const pop=Math.min(1,elapsed/0.24);
-
-   const scalePop=0.65+0.35*(1-Math.pow(1-pop,3));
-
-   ctx.save();
-
-   ctx.translate(cw/2,ch*0.36);
-
-   ctx.scale(scalePop,scalePop);
-
-   ctx.font=`900 ${Math.round(cw*0.095)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
-
-   ctx.textAlign='center';
-
-   ctx.textBaseline='middle';
-
-   ctx.lineWidth=8;
-
-   ctx.strokeStyle='#17253b';
-
-   ctx.strokeText('VICTORY!',0,0);
-
-   const grad=ctx.createLinearGradient(0,-30,0,30);
-
-   grad.addColorStop(0,'#ffffff');
-
-   grad.addColorStop(0.5,'#ffe066');
-
-   grad.addColorStop(1,'#ff9a44');
-
-   ctx.fillStyle=grad;
-
-   ctx.fillText('VICTORY!',0,0);
-
-   ctx.restore();
-
-  }else{
-
-   // 敗北：画面揺れ（DOM側 battlebox を小刻みにシェイク）
-
-   const box=document.querySelector('#battle .battlebox');
-
-   if(box){
-
-    if(elapsed<0.65){
-
-     const mag=(1-elapsed/0.65)*14;
-
-     const ox=Math.sin(elapsed*95)*mag;
-
-     const oy=Math.cos(elapsed*78)*mag*0.65;
-
-     box.style.transform=`translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px)`;
-
-    }else if(box.style.transform){
-
-     box.style.transform='';
+     ctx.restore();
 
     }
 
-   }
+
+
+    for(const p of battleOutcomeFx.particles){
+
+     if(p.kind==='confetti'){
+
+      p.x+=p.vx*dt+Math.sin(elapsed*5+p.swayPhase)*38*dt;
+
+      p.y+=p.vy*dt;
+
+      p.rot+=p.vRot*dt;
+
+      if(p.y>460){
+
+       p.y=-15;
+
+       p.x=Math.random()*960;
+
+      }
+
+      ctx.save();
+
+      ctx.translate(p.x*sx,p.y*sy);
+
+      ctx.rotate(p.rot);
+
+      ctx.scale(1,Math.cos(p.rot*1.7));
+
+      ctx.fillStyle=p.color;
+
+      ctx.fillRect(-p.w*sx/2,-p.h*sy/2,p.w*sx,p.h*sy);
+
+      ctx.restore();
+
+     }else{
+
+      p.x+=p.vx*dt;
+
+      p.y+=p.vy*dt;
+
+      p.vy+=240*dt;
+
+      const spAlpha=Math.max(0,1-elapsed/1.4);
+
+      if(spAlpha>0){
+
+       ctx.globalAlpha=spAlpha;
+
+       ctx.fillStyle=p.color;
+
+       ctx.beginPath();
+
+       ctx.arc(p.x*sx,p.y*sy,p.size*sx,0,Math.PI*2);
+
+       ctx.fill();
+
+      }
+
+     }
+
+    }
+
+    ctx.globalAlpha=1;
 
 
 
-   // 赤い衝撃フラッシュ（0.35秒）
+    const pop=Math.min(1,elapsed/0.24);
 
-   if(elapsed<0.35){
-
-    const redAlpha=(1-elapsed/0.35)*0.48;
-
-    ctx.fillStyle=`rgba(225, 29, 72, ${redAlpha.toFixed(3)})`;
-
-    ctx.fillRect(0,0,cw,ch);
-
-   }
-
-
-
-   // 暗いビネット（周辺減光）
-
-   const vigAlpha=Math.min(0.58,elapsed*1.4);
-
-   const vGrad=ctx.createRadialGradient(cw/2,ch/2,cw*0.18,cw/2,ch/2,cw*0.65);
-
-   vGrad.addColorStop(0,'rgba(10, 18, 34, 0.08)');
-
-   vGrad.addColorStop(1,`rgba(8, 14, 28, ${vigAlpha.toFixed(3)})`);
-
-   ctx.fillStyle=vGrad;
-
-   ctx.fillRect(0,0,cw,ch);
-
-
-
-   // 舞い落ちる灰・破片パーティクル
-
-   for(const p of battleOutcomeFx.particles){
-
-    p.x+=p.vx*dt;
-
-    p.y+=p.vy*dt;
-
-    p.rot+=p.vRot*dt;
-
-    if(p.y>455)p.y=-10;
+    const scalePop=0.65+0.35*(1-Math.pow(1-pop,3));
 
     ctx.save();
 
-    ctx.globalAlpha=0.75;
+    ctx.translate(cw/2,ch*0.36);
 
-    ctx.translate(p.x*sx,p.y*sy);
+    ctx.scale(scalePop,scalePop);
 
-    ctx.rotate(p.rot);
+    ctx.font=`900 ${Math.round(cw*0.095)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
 
-    ctx.fillStyle=p.color;
+    ctx.textAlign='center';
 
-    ctx.fillRect(-p.size*sx/2,-p.size*sy/2,p.size*sx,p.size*sy);
+    ctx.textBaseline='middle';
+
+    ctx.lineWidth=8;
+
+    ctx.strokeStyle='#17253b';
+
+    ctx.strokeText('VICTORY!',0,0);
+
+    const grad=ctx.createLinearGradient(0,-30,0,30);
+
+    grad.addColorStop(0,'#ffffff');
+
+    grad.addColorStop(0.5,'#ffe066');
+
+    grad.addColorStop(1,'#ff9a44');
+
+    ctx.fillStyle=grad;
+
+    ctx.fillText('VICTORY!',0,0);
+
+    ctx.restore();
+
+   }else{
+
+    const box=document.querySelector('#battle .battlebox');
+
+    if(box){
+
+     if(elapsed<0.65){
+
+      const mag=(1-elapsed/0.65)*14;
+
+      const ox=Math.sin(elapsed*95)*mag;
+
+      const oy=Math.cos(elapsed*78)*mag*0.65;
+
+      box.style.transform=`translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px)`;
+
+     }else if(box.style.transform){
+
+      box.style.transform='';
+
+     }
+
+    }
+
+
+
+    if(elapsed<0.35){
+
+     const redAlpha=(1-elapsed/0.35)*0.48;
+
+     ctx.fillStyle=`rgba(225, 29, 72, ${redAlpha.toFixed(3)})`;
+
+     ctx.fillRect(0,0,cw,ch);
+
+    }
+
+
+
+    const vigAlpha=Math.min(0.58,elapsed*1.4);
+
+    const vGrad=ctx.createRadialGradient(cw/2,ch/2,cw*0.18,cw/2,ch/2,cw*0.65);
+
+    vGrad.addColorStop(0,'rgba(10, 18, 34, 0.08)');
+
+    vGrad.addColorStop(1,`rgba(8, 14, 28, ${vigAlpha.toFixed(3)})`);
+
+    ctx.fillStyle=vGrad;
+
+    ctx.fillRect(0,0,cw,ch);
+
+
+
+    for(const p of battleOutcomeFx.particles){
+
+     p.x+=p.vx*dt;
+
+     p.y+=p.vy*dt;
+
+     p.rot+=p.vRot*dt;
+
+     if(p.y>455)p.y=-10;
+
+     ctx.save();
+
+     ctx.globalAlpha=0.75;
+
+     ctx.translate(p.x*sx,p.y*sy);
+
+     ctx.rotate(p.rot);
+
+     ctx.fillStyle=p.color;
+
+     ctx.fillRect(-p.size*sx/2,-p.size*sy/2,p.size*sx,p.size*sy);
+
+     ctx.restore();
+
+    }
+
+    ctx.globalAlpha=1;
+
+
+
+    const fadeIn=Math.min(1,elapsed/0.3);
+
+    ctx.save();
+
+    ctx.globalAlpha=fadeIn;
+
+    ctx.translate(cw/2,ch*0.38);
+
+    ctx.font=`900 ${Math.round(cw*0.088)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
+
+    ctx.textAlign='center';
+
+    ctx.textBaseline='middle';
+
+    ctx.lineWidth=8;
+
+    ctx.strokeStyle='#0f172a';
+
+    ctx.strokeText('DEFEAT...',0,0);
+
+    ctx.fillStyle='#fda4af';
+
+    ctx.fillText('DEFEAT...',0,0);
 
     ctx.restore();
 
    }
 
-   ctx.globalAlpha=1;
-
-
-
-   // 中央の DEFEAT... バナー
-
-   const fadeIn=Math.min(1,elapsed/0.3);
-
-   ctx.save();
-
-   ctx.globalAlpha=fadeIn;
-
-   ctx.translate(cw/2,ch*0.38);
-
-   ctx.font=`900 ${Math.round(cw*0.088)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
-
-   ctx.textAlign='center';
-
-   ctx.textBaseline='middle';
-
-   ctx.lineWidth=8;
-
-   ctx.strokeStyle='#0f172a';
-
-   ctx.strokeText('DEFEAT...',0,0);
-
-   ctx.fillStyle='#fda4af';
-
-   ctx.fillText('DEFEAT...',0,0);
+  }finally{
 
    ctx.restore();
 
   }
-
-
-
-  ctx.restore();
 
  }
 
@@ -9967,8 +9979,6 @@ onlineUi();
 
 
 
- // 耐久値に応じた赤色ティント・銃＆シューズ専用グラフィック・ポロポロ落ちた武器の描画
-
  function drawPlatformAndReadyOverlays(ctx,dt){
 
   const now=performance.now();
@@ -9977,535 +9987,523 @@ onlineUi();
 
   ctx.save();
 
-  ctx.setTransform(1,0,0,1,0,0);
+  try{
+
+   ctx.setTransform(1,0,0,1,0,0);
 
 
 
-  const bObj=typeof battle!=='undefined'?battle:null;
+   const bObj=typeof battle!=='undefined'?battle:null;
 
-  const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
-
-
-
-  // 1) 武器＆シューズの専用グラフィック＋耐久値減少に応じた赤化描画（キャラの正確な変換行列に完全一致）
-
-  for(const f of fighters){
-
-   if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
-
-   const cache=new Map();
-
-   const rm=f.__saRenderMatrix;
+   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
 
 
 
-   for(const it of f.items){
+   for(const f of fighters){
 
-    if(!it||!it.type)continue;
+    if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
 
-    const initHp=Math.max(1,getWeaponInitialHp(it));
+    const cache=new Map();
 
-    const curHp=Math.max(0,Number(it.hp)??initHp);
-
-    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
-
-    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
-
-    const isShoe=String(it.type||'').toLowerCase().includes('shoe');
-
-    const isGun=isGunLikeWeapon(it.type);
+    const rm=f.__saRenderMatrix;
 
 
 
-    if(dmgRatio<=0.01&&!isFlashing&&!isShoe&&!isGun)continue;
+    for(const it of f.items){
+
+     if(!it||!it.type||Number(it.hp)<=0)continue;
+
+     const initHp=Math.max(1,getWeaponInitialHp(it));
+
+     const curHp=Math.max(0,Number(it.hp)??initHp);
+
+     const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
+
+     const isFlashing=(weaponFlashUntil.get(it)||0)>now;
+
+     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+
+     const isGun=isGunLikeWeapon(it.type);
 
 
 
-    const pos=computeExactWeaponTransformForFighter(f,it,cache,ctx.canvas);
-
-    const shake=(dmgRatio>=0.70)?((Math.random()-0.5)*2.6):0;
+     if(dmgRatio<=0.01&&!isFlashing&&!isShoe&&!isGun)continue;
 
 
 
-    ctx.save();
+     const pos=computeExactWeaponTransformForFighter(f,it,cache,ctx.canvas);
 
-    if(rm){
-
-     // キャラクター本体と全く同じ変換行列を適用（向き反転・回転・拡大縮小・カメラ座標すべて一致）
-
-     ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e+shake,rm.f+shake);
-
-    }else{
-
-     ctx.setTransform(1,0,0,1,0,0);
-
-     ctx.translate(pos.spx+shake,pos.spy+shake);
-
-     ctx.scale(m.a*pos.bodyScale*(pos.flipped?-1:1),m.d*pos.bodyScale);
-
-    }
+     const shake=(dmgRatio>=0.70)?((Math.random()-0.5)*2.6):0;
 
 
 
-    const drawItemSpec=rm
+     ctx.save();
 
-     ?{type:it.type,x:pos.localX,y:pos.localY,angle:pos.localAngle}
+     if(rm){
 
-     :{type:it.type,x:0,y:0,angle:pos.localAngle};
+      ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e+shake,rm.f+shake);
 
+     }else{
 
+      ctx.setTransform(1,0,0,1,0,0);
 
-    // まずシューズや銃の場合は専用グラフィックを描画
+      ctx.translate(pos.spx+shake,pos.spy+shake);
 
-    if(isShoe||isGun){
-
-     drawSingleWeaponVector(ctx,drawItemSpec,null);
-
-    }
-
-
-
-    // ダメージを受けている／時間経過で消耗している場合は赤化ティントを重ねる
-
-    if(dmgRatio>0.01||isFlashing){
-
-     const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
-
-     const gb=Math.round(180*(1-effRatio));
-
-     const fillAlpha=(0.30+effRatio*0.68).toFixed(2);
-
-     const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
-
-     if(effRatio>=0.50){
-
-      ctx.shadowColor='rgba(255, 24, 48, 0.90)';
-
-      ctx.shadowBlur=9;
+      ctx.scale(m.a*pos.bodyScale*(pos.flipped?-1:1),m.d*pos.bodyScale);
 
      }
 
-     drawSingleWeaponVector(
 
-      ctx,
 
-      drawItemSpec,
+     const drawItemSpec=rm
 
-      {
+      ?{type:it.type,x:pos.localX,y:pos.localY,angle:pos.localAngle}
 
-       fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
+      :{type:it.type,x:0,y:0,angle:pos.localAngle};
 
-       stroke:`rgba(225, ${Math.round(28*(1-effRatio))}, ${Math.round(28*(1-effRatio))}, ${strokeAlpha})`
+
+
+     if(isShoe||isGun){
+
+      drawSingleWeaponVector(ctx,drawItemSpec,null);
+
+     }
+
+
+
+     if(dmgRatio>0.01||isFlashing){
+
+      const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
+
+      const gb=Math.round(180*(1-effRatio));
+
+      const fillAlpha=(0.30+effRatio*0.68).toFixed(2);
+
+      const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
+
+      if(effRatio>=0.50){
+
+       ctx.shadowColor='rgba(255, 24, 48, 0.90)';
+
+       ctx.shadowBlur=9;
 
       }
 
-     );
+      drawSingleWeaponVector(
+
+       ctx,
+
+       drawItemSpec,
+
+       {
+
+        fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
+
+        stroke:`rgba(225, ${Math.round(28*(1-effRatio))}, ${Math.round(28*(1-effRatio))}, ${strokeAlpha})`
+
+       }
+
+      );
+
+     }
+
+     ctx.restore();
 
     }
 
-    ctx.restore();
+
+
+    if((f.__saActiveShoes||0)>0&&Math.abs(Number(f.vx)||0)>35&&typeof f.x==='number'&&typeof f.y==='number'){
+
+     const sp=rm?{x:rm.e,y:rm.f}:{x:m.a*f.x+m.e,y:m.d*f.y+m.f};
+
+     const dir=f.vx>=0?-1:1;
+
+     ctx.save();
+
+     ctx.setTransform(1,0,0,1,0,0);
+
+     ctx.strokeStyle='rgba(52, 211, 153, 0.85)';
+
+     ctx.lineWidth=2.5;
+
+     ctx.beginPath();
+
+     ctx.moveTo(sp.x+dir*18,sp.y+12);ctx.lineTo(sp.x+dir*44,sp.y+12);
+
+     ctx.moveTo(sp.x+dir*14,sp.y+26);ctx.lineTo(sp.x+dir*38,sp.y+26);
+
+     ctx.stroke();
+
+     ctx.restore();
+
+    }
 
    }
 
 
 
-   // シューズ装着中の疾走ライン
+   const groundY=342;
 
-   if((f.__saActiveShoes||0)>0&&Math.abs(Number(f.vx)||0)>35&&typeof f.x==='number'&&typeof f.y==='number'){
+   for(let i=detachedFallingWeapons.length-1;i>=0;i--){
 
-    const sp=rm?{x:rm.e,y:rm.f}:{x:m.a*f.x+m.e,y:m.d*f.y+m.f};
+    const dw=detachedFallingWeapons[i];
 
-    const dir=f.vx>=0?-1:1;
+    const age=now-dw.createdAt;
+
+    if(age>=dw.lifeMs){
+
+     detachedFallingWeapons.splice(i,1);
+
+     continue;
+
+    }
+
+
+
+    dw.x+=dw.vx*dt;
+
+    dw.y+=dw.vy*dt;
+
+    dw.vy+=560*dt;
+
+    dw.angle+=dw.vAngle*dt;
+
+
+
+    if(dw.x<32){dw.x=32;dw.vx=Math.abs(dw.vx)*0.5;}
+
+    if(dw.x>928){dw.x=928;dw.vx=-Math.abs(dw.vx)*0.5;}
+
+
+
+    if(dw.y>=groundY){
+
+     dw.y=groundY;
+
+     if(Math.abs(dw.vy)>45){
+
+      dw.vy=-dw.vy*0.36;
+
+     }else{
+
+      dw.vy=0;
+
+     }
+
+     dw.vx*=Math.pow(0.08,dt);
+
+     dw.vAngle*=Math.pow(0.04,dt);
+
+     if(Math.abs(dw.vx)<2)dw.vx=0;
+
+     if(Math.abs(dw.vAngle)<4)dw.vAngle=0;
+
+    }
+
+
+
+    const remainMs=dw.lifeMs-age;
+
+    const alpha=remainMs<900?Math.max(0,remainMs/900):0.95;
+
+
+
+    const spx=m.a*dw.x+m.e;
+
+    const spy=m.d*dw.y+m.f;
+
+    const sx=m.a*(dw.scale||0.55);
+
+    const sy=m.d*(dw.scale||0.55);
+
+
 
     ctx.save();
 
     ctx.setTransform(1,0,0,1,0,0);
 
-    ctx.strokeStyle='rgba(52, 211, 153, 0.85)';
+    ctx.globalAlpha=alpha;
 
-    ctx.lineWidth=2.5;
+    ctx.translate(spx,spy);
 
-    ctx.beginPath();
+    ctx.scale(sx,sy);
 
-    ctx.moveTo(sp.x+dir*18,sp.y+12);ctx.lineTo(sp.x+dir*44,sp.y+12);
+    drawSingleWeaponVector(
 
-    ctx.moveTo(sp.x+dir*14,sp.y+26);ctx.lineTo(sp.x+dir*38,sp.y+26);
+     ctx,
 
-    ctx.stroke();
+     {type:dw.type,x:0,y:0,angle:dw.angle},
+
+     {fill:'rgba(255, 115, 125, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
+
+    );
 
     ctx.restore();
 
    }
 
-  }
+   ctx.globalAlpha=1;
 
 
 
-  // 2) ポロッと外れて地面に落ち、バウンドして転がる壊れた武器の描画
+   for(const p of trackedStagePlatforms){
 
-  const groundY=342;
+    if(!p)continue;
 
-  for(let i=detachedFallingWeapons.length-1;i>=0;i--){
+    const st=getOrCreatePlatformState(p);
 
-   const dw=detachedFallingWeapons[i];
+    const drawY=st.broken?st.origY:p.y;
 
-   const age=now-dw.createdAt;
-
-   if(age>=dw.lifeMs){
-
-    detachedFallingWeapons.splice(i,1);
-
-    continue;
-
-   }
+    const rect=worldRectToScreen(p.x,drawY,p.w,p.h||14,m);
 
 
 
-   dw.x+=dw.vx*dt;
+    if(st.broken){
 
-   dw.y+=dw.vy*dt;
+     const elapsed=now-st.brokenAt;
 
-   dw.vy+=560*dt;
+     const ratio=Math.max(0,Math.min(1,elapsed/PLATFORM_RESPAWN_MS));
 
-   dw.angle+=dw.vAngle*dt;
-
-
-
-   if(dw.x<32){dw.x=32;dw.vx=Math.abs(dw.vx)*0.5;}
-
-   if(dw.x>928){dw.x=928;dw.vx=-Math.abs(dw.vx)*0.5;}
+     const remainSec=Math.max(0,(PLATFORM_RESPAWN_MS-elapsed)/1000).toFixed(1);
 
 
 
-   if(dw.y>=groundY){
+     ctx.save();
 
-    dw.y=groundY;
+     ctx.setLineDash([6,5]);
 
-    if(Math.abs(dw.vy)>45){
+     ctx.strokeStyle='rgba(140,224,255,0.75)';
 
-     dw.vy=-dw.vy*0.36;
+     ctx.lineWidth=2;
 
-    }else{
+     ctx.fillStyle='rgba(12,32,62,0.34)';
 
-     dw.vy=0;
+     ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
+
+     ctx.strokeRect(rect.px,rect.py,rect.pw,rect.ph);
+
+     ctx.setLineDash([]);
+
+
+
+     const barW=Math.max(44,rect.pw-12);
+
+     const barH=6;
+
+     const bx=rect.px+(rect.pw-barW)/2;
+
+     const by=rect.py+(rect.ph-barH)/2;
+
+     ctx.fillStyle='rgba(5,14,30,0.85)';
+
+     ctx.fillRect(bx,by,barW,barH);
+
+     ctx.fillStyle='#56d4ff';
+
+     ctx.fillRect(bx,by,barW*ratio,barH);
+
+
+
+     ctx.font='bold 11px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+
+     ctx.textAlign='center';
+
+     ctx.textBaseline='bottom';
+
+     ctx.fillStyle='#bfe8ff';
+
+     ctx.fillText(`復活 ${remainSec}s`,rect.px+rect.pw/2,rect.py-3);
+
+     ctx.restore();
+
+     continue;
 
     }
 
-    dw.vx*=Math.pow(0.08,dt);
 
-    dw.vAngle*=Math.pow(0.04,dt);
 
-    if(Math.abs(dw.vx)<2)dw.vx=0;
+    if(st.justRespawnedAt&&(now-st.justRespawnedAt)<380){
 
-    if(Math.abs(dw.vAngle)<4)dw.vAngle=0;
+     const alpha=1-(now-st.justRespawnedAt)/380;
 
-   }
+     ctx.strokeStyle=`rgba(140,235,255,${alpha.toFixed(2)})`;
 
+     ctx.lineWidth=3;
 
+     ctx.strokeRect(rect.px-2,rect.py-2,rect.pw+4,rect.ph+4);
 
-   const remainMs=dw.lifeMs-age;
+    }
 
-   const alpha=remainMs<900?Math.max(0,remainMs/900):0.95;
 
 
+    const hits=st.hits||0;
 
-   const spx=m.a*dw.x+m.e;
+    if(hits===1){
 
-   const spy=m.d*dw.y+m.f;
+     ctx.fillStyle='rgba(255,214,102,0.28)';
 
-   const sx=m.a*(dw.scale||0.55);
+     ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
 
-   const sy=m.d*(dw.scale||0.55);
+     ctx.strokeStyle='#1e140a';
 
+     ctx.lineWidth=2.1;
 
+     ctx.beginPath();
 
-   ctx.save();
+     ctx.moveTo(rect.px+rect.pw*0.30,rect.py);
 
-   ctx.setTransform(1,0,0,1,0,0);
+     ctx.lineTo(rect.px+rect.pw*0.37,rect.py+rect.ph*0.55);
 
-   ctx.globalAlpha=alpha;
-
-   ctx.translate(spx,spy);
-
-   ctx.scale(sx,sy);
-
-   drawSingleWeaponVector(
-
-    ctx,
-
-    {type:dw.type,x:0,y:0,angle:dw.angle},
-
-    {fill:'rgba(255, 115, 125, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
-
-   );
-
-   ctx.restore();
-
-  }
-
-  ctx.globalAlpha=1;
-
-
-
-  // 3) 壊れる足場描画
-
-  for(const p of trackedStagePlatforms){
-
-   if(!p)continue;
-
-   const st=getOrCreatePlatformState(p);
-
-   const drawY=st.broken?st.origY:p.y;
-
-   const rect=worldRectToScreen(p.x,drawY,p.w,p.h||14,m);
-
-
-
-   if(st.broken){
-
-    const elapsed=now-st.brokenAt;
-
-    const ratio=Math.max(0,Math.min(1,elapsed/PLATFORM_RESPAWN_MS));
-
-    const remainSec=Math.max(0,(PLATFORM_RESPAWN_MS-elapsed)/1000).toFixed(1);
-
-
-
-    ctx.save();
-
-    ctx.setLineDash([6,5]);
-
-    ctx.strokeStyle='rgba(140,224,255,0.75)';
-
-    ctx.lineWidth=2;
-
-    ctx.fillStyle='rgba(12,32,62,0.34)';
-
-    ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
-
-    ctx.strokeRect(rect.px,rect.py,rect.pw,rect.ph);
-
-    ctx.setLineDash([]);
-
-
-
-    const barW=Math.max(44,rect.pw-12);
-
-    const barH=6;
-
-    const bx=rect.px+(rect.pw-barW)/2;
-
-    const by=rect.py+(rect.ph-barH)/2;
-
-    ctx.fillStyle='rgba(5,14,30,0.85)';
-
-    ctx.fillRect(bx,by,barW,barH);
-
-    ctx.fillStyle='#56d4ff';
-
-    ctx.fillRect(bx,by,barW*ratio,barH);
-
-
-
-    ctx.font='bold 11px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
-
-    ctx.textAlign='center';
-
-    ctx.textBaseline='bottom';
-
-    ctx.fillStyle='#bfe8ff';
-
-    ctx.fillText(`復活 ${remainSec}s`,rect.px+rect.pw/2,rect.py-3);
-
-    ctx.restore();
-
-    continue;
-
-   }
-
-
-
-   if(st.justRespawnedAt&&(now-st.justRespawnedAt)<380){
-
-    const alpha=1-(now-st.justRespawnedAt)/380;
-
-    ctx.strokeStyle=`rgba(140,235,255,${alpha.toFixed(2)})`;
-
-    ctx.lineWidth=3;
-
-    ctx.strokeRect(rect.px-2,rect.py-2,rect.pw+4,rect.ph+4);
-
-   }
-
-
-
-   const hits=st.hits||0;
-
-   if(hits===1){
-
-    ctx.fillStyle='rgba(255,214,102,0.28)';
-
-    ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
-
-    ctx.strokeStyle='#1e140a';
-
-    ctx.lineWidth=2.1;
-
-    ctx.beginPath();
-
-    ctx.moveTo(rect.px+rect.pw*0.30,rect.py);
-
-    ctx.lineTo(rect.px+rect.pw*0.37,rect.py+rect.ph*0.55);
-
-    ctx.lineTo(rect.px+rect.pw*0.33,rect.py+rect.ph);
-
-    ctx.stroke();
-
-   }else if(hits>=2){
-
-    ctx.fillStyle='rgba(255,68,68,0.40)';
-
-    ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
-
-    ctx.strokeStyle='#2a0808';
-
-    ctx.lineWidth=2.6;
-
-    ctx.beginPath();
-
-    ctx.moveTo(rect.px+rect.pw*0.24,rect.py);
-
-    ctx.lineTo(rect.px+rect.pw*0.34,rect.py+rect.ph*0.5);
-
-    ctx.lineTo(rect.px+rect.pw*0.27,rect.py+rect.ph);
-
-    ctx.moveTo(rect.px+rect.pw*0.52,rect.py);
-
-    ctx.lineTo(rect.px+rect.pw*0.47,rect.py+rect.ph*0.6);
-
-    ctx.lineTo(rect.px+rect.pw*0.55,rect.py+rect.ph);
-
-    ctx.moveTo(rect.px+rect.pw*0.74,rect.py);
-
-    ctx.lineTo(rect.px+rect.pw*0.66,rect.py+rect.ph*0.52);
-
-    ctx.lineTo(rect.px+rect.pw*0.76,rect.py+rect.ph);
-
-    ctx.stroke();
-
-   }
-
-
-
-   const remain=Math.max(0,PLATFORM_MAX_HITS-hits);
-
-   const dotGap=11;
-
-   const startX=rect.px+rect.pw/2-((PLATFORM_MAX_HITS-1)*dotGap)/2;
-
-   const dotY=rect.py-6;
-
-   for(let i=0;i<PLATFORM_MAX_HITS;i++){
-
-    ctx.beginPath();
-
-    ctx.arc(startX+i*dotGap,dotY,3.5,0,Math.PI*2);
-
-    if(i<remain){
-
-     ctx.fillStyle=remain===1?'#ff4d4d':(remain===2?'#ffd86b':'#8ce0ff');
-
-     ctx.fill();
-
-     ctx.lineWidth=1.2;
-
-     ctx.strokeStyle='#08182e';
+     ctx.lineTo(rect.px+rect.pw*0.33,rect.py+rect.ph);
 
      ctx.stroke();
 
-    }else{
+    }else if(hits>=2){
 
-     ctx.fillStyle='rgba(15,28,48,0.55)';
+     ctx.fillStyle='rgba(255,68,68,0.40)';
 
-     ctx.fill();
+     ctx.fillRect(rect.px,rect.py,rect.pw,rect.ph);
+
+     ctx.strokeStyle='#2a0808';
+
+     ctx.lineWidth=2.6;
+
+     ctx.beginPath();
+
+     ctx.moveTo(rect.px+rect.pw*0.24,rect.py);
+
+     ctx.lineTo(rect.px+rect.pw*0.34,rect.py+rect.ph*0.5);
+
+     ctx.lineTo(rect.px+rect.pw*0.27,rect.py+rect.ph);
+
+     ctx.moveTo(rect.px+rect.pw*0.52,rect.py);
+
+     ctx.lineTo(rect.px+rect.pw*0.47,rect.py+rect.ph*0.6);
+
+     ctx.lineTo(rect.px+rect.pw*0.55,rect.py+rect.ph);
+
+     ctx.moveTo(rect.px+rect.pw*0.74,rect.py);
+
+     ctx.lineTo(rect.px+rect.pw*0.66,rect.py+rect.ph*0.52);
+
+     ctx.lineTo(rect.px+rect.pw*0.76,rect.py+rect.ph);
+
+     ctx.stroke();
+
+    }
+
+
+
+    const remain=Math.max(0,PLATFORM_MAX_HITS-hits);
+
+    const dotGap=11;
+
+    const startX=rect.px+rect.pw/2-((PLATFORM_MAX_HITS-1)*dotGap)/2;
+
+    const dotY=rect.py-6;
+
+    for(let i=0;i<PLATFORM_MAX_HITS;i++){
+
+     ctx.beginPath();
+
+     ctx.arc(startX+i*dotGap,dotY,3.5,0,Math.PI*2);
+
+     if(i<remain){
+
+      ctx.fillStyle=remain===1?'#ff4d4d':(remain===2?'#ffd86b':'#8ce0ff');
+
+      ctx.fill();
+
+      ctx.lineWidth=1.2;
+
+      ctx.strokeStyle='#08182e';
+
+      ctx.stroke();
+
+     }else{
+
+      ctx.fillStyle='rgba(15,28,48,0.55)';
+
+      ctx.fill();
+
+     }
 
     }
 
    }
 
-  }
 
 
+   for(let i=platformDebris.length-1;i>=0;i--){
 
-  for(let i=platformDebris.length-1;i>=0;i--){
+    const d=platformDebris[i];
 
-   const d=platformDebris[i];
+    d.x+=d.vx;
 
-   d.x+=d.vx;
+    d.y+=d.vy;
 
-   d.y+=d.vy;
+    d.vy+=d.gravity;
 
-   d.vy+=d.gravity;
+    d.alpha-=0.028;
 
-   d.alpha-=0.028;
+    if(d.alpha<=0){
 
-   if(d.alpha<=0){
+     platformDebris.splice(i,1);
 
-    platformDebris.splice(i,1);
+     continue;
 
-    continue;
+    }
+
+    const sp={x:m.a*d.x+m.e,y:m.d*d.y+m.f};
+
+    ctx.globalAlpha=Math.max(0,d.alpha);
+
+    ctx.fillStyle=d.color;
+
+    ctx.fillRect(sp.x,sp.y,d.size,d.size);
 
    }
 
-   const sp={x:m.a*d.x+m.e,y:m.d*d.y+m.f};
-
-   ctx.globalAlpha=Math.max(0,d.alpha);
-
-   ctx.fillStyle=d.color;
-
-   ctx.fillRect(sp.x,sp.y,d.size,d.size);
-
-  }
-
-  ctx.globalAlpha=1;
+   ctx.globalAlpha=1;
 
 
 
-  if(readyBannerUntil>now){
+   if(readyBannerUntil>now){
 
-   const cw=ctx.canvas.width||960;
+    const cw=ctx.canvas.width||960;
 
-   const ch=ctx.canvas.height||440;
+    const ch=ctx.canvas.height||440;
 
-   const remainRatio=(readyBannerUntil-now)/950;
+    const remainRatio=(readyBannerUntil-now)/950;
 
-   ctx.save();
+    ctx.save();
 
-   ctx.globalAlpha=Math.min(0.88,remainRatio*1.5);
+    ctx.globalAlpha=Math.min(0.88,remainRatio*1.5);
 
-   ctx.font=`900 ${Math.round(cw*0.145)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
+    ctx.font=`900 ${Math.round(cw*0.145)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
 
-   ctx.textAlign='center';
+    ctx.textAlign='center';
 
-   ctx.textBaseline='middle';
+    ctx.textBaseline='middle';
 
-   ctx.fillStyle='#ffffff';
+    ctx.fillStyle='#ffffff';
 
-   ctx.fillText('READY',cw/2,ch*0.46);
+    ctx.fillText('READY',cw/2,ch*0.46);
+
+    ctx.restore();
+
+   }
+
+  }finally{
 
    ctx.restore();
 
   }
-
-
-
-  ctx.restore();
 
  }
 
 
-
- // ビルド／装備画面のキャンバス上にもシューズ＆銃の専用グラフィックを正確に描画
 
  function drawEquipScreenCustomWeapons(ctx,equipMatrix){
 
@@ -10521,37 +10519,43 @@ onlineUi();
 
   ctx.save();
 
-  ctx.setTransform(equipMatrix.a,equipMatrix.b,equipMatrix.c,equipMatrix.d,equipMatrix.e,equipMatrix.f);
+  try{
 
-  for(const it of arr){
+   ctx.setTransform(equipMatrix.a,equipMatrix.b,equipMatrix.c,equipMatrix.d,equipMatrix.e,equipMatrix.f);
 
-   if(!it||!it.type)continue;
+   for(const it of arr){
 
-   const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+    if(!it||!it.type)continue;
 
-   const isGun=isGunLikeWeapon(it.type);
+    const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
-   if(!isShoe&&!isGun)continue;
+    const isGun=isGunLikeWeapon(it.type);
 
-   let pos=null;
+    if(!isShoe&&!isGun)continue;
 
-   if(typeof itemPos==='function'){
+    let pos=null;
 
-    try{pos=itemPos(it,arr,cache);}catch(_){}
+    if(typeof itemPos==='function'){
+
+     try{pos=itemPos(it,arr,cache);}catch(_){}
+
+    }
+
+    if(!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y)){
+
+     pos=computeItemWorldPos(it,arr,cache);
+
+    }
+
+    drawSingleWeaponVector(ctx,{type:it.type,x:pos.x,y:pos.y,angle:pos.angle??it.angle},null);
 
    }
 
-   if(!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y)){
+  }finally{
 
-    pos=computeItemWorldPos(it,arr,cache);
-
-   }
-
-   drawSingleWeaponVector(ctx,{type:it.type,x:pos.x,y:pos.y,angle:pos.angle??it.angle},null);
+   ctx.restore();
 
   }
-
-  ctx.restore();
 
  }
 
@@ -10597,13 +10601,13 @@ onlineUi();
 
   function isWeaponDurabilityGaugeRect(ctx,x,y,w,h){
 
-   if(h>=1.5&&h<=8&&w>=8&&w<=64){
+   if(h>=2&&h<=6&&w>=10&&w<=46){
 
     const m=ctx.getTransform();
 
     const sy=m.d*y+m.f;
 
-    if(sy>42){
+    if(sy>65){
 
      return true;
 
@@ -10797,6 +10801,8 @@ onlineUi();
 
      drawEquipScreenCustomWeapons(c,mat);
 
+    }catch(_){
+
     }finally{
 
      isDrawingOverlay=false;
@@ -10833,175 +10839,183 @@ onlineUi();
 
 
 
-    const now=performance.now();
+    try{
 
-    const dt=lastPhysicsStepAt?Math.min(0.08,Math.max(0.005,(now-lastPhysicsStepAt)/1000)):(1/60);
+     const now=performance.now();
 
-    lastPhysicsStepAt=now;
+     const dt=lastPhysicsStepAt?Math.min(0.08,Math.max(0.005,(now-lastPhysicsStepAt)/1000)):(1/60);
 
-
-
-    if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
-
-     if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
-
-     if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
-
-    }
+     lastPhysicsStepAt=now;
 
 
 
-    const bObj=typeof battle!=='undefined'?battle:null;
+     if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
 
-    const pF=bObj?.a||livePlayerFighter;
+      if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
 
-    const eF=bObj?.b||liveEnemyFighter;
+      if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
 
-    const m=getEffectiveWorldTransform(canvasRef);
-
-
-
-    // 捕捉した目の描画変換行列をプレイヤー／敵それぞれに正確に紐付け
-
-    let playerScreenPt=null;
-
-    let enemyScreenPt=null;
+     }
 
 
 
-    if(pF&&typeof pF.x==='number'&&typeof pF.y==='number'){
+     const bObj=typeof battle!=='undefined'?battle:null;
 
-     playerScreenPt={x:m.a*pF.x+m.e,y:m.d*pF.y+m.f};
+     const pF=bObj?.a||livePlayerFighter;
 
-    }
+     const eF=bObj?.b||liveEnemyFighter;
 
-    if(eF&&typeof eF.x==='number'&&typeof eF.y==='number'){
-
-     enemyScreenPt={x:m.a*eF.x+m.e,y:m.d*eF.y+m.f};
-
-    }
+     const m=getEffectiveWorldTransform(canvasRef);
 
 
 
-    if(eyeEntries.length){
+     let playerScreenPt=null;
 
-     if(playerScreenPt&&eyeEntries.length>=2){
+     let enemyScreenPt=null;
 
-      const d0=Math.hypot(eyeEntries[0].x-playerScreenPt.x,eyeEntries[0].y-playerScreenPt.y);
 
-      const d1=Math.hypot(eyeEntries[1].x-playerScreenPt.x,eyeEntries[1].y-playerScreenPt.y);
 
-      const pEntry=(d0<=d1)?eyeEntries[0]:eyeEntries[1];
+     if(pF&&typeof pF.x==='number'&&typeof pF.y==='number'){
 
-      const eEntry=(d0<=d1)?eyeEntries[1]:eyeEntries[0];
+      playerScreenPt={x:m.a*pF.x+m.e,y:m.d*pF.y+m.f};
 
-      playerScreenPt={x:pEntry.x,y:pEntry.y};
+     }
 
-      enemyScreenPt={x:eEntry.x,y:eEntry.y};
+     if(eF&&typeof eF.x==='number'&&typeof eF.y==='number'){
 
-      if(pF)pF.__saRenderMatrix=pEntry.matrix;
+      enemyScreenPt={x:m.a*eF.x+m.e,y:m.d*eF.y+m.f};
 
-      if(eF)eF.__saRenderMatrix=eEntry.matrix;
+     }
 
-     }else if(eyeEntries.length===1){
 
-      const single=eyeEntries[0];
 
-      if(pF&&eF&&playerScreenPt&&enemyScreenPt){
+     if(eyeEntries.length){
 
-       const dp=Math.hypot(single.x-playerScreenPt.x,single.y-playerScreenPt.y);
+      if(playerScreenPt&&eyeEntries.length>=2){
 
-       const de=Math.hypot(single.x-enemyScreenPt.x,single.y-enemyScreenPt.y);
+       const d0=Math.hypot(eyeEntries[0].x-playerScreenPt.x,eyeEntries[0].y-playerScreenPt.y);
 
-       if(dp<=de){
+       const d1=Math.hypot(eyeEntries[1].x-playerScreenPt.x,eyeEntries[1].y-playerScreenPt.y);
+
+       const pEntry=(d0<=d1)?eyeEntries[0]:eyeEntries[1];
+
+       const eEntry=(d0<=d1)?eyeEntries[1]:eyeEntries[0];
+
+       playerScreenPt={x:pEntry.x,y:pEntry.y};
+
+       enemyScreenPt={x:eEntry.x,y:eEntry.y};
+
+       if(pF)pF.__saRenderMatrix=pEntry.matrix;
+
+       if(eF)eF.__saRenderMatrix=eEntry.matrix;
+
+      }else if(eyeEntries.length===1){
+
+       const single=eyeEntries[0];
+
+       if(pF&&eF&&playerScreenPt&&enemyScreenPt){
+
+        const dp=Math.hypot(single.x-playerScreenPt.x,single.y-playerScreenPt.y);
+
+        const de=Math.hypot(single.x-enemyScreenPt.x,single.y-enemyScreenPt.y);
+
+        if(dp<=de){
+
+         playerScreenPt={x:single.x,y:single.y};
+
+         pF.__saRenderMatrix=single.matrix;
+
+        }else{
+
+         enemyScreenPt={x:single.x,y:single.y};
+
+         eF.__saRenderMatrix=single.matrix;
+
+        }
+
+       }else if(pF){
 
         playerScreenPt={x:single.x,y:single.y};
 
         pF.__saRenderMatrix=single.matrix;
 
-       }else{
+       }
 
-        enemyScreenPt={x:single.x,y:single.y};
+      }else if(!playerScreenPt){
 
-        eF.__saRenderMatrix=single.matrix;
+       playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
+
+       if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
+
+       if(eyeEntries.length>=2){
+
+        enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
+
+        if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
 
        }
 
-      }else if(pF){
-
-       playerScreenPt={x:single.x,y:single.y};
-
-       pF.__saRenderMatrix=single.matrix;
-
-      }
-
-     }else if(!playerScreenPt){
-
-      playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
-
-      if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
-
-      if(eyeEntries.length>=2){
-
-       enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
-
-       if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
-
       }
 
      }
 
-    }
+
+
+     stepWeaponsDamageAndDetachPhysics(dt,canvasRef);
+
+     stepGunRangeAndCombatAI(dt);
+
+     stepBreakablePlatformsPhysics();
+
+     checkAndTriggerBattleOutcomeFx();
 
 
 
-    stepWeaponsDamageAndDetachPhysics(dt,canvasRef);
+     const c=canvasRef.getContext('2d');
 
-    stepGunRangeAndCombatAI(dt);
+     isDrawingOverlay=true;
 
-    stepBreakablePlatformsPhysics();
+     try{
 
-    checkAndTriggerBattleOutcomeFx();
-
-
-
-    const c=canvasRef.getContext('2d');
-
-    isDrawingOverlay=true;
-
-    try{
-
-     drawPlatformAndReadyOverlays(c,dt);
+      drawPlatformAndReadyOverlays(c,dt);
 
 
 
-     const prof=loadPlayerProfile();
+      const prof=loadPlayerProfile();
 
-     const myLabel=prof.name||'プレイヤー';
+      const myLabel=prof.name||'プレイヤー';
 
-     const oppName=currentOpponentProfile?.name||pickRandomSleepName();
+      const oppName=currentOpponentProfile?.name||pickRandomSleepName();
 
 
 
-     if(playerScreenPt){
+      if(playerScreenPt){
 
-      drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel);
+       drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel);
+
+      }
+
+      if(enemyScreenPt){
+
+       drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName);
+
+      }
+
+
+
+      drawBattleOutcomeFxOverlay(c,dt);
+
+     }finally{
+
+      isDrawingOverlay=false;
 
      }
 
-     if(enemyScreenPt){
-
-      drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName);
-
-     }
-
-
-
-     drawBattleOutcomeFxOverlay(c,dt);
-
-    }finally{
+    }catch(err){
 
      isDrawingOverlay=false;
+
+     console.warn('SA overlay frame skipped:',err);
 
     }
 
@@ -11164,6 +11178,10 @@ onlineUi();
   const modal=getEl('saRateMiniModalBackdrop');
 
   if(modal)modal.classList.remove('open');
+
+  const curtain=getEl('saFadeCurtain');
+
+  if(curtain)curtain.classList.remove('show');
 
   ['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].forEach(sid=>{
 
@@ -12701,8 +12719,6 @@ onlineUi();
 
 
 
-   // リアル対CPU ＝ 6.5 対 3.5（65%の確率でインターネットの実プレイヤーとマッチング）
-
    let opp=null;
 
    if(humans.length>0&&Math.random()<0.65){
@@ -12967,7 +12983,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    12. オンライン対戦の開始（ランダムステージ抽選 ＋ HP上限100完全固定）
+    12. オンライン対戦の開始（ネイティブCPU戦ルートで確実にバトルエンジンを起動）
 
     -------------------------------------------------------------------------- */
 
@@ -12978,6 +12994,18 @@ onlineUi();
   const saveData=readPlayerSaveData();
 
   const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(i=>({...i}));
+
+
+
+  // ステージボタンが未生成の場合に備え、ネイティブのモード選択を一度裏で通してstageGridを生成させる
+
+  if(!getEl('stageGrid')?.children?.length&&nativeRegistry.cpuModeBtn){
+
+   try{fireNativeElement(nativeRegistry.cpuModeBtn);}catch(_){}
+
+  }
+
+
 
   const pickedStage=pickRandomStageFromGrid();
 
@@ -13041,17 +13069,17 @@ onlineUi();
 
 
 
-  if(typeof gameMode!=='undefined')gameMode='online';
+  // 元のゲームエンジンがローカルCPUバトルループを確実に実行するよう CPU モードに設定
 
-  if(typeof onlineRole!=='undefined')onlineRole='host';
+  if(typeof gameMode!=='undefined'&&gameMode==='online'){
 
-  if(typeof stageKey!=='undefined'&&pickedStage.key)stageKey=pickedStage.key;
+   gameMode='cpu';
 
+  }
 
+  if(typeof stageKey!=='undefined'&&pickedStage.key){
 
-  if(pickedStage.btn){
-
-   try{pickedStage.btn.click();}catch(_){}
+   stageKey=pickedStage.key;
 
   }
 
@@ -13061,33 +13089,23 @@ onlineUi();
 
 
 
-  const curtain=getEl('saFadeCurtain');
+  // 1) まず元のゲームのステージ選択ボタンをクリックして正規のバトル初期化を発火
 
-  if(curtain)curtain.classList.remove('show');
+  if(pickedStage.btn){
 
-
-
-  let started=false;
-
-  if(typeof startOnlineCpuFallback==='function'){
-
-   try{
-
-    startOnlineCpuFallback();
-
-    started=true;
-
-   }catch(_){}
+   fireNativeElement(pickedStage.btn);
 
   }
 
 
 
-  if(!started||!getEl('battle')?.classList.contains('on')){
+  // 2) 万一ステージボタンクリックだけではバトル画面へ遷移しなかった場合の多段フォールバック
+
+  if(!getEl('battle')?.classList.contains('on')){
 
    if(typeof battle!=='undefined'&&battle){
 
-    battle.online=true;
+    battle.online=false;
 
     battle.stage=pickedStage.key||battle.stage||'grass';
 
@@ -13095,9 +13113,21 @@ onlineUi();
 
    forceSwitchScreen('battle');
 
-   if(typeof startBattle==='function'){
+   const startFns=[
 
-    try{startBattle();}catch(_){}
+    typeof startBattle==='function'?startBattle:null,
+
+    typeof beginBattle==='function'?beginBattle:null,
+
+    typeof initBattle==='function'?initBattle:null,
+
+    typeof launchBattle==='function'?launchBattle:null
+
+   ].filter(Boolean);
+
+   for(const fn of startFns){
+
+    try{fn();break;}catch(_){}
 
    }
 
@@ -13336,8 +13366,6 @@ onlineUi();
  prepareResultSingleNextButton();
 
 
-
- // 初回起動時に自分の最新プロフィールとビルドを即座にインターネットへブロードキャスト
 
  const initialMyEntry=saveMyBuildToAsyncPool();
 
