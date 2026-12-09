@@ -2571,9 +2571,9 @@ onlineUi();
 
 (()=>{
 
- if(window.__saFullPatchV39Applied)return;
+ if(window.__saFullPatchV40Applied)return;
 
- window.__saFullPatchV39Applied=true;
+ window.__saFullPatchV40Applied=true;
 
 
 
@@ -4327,7 +4327,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    3. スタイル定義（バトル画面が絶対に潰れない・隠れない保護CSS込み）
+    3. スタイル定義（元のV38のバトル画面レイアウトを維持）
 
     -------------------------------------------------------------------------- */
 
@@ -4344,28 +4344,6 @@ onlineUi();
   #rateUpdateScreen:not(.on){
 
    display:none!important;
-
-   pointer-events:none!important;
-
-  }
-
-
-
-  /* バトル画面表示中はカスタムオーバーレイと暗転幕を確実に非表示にする */
-
-  body:has(#battle.screen.on) #battleHubScreen,
-
-  body:has(#battle.screen.on) #matchmakingScreen,
-
-  body:has(#battle.screen.on) #rankingScreen,
-
-  body:has(#battle.screen.on) #rateUpdateScreen,
-
-  body:has(#battle.screen.on) #saFadeCurtain{
-
-   display:none!important;
-
-   opacity:0!important;
 
    pointer-events:none!important;
 
@@ -5741,98 +5719,6 @@ onlineUi();
 
 
 
-  /* バトル画面と内部キャンバスの確実なサイズ・表示保証 */
-
-  #battle.screen.on,
-
-  #battle.sa-mobile-fs{
-
-   position:fixed!important;
-
-   inset:0!important;
-
-   z-index:980!important;
-
-   width:100vw!important;
-
-   height:100dvh!important;
-
-   margin:0!important;
-
-   padding:10px!important;
-
-   box-sizing:border-box!important;
-
-   display:flex!important;
-
-   flex-direction:column!important;
-
-   align-items:center!important;
-
-   justify-content:flex-start!important;
-
-   overflow-y:auto!important;
-
-  }
-
-  #battle.screen.on > *{
-
-   width:min(980px,96vw)!important;
-
-   max-width:100%!important;
-
-   box-sizing:border-box!important;
-
-   flex-shrink:0!important;
-
-  }
-
-  #battle .titlebar{
-
-   margin:0 auto 6px auto!important;
-
-  }
-
-  #battle .battlebox{
-
-   margin:0 auto!important;
-
-   display:block!important;
-
-  }
-
-  #battle .arena{
-
-   display:block!important;
-
-   width:100%!important;
-
-   aspect-ratio:960 / 440!important;
-
-   min-height:220px!important;
-
-   visibility:visible!important;
-
-   opacity:1!important;
-
-  }
-
-  #battle #arena{
-
-   display:block!important;
-
-   width:100%!important;
-
-   height:100%!important;
-
-   visibility:visible!important;
-
-   opacity:1!important;
-
-  }
-
-
-
   @media(max-width:820px){
 
    .sa-sq-tile{width:142px;height:142px;gap:10px;}
@@ -5891,37 +5777,19 @@ onlineUi();
 
    }
 
-   #battle.screen.on,
+   #battle.sa-mobile-fs{position:fixed!important;inset:0!important;z-index:980!important;margin:0!important;padding:6px!important;width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;justify-content:center!important;overflow:hidden!important}
 
-   #battle.sa-mobile-fs{
+   #battle.sa-mobile-fs .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;margin-bottom:6px}
 
-    justify-content:center!important;
+   #battle.sa-mobile-fs .titlebar h2{font-size:14px}
 
-    padding:8px!important;
+   #battle.sa-mobile-fs .titlebar button,#battle.sa-mobile-fs .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
 
-   }
+   #battle.sa-mobile-fs .battlebox{padding:6px!important;overflow:hidden!important}
 
-   #battle .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;}
+   #battle.sa-mobile-fs .arena{width:100%!important;height:min(48dvh,56vw)!important;max-height:none!important}
 
-   #battle .titlebar h2{font-size:14px}
-
-   #battle .titlebar button,#battle .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
-
-   #battle .battlebox{padding:6px!important;overflow:hidden!important}
-
-   #battle .arena{
-
-    width:100%!important;
-
-    height:min(48dvh,56vw)!important;
-
-    min-height:170px!important;
-
-    max-height:none!important;
-
-    aspect-ratio:auto!important;
-
-   }
+   #battle.sa-mobile-fs #arena{width:100%!important;height:100%!important}
 
   }
 
@@ -8286,8 +8154,6 @@ onlineUi();
  }
 
 
-
- // 配列を直接破壊(splice)せず hp=0 + __saDetached で安全に脱落処理
 
  function stepWeaponsDamageAndDetachPhysics(dt,canvasRef){
 
@@ -12987,6 +12853,28 @@ onlineUi();
 
     -------------------------------------------------------------------------- */
 
+ function triggerNativeBattleStartFromStages(){
+
+  const stagesEl=getEl('stages');
+
+  if(!stagesEl)return;
+
+  const btns=Array.from(stagesEl.querySelectorAll('button, [role="button"], .btn, [onclick]'))
+
+   .filter(b=>!b.closest('#stageGrid')&&!b.classList.contains('sa-back-btn'));
+
+  const startBtn=btns.find(b=>/開始|スタート|決定|バトル|戦う|start|play|fight|go/i.test((b.id||'')+(b.className||'')+(b.textContent||'')));
+
+  if(startBtn){
+
+   fireNativeElement(startBtn);
+
+  }
+
+ }
+
+
+
  function launchAsyncRankedBattle(opp){
 
   syncSelectedBuildSlotToSave(selectedBuildSlot);
@@ -12996,8 +12884,6 @@ onlineUi();
   const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(i=>({...i}));
 
 
-
-  // ステージボタンが未生成の場合に備え、ネイティブのモード選択を一度裏で通してstageGridを生成させる
 
   if(!getEl('stageGrid')?.children?.length&&nativeRegistry.cpuModeBtn){
 
@@ -13069,8 +12955,6 @@ onlineUi();
 
 
 
-  // 元のゲームエンジンがローカルCPUバトルループを確実に実行するよう CPU モードに設定
-
   if(typeof gameMode!=='undefined'&&gameMode==='online'){
 
    gameMode='cpu';
@@ -13089,17 +12973,37 @@ onlineUi();
 
 
 
-  // 1) まず元のゲームのステージ選択ボタンをクリックして正規のバトル初期化を発火
-
   if(pickedStage.btn){
 
    fireNativeElement(pickedStage.btn);
 
+   if(!getEl('battle')?.classList.contains('on')){
+
+    triggerNativeBattleStartFromStages();
+
+   }
+
+  }else if(nativeRegistry.cpuModeBtn){
+
+   fireNativeElement(nativeRegistry.cpuModeBtn);
+
+   const retryStage=pickRandomStageFromGrid();
+
+   if(retryStage.btn){
+
+    fireNativeElement(retryStage.btn);
+
+    if(!getEl('battle')?.classList.contains('on')){
+
+     triggerNativeBattleStartFromStages();
+
+    }
+
+   }
+
   }
 
 
-
-  // 2) 万一ステージボタンクリックだけではバトル画面へ遷移しなかった場合の多段フォールバック
 
   if(!getEl('battle')?.classList.contains('on')){
 
@@ -13121,7 +13025,13 @@ onlineUi();
 
     typeof initBattle==='function'?initBattle:null,
 
-    typeof launchBattle==='function'?launchBattle:null
+    typeof launchBattle==='function'?launchBattle:null,
+
+    typeof startMatch==='function'?startMatch:null,
+
+    typeof startGame==='function'?startGame:null,
+
+    typeof setupBattle==='function'?setupBattle:null
 
    ].filter(Boolean);
 
