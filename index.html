@@ -2566,8 +2566,8 @@ onlineUi();
    SLEEP ARENA × 画像準拠UI × オンライン70:30同期 × 武器赤化＆カメラ追従脱落 × 勝敗演出
    ============================================================================ */
 (()=>{
- if(window.__saFullPatchV42Applied)return;
- window.__saFullPatchV42Applied=true;
+ if(window.__saFullPatchV44Applied)return;
+ window.__saFullPatchV44Applied=true;
 
  const getEl=id=>document.getElementById(id);
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
@@ -2630,8 +2630,9 @@ onlineUi();
  let lastMatchedOpponentUid='';
  let isDrawingOverlay=false;
 
- // 武器の初期耐久値記録・赤化・ポロポロ脱落パーツ管理
+ // 武器の初期耐久値記録・ダメージ追跡・赤化・脱落パーツ管理
  let weaponInitialHpMap=new WeakMap();
+ let weaponDamagedSet=new WeakSet();
  let prevWeaponsSnapshot=new WeakMap();
  let weaponFlashUntil=new WeakMap();
  let weaponLastScreenPos=new WeakMap();
@@ -2716,10 +2717,10 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    1. 新装備「シューズ」定義＆銃クールダウン微強化＆装備画面UI確実連動
+    1. 新装備「シューズ」定義（1コスト）＆銃クールダウン調整＆装備画面UI連動
     -------------------------------------------------------------------------- */
  const SHOES_MAX_HP=16;
- const SHOES_DECAY_PER_SEC=1.55;
+ const SHOES_DECAY_PER_SEC=1.35;
  const GUN_DECAY_PER_SEC=1.45;
  const GUN_COOLDOWN_ACCEL_PER_SEC=0.22;
 
@@ -2747,6 +2748,38 @@ onlineUi();
   }
  }
 
+ function injectShoesIntoAllGameDictionaries(shoeSpec){
+  const knownDicts=[
+   typeof defs==='object'?defs:null,
+   typeof DEFS==='object'?DEFS:null,
+   typeof ITEM_DEFS==='object'?ITEM_DEFS:null,
+   typeof weaponDefs==='object'?weaponDefs:null,
+   typeof WEAPON_DEFS==='object'?WEAPON_DEFS:null,
+   typeof PARTS==='object'?PARTS:null,
+   typeof ITEMS==='object'?ITEMS:null
+  ];
+  for(const dict of knownDicts){
+   if(dict&&typeof dict==='object'){
+    dict.shoes={...(dict.shoes||{}),...shoeSpec};
+   }
+  }
+
+  // window上のあらゆるパーツ定義辞書・コスト辞書をスキャンして1コストとして登録する
+  try{
+   for(const key of Object.keys(window)){
+    const val=window[key];
+    if(!val||typeof val!=='object'||Array.isArray(val)||val instanceof Element)continue;
+    if('sword' in val&&('connector' in val||'shield' in val||'hammer' in val)){
+     if(typeof val.sword==='number'){
+      val.shoes=1;
+     }else if(val.sword&&typeof val.sword==='object'){
+      val.shoes={...(val.shoes||{}),...shoeSpec};
+     }
+    }
+   }
+  }catch(_){}
+ }
+
  function registerShoesWeaponDef(){
   tuneGunBaseCooldownsOnce();
   const baseTemplate=(typeof defs==='object'&&defs)?(defs.connector||defs.sword||defs.blade||Object.values(defs)[0]||{}):{};
@@ -2768,20 +2801,14 @@ onlineUi();
    reload:0.45,
    weight:1,
    cost:1,
+   price:1,
    speedMult:1.48,
    unlocked:true,
    desc:'早く走れるようになる靴。耐久が低く時間経過で壊れる'
   };
 
-  if(typeof defs==='object'&&defs){
-   defs.shoes={...(defs.shoes||{}),...shoeSpec};
-  }
-  if(typeof ITEM_DEFS==='object'&&ITEM_DEFS){
-   ITEM_DEFS.shoes={...(ITEM_DEFS.shoes||{}),...shoeSpec};
-  }
-  if(typeof weaponDefs==='object'&&weaponDefs){
-   weaponDefs.shoes={...(weaponDefs.shoes||{}),...shoeSpec};
-  }
+  injectShoesIntoAllGameDictionaries(shoeSpec);
+
   if(Array.isArray(window.equipCatalog)&&!window.equipCatalog.some(x=>x?.type==='shoes'||x==='shoes')){
    window.equipCatalog.push({type:'shoes',...shoeSpec});
   }
@@ -2802,6 +2829,15 @@ onlineUi();
   return null;
  }
 
+ function refreshEquipUIAndCost(){
+  registerShoesWeaponDef();
+  if(typeof save==='function'){try{save();}catch(_){}}
+  if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
+  if(typeof updateEquip==='function'){try{updateEquip();}catch(_){}}
+  if(typeof updateCost==='function'){try{updateCost();}catch(_){}}
+  if(typeof renderBuild==='function'){try{renderBuild();}catch(_){}}
+ }
+
  function convertLatestPartToShoesInActiveBuild(beforeIds){
   const arr=getActiveBuildArrayForEquip();
   if(!arr||!arr.length)return false;
@@ -2814,13 +2850,13 @@ onlineUi();
     it.type='shoes';
     it.hp=SHOES_MAX_HP;
     it.maxHp=SHOES_MAX_HP;
+    it.cost=1;
     converted=true;
     break;
    }
   }
   if(converted){
-   if(typeof save==='function'){try{save();}catch(_){}}
-   if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
+   refreshEquipUIAndCost();
   }
   return converted;
  }
@@ -2845,8 +2881,18 @@ onlineUi();
   try{if(typeof curTool!=='undefined')curTool=val;}catch(_){}
  }
 
+ function getUnifiedShoeIconSvg(){
+  // キャラクターに装着される緑×黄×白ソールスニーカーと同じデザイン
+  return `<svg viewBox="-28 -18 54 34" width="32" height="24" style="display:block;flex-shrink:0">
+   <path d="M-14 -3 L-25 -11 L-20 -2 L-26 1 L-13 3 Z" fill="#fef08a" stroke="#064e3b" stroke-width="1.8" stroke-linejoin="round"/>
+   <path d="M-16 -13 L-2 -13 Q4 -5 15 -4 Q23 -3 23 5 L-17 5 Z" fill="#10b981" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>
+   <rect x="-16" y="-13" width="14" height="3.5" fill="#fde047" stroke="#064e3b" stroke-width="1.8"/>
+   <rect x="-18" y="4.5" width="42" height="6.5" rx="3" fill="#ffffff" stroke="#064e3b" stroke-width="2"/>
+   <path d="M1 -8 L7 -6.5 M5 -4.5 L11 -3" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`;
+ }
+
  function formatShoesCardLikeNative(btn){
-  // 元の武器ボタンの内部構造（左アイコン＋右4行テキスト）を壊さずテキストとアイコンだけ差し替える
   const leafNodes=[];
   const walk=node=>{
    if(!node)return;
@@ -2863,13 +2909,13 @@ onlineUi();
   for(const tn of leafNodes){
    const txt=tn.nodeValue||'';
    if(/ダメージ|dmg/i.test(txt)){
-    tn.nodeValue=txt.replace(/\d+/, '1');
+    tn.nodeValue=txt.replace(/\d+/,'1');
     replacedLines++;
    }else if(/コスト|cost/i.test(txt)){
-    tn.nodeValue=txt.replace(/\d+/, '1');
+    tn.nodeValue=txt.replace(/\d+/,'1');
     replacedLines++;
    }else if(/耐久|hp/i.test(txt)){
-    tn.nodeValue=txt.replace(/\d+/, String(SHOES_MAX_HP));
+    tn.nodeValue=txt.replace(/\d+/,String(SHOES_MAX_HP));
     replacedLines++;
    }else if(/接続|剣|ブレード|ハンマー|盾|銃|オモリ|重り|槍|connector|sword|blade|hammer|shield|gun|weight/i.test(txt)){
     tn.nodeValue='シューズ';
@@ -2877,9 +2923,8 @@ onlineUi();
    }
   }
 
-  // 左側のアイコン要素（SVGやiconクラス）を白い靴アイコンに差し替え
   const iconHost=btn.querySelector('svg, .icon, [class*="icon"], [class*="ico"]');
-  const shoeSvgHtml=`<svg viewBox="0 0 36 36" width="28" height="28" style="display:block;flex-shrink:0"><path d="M5 12 L15 12 Q19 18 27 19 Q32 20 32 25 L4 25 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="25" width="30" height="4.5" rx="2" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.8"/><path d="M17 15 L21 16.5 M19.5 18 L23.5 19.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  const shoeSvgHtml=getUnifiedShoeIconSvg();
 
   if(iconHost){
    if(iconHost.tagName&&iconHost.tagName.toLowerCase()==='svg'){
@@ -2888,7 +2933,6 @@ onlineUi();
     iconHost.innerHTML=shoeSvgHtml;
    }
   }else if(replacedLines<3){
-   // 万一テキスト構造が単純だった場合も画像と同じ4行横並びカードにする
    btn.innerHTML=`
     <div style="display:flex;align-items:center;gap:10px;width:100%;text-align:left">
      ${shoeSvgHtml}
@@ -2914,14 +2958,12 @@ onlineUi();
   const px=(clientX-rect.left)*(cw/rect.width);
   const py=(clientY-rect.top)*(ch/rect.height);
 
-  // 装備キャンバスのキャラ中心基準でローカル座標を算出
   const cx=cw*0.5;
   const cy=ch*0.5;
   const scale=(typeof equipScale==='number'&&equipScale>0)?equipScale:Math.min(cw,ch)/260;
   let lx=(px-cx)/scale;
   let ly=(py-cy)/scale;
 
-  // 輪郭付近（半径55前後）にスナップさせる
   const dist=Math.hypot(lx,ly);
   if(dist>15&&dist<130){
    const snapR=54;
@@ -2941,11 +2983,11 @@ onlineUi();
    y:ly,
    angle:0,
    hp:SHOES_MAX_HP,
-   maxHp:SHOES_MAX_HP
+   maxHp:SHOES_MAX_HP,
+   cost:1
   });
 
-  if(typeof save==='function'){try{save();}catch(_){}}
-  if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
+  refreshEquipUIAndCost();
   playSfx('cursor');
   return true;
  }
@@ -2985,11 +3027,8 @@ onlineUi();
     const beforeSet=arr?new Set(arr):null;
     const beforeLen=arr?arr.length:0;
 
-    // 元の配置ロジックに「接続」または「剣」としてスナップ配置を実行させ、直後にシューズへ変換する
-    const proxyBtn=equipEl.querySelector('[data-type="connector"], [data-part="connector"], [data-item="connector"]')
-     ||equipEl.querySelector('[data-type="sword"], [data-part="sword"], [data-item="sword"]');
-    const proxyType=proxyBtn?.dataset?.type||proxyBtn?.dataset?.part||proxyBtn?.dataset?.item||'connector';
-    setNativeSelectedWeaponToShoes(proxyType);
+    // まずシューズそのものとして選択をセットして配置を試みる
+    setNativeSelectedWeaponToShoes('shoes');
 
     setTimeout(()=>{
      if(window.__saForcedEquipType!=='shoes')return;
@@ -3023,7 +3062,6 @@ onlineUi();
    return;
   }
 
-  // 1コストの「接続」ボタンを最優先でテンプレートにし、全く同じデザイン・サイズのカードを生成する
   const templateBtn=equipEl.querySelector('[data-type="connector"], [data-part="connector"], [data-item="connector"]')
    ||equipEl.querySelector('[data-type], [data-part], [data-item]')
    ||Array.from(equipEl.querySelectorAll('button')).find(b=>/接続|剣|ブレード|ハンマー|盾|銃|オモリ|connector|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
@@ -3038,7 +3076,7 @@ onlineUi();
    if(!btn.dataset.type&&!btn.dataset.part&&!btn.dataset.item){
     btn.dataset.type='shoes';
    }
-   btn.title='シューズ（移動速度UP・時間経過で壊れる・低耐久）';
+   btn.title='シューズ（1コスト・移動速度UP・時間経過で壊れる・低耐久）';
    formatShoesCardLikeNative(btn);
 
    const activateShoesSelection=e=>{
@@ -3052,7 +3090,6 @@ onlineUi();
     const beforeArr=getActiveBuildArrayForEquip();
     const beforeSet=beforeArr?new Set(beforeArr):null;
 
-    // 元のUI上の選択解除のため、まずテンプレートボタンを一度押してから選択クラスをシューズに移す
     if(templateBtn&&templateBtn!==btn){
      try{templateBtn.click();}catch(_){}
     }
@@ -5293,7 +5330,7 @@ onlineUi();
  }
 
  /* --------------------------------------------------------------------------
-    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃AI壁自滅防止 ＋ 勝敗エフェクト
+    8. オンラインHP100固定 ＋ 武器赤化＆脱落 ＋ 銃AI壁自滅防止 ＋ 勝敗エフェクト
     -------------------------------------------------------------------------- */
  function isOnlineRuleActive(){
   return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync);
@@ -5413,42 +5450,30 @@ onlineUi();
   }
  }
 
- function getWeaponInitialHp(it){
-  if(!it)return 26;
+ function getWeaponDamageRatio(it){
+  if(!it)return 0;
   const isShoe=String(it.type||'').toLowerCase().includes('shoe');
-  if(isShoe)return SHOES_MAX_HP;
-
   const curHp=Number(it.hp);
-  const elapsedMs=performance.now()-battleStartedAt;
-  const inPreCombat=(elapsedMs<920);
-  if(inPreCombat&&Number.isFinite(curHp)&&curHp>0){
-   weaponInitialHpMap.set(it,curHp);
-   return curHp;
+  if(!Number.isFinite(curHp))return 0;
+
+  if(isShoe){
+   return Math.max(0,Math.min(1,1-(curHp/SHOES_MAX_HP)));
+  }
+
+  // 実際に戦闘ダメージを1回以上受けるまでは、最新の無傷HPをピーク基準として更新し続ける
+  // （元のゲームエンジン側のHPクランプ等で無傷の武器が勝手に真っ赤になるのを防ぐ）
+  if(!weaponDamagedSet.has(it)){
+   if(curHp>0)weaponInitialHpMap.set(it,curHp);
+   return 0;
   }
 
   let initHp=weaponInitialHpMap.get(it);
-  const explicitMax=Number(it.maxHp);
-  const defHp=(typeof defs==='object'&&defs&&it.type&&defs[it.type])?Number(defs[it.type].hp):NaN;
-
   if(!Number.isFinite(initHp)||initHp<=0){
-   if(Number.isFinite(curHp)&&curHp>0){
-    initHp=curHp;
-   }else if(Number.isFinite(explicitMax)&&explicitMax>0){
-    initHp=explicitMax;
-   }else if(Number.isFinite(defHp)&&defHp>0){
-    initHp=defHp;
-   }else{
-    initHp=26;
-   }
-   weaponInitialHpMap.set(it,initHp);
-  }else if(Number.isFinite(curHp)&&curHp>initHp){
-   initHp=curHp;
-   weaponInitialHpMap.set(it,initHp);
-  }else if(elapsedMs<1250&&!weaponFlashUntil.get(it)&&Number.isFinite(curHp)&&curHp>0&&curHp<initHp){
-   initHp=curHp;
+   initHp=Math.max(curHp,1);
    weaponInitialHpMap.set(it,initHp);
   }
-  return initHp;
+  if(curHp>=initHp)return 0;
+  return Math.max(0,Math.min(1,1-(curHp/initHp)));
  }
 
  function computeExactWeaponTransformForFighter(f,it,cache,canvas){
@@ -5548,7 +5573,6 @@ onlineUi();
    const brokenParentIds=new Set();
    for(const it of f.items){
     if(!it)continue;
-    getWeaponInitialHp(it);
     if(Number(it.hp)<=0&&it.id!=null){
      brokenParentIds.add(it.id);
     }
@@ -5579,7 +5603,12 @@ onlineUi();
     if(combatActive&&fHp>0&&Number(it.hp)>0){
      if(isShoe){
       it.hp=Number(it.hp)-SHOES_DECAY_PER_SEC*dt;
+      weaponDamagedSet.add(it);
      }else if(isGun){
+      if(!weaponDamagedSet.has(it)&&Number(it.hp)>0){
+       weaponInitialHpMap.set(it,Number(it.hp));
+       weaponDamagedSet.add(it);
+      }
       it.hp=Number(it.hp)-GUN_DECAY_PER_SEC*dt;
      }
     }
@@ -5599,7 +5628,12 @@ onlineUi();
     const pos=computeExactWeaponTransformForFighter(f,it,cache,canvasRef);
     const prev=prevMap.get(key);
 
-    if(prev&&Number(it.hp)<prev.hp-0.04){
+    // 戦闘開始後に前フレームから実際にHPが減少した武器だけを「被弾済み」として記録する
+    if(combatActive&&prev&&Number.isFinite(prev.hp)&&Number(it.hp)<prev.hp-0.04){
+     if(!weaponDamagedSet.has(it)){
+      weaponInitialHpMap.set(it,Math.max(prev.hp,1));
+      weaponDamagedSet.add(it);
+     }
      weaponFlashUntil.set(it,now+160);
     }
 
@@ -6230,6 +6264,7 @@ onlineUi();
   platformDebris=[];
   detachedFallingWeapons=[];
   weaponInitialHpMap=new WeakMap();
+  weaponDamagedSet=new WeakSet();
   prevWeaponsSnapshot=new WeakMap();
   weaponFlashUntil=new WeakMap();
   weaponLastScreenPos=new WeakMap();
@@ -6456,9 +6491,7 @@ onlineUi();
 
     for(const it of f.items){
      if(!it||!it.type||Number(it.hp)<=0)continue;
-     const initHp=Math.max(1,getWeaponInitialHp(it));
-     const curHp=Math.max(0,Number(it.hp)??initHp);
-     const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
+     const dmgRatio=getWeaponDamageRatio(it);
      const isFlashing=(weaponFlashUntil.get(it)||0)>now;
      const isShoe=String(it.type||'').toLowerCase().includes('shoe');
      const isGun=isGunLikeWeapon(it.type);
@@ -7874,7 +7907,6 @@ onlineUi();
   const beforeCount=battleCanvasDrawCounter;
   setTimeout(()=>{
    if(!getEl('battle')?.classList.contains('on'))return;
-   // まだキャンバス描画が1回も走っていない場合、ステージボタンの再クリック＆ネイティブ開始関数を確実に呼ぶ
    if(battleCanvasDrawCounter===beforeCount){
     const retryStage=pickedStage?.btn?pickedStage:pickRandomStageFromGrid();
     if(retryStage?.key){
@@ -7925,7 +7957,6 @@ onlineUi();
    if(typeof gameMode!=='undefined')gameMode='cpu';
    syncSelectedBuildSlotToSave(selectedBuildSlot);
 
-   // ステージグリッドが未生成ならモード選択を先に踏んで生成させる
    if(!getEl('stageGrid')?.children?.length){
     fireNativeElement(nativeRegistry.battleBtn);
     fireNativeElement(nativeRegistry.cpuModeBtn);
@@ -8164,5 +8195,3 @@ onlineUi();
  });
 })();
 </script>
-
-</body></html>
