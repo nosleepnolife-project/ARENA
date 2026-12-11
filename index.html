@@ -2571,9 +2571,9 @@ onlineUi();
 
 (()=>{
 
- if(window.__saFullPatchV43Applied)return;
+ if(window.__saFullPatchV44Applied)return;
 
- window.__saFullPatchV43Applied=true;
+ window.__saFullPatchV44Applied=true;
 
 
 
@@ -2595,9 +2595,9 @@ onlineUi();
 
    const explicit=Array.from(grid.querySelectorAll('[data-stage], button, .choice, [role="button"]'))
 
-    .filter(el=>el.dataset?.stage||el.textContent.trim());
+    .filter(el=>!el.closest('.titlebar')&&!/戻る/.test(el.textContent||'')&&(el.dataset?.stage||el.textContent.trim()));
 
-   btns=explicit.length?explicit:Array.from(grid.children).filter(el=>el.textContent.trim()||el.querySelector('canvas,img,svg'));
+   btns=explicit.length?explicit:Array.from(grid.children).filter(el=>!el.closest('.titlebar')&&(el.textContent.trim()||el.querySelector('canvas,img,svg')));
 
   }
 
@@ -2709,7 +2709,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    0. 元のHTMLのボタンをスキャンして記憶する
+    0. 元のHTMLのボタンをスキャンして記憶する（戻るボタン除外）
 
     -------------------------------------------------------------------------- */
 
@@ -2729,6 +2729,26 @@ onlineUi();
 
 
 
+ function isBackOrNavCancelBtn(el){
+
+  if(!el)return true;
+
+  if(el.closest('.titlebar'))return true;
+
+  const goAttr=(el.dataset?.go||el.dataset?.screen||'').toLowerCase();
+
+  if(goAttr==='home'||goAttr==='title')return true;
+
+  const txt=(el.textContent||'').trim();
+
+  if(/^戻る$|back|cancel/i.test(txt))return true;
+
+  return false;
+
+ }
+
+
+
  function scanNativeGameElements(){
 
   const getSig=el=>((el.id||'')+' '+(el.className||'')+' '+(el.textContent||'')+' '+(el.getAttribute('onclick')||'')+' '+(el.dataset?.go||'')+' '+(el.dataset?.screen||'')).toLowerCase();
@@ -2741,7 +2761,7 @@ onlineUi();
 
    const tBtns=Array.from(titleEl.querySelectorAll('button, a, [role="button"], .btn, [onclick]'))
 
-    .filter(el=>!el.closest('.sa-title-layout'));
+    .filter(el=>!el.closest('.sa-title-layout')&&!isBackOrNavCancelBtn(el));
 
    nativeRegistry.titleStartBtn=tBtns.find(b=>/スタート|はじめる|開始|start|play/i.test(getSig(b)))||tBtns[0]||null;
 
@@ -2751,7 +2771,7 @@ onlineUi();
 
   const allOptionBtns=Array.from(document.querySelectorAll('[data-go="options"], button, a'))
 
-   .filter(el=>!el.closest('.sa-title-layout')&&!el.closest('#saHomeMenuWrap'));
+   .filter(el=>!el.closest('.sa-title-layout')&&!el.closest('#saHomeMenuWrap')&&!isBackOrNavCancelBtn(el));
 
   nativeRegistry.optionBtn=allOptionBtns.find(b=>b.dataset?.go==='options'||/オプション|option/i.test(getSig(b)))||null;
 
@@ -2763,7 +2783,7 @@ onlineUi();
 
    const hBtns=Array.from(homeEl.querySelectorAll('button, a, [role="button"], .btn, [onclick], [data-go], [data-screen]'))
 
-    .filter(el=>!el.closest('#saHomeMenuWrap'));
+    .filter(el=>!el.closest('#saHomeMenuWrap')&&!isBackOrNavCancelBtn(el));
 
    nativeRegistry.equipBtn=hBtns.find(b=>b.dataset?.go==='equip'||/装備|ビルド|equip|build/.test(getSig(b)))||hBtns[0]||null;
 
@@ -2777,9 +2797,19 @@ onlineUi();
 
   if(modesEl){
 
-   const mBtns=Array.from(modesEl.querySelectorAll('.choice, button, [data-mode]'));
+   const mBtns=Array.from(modesEl.querySelectorAll('.choice, button, [data-mode], [onclick]'))
 
-   nativeRegistry.cpuModeBtn=mBtns.find(b=>(b.dataset?.mode==='cpu'||b.dataset?.mode==='single'||/cpu|1p|ひとり/i.test(getSig(b)))&&(b.dataset?.mode!=='online'))||mBtns[0]||null;
+    .filter(el=>!isBackOrNavCancelBtn(el));
+
+   nativeRegistry.cpuModeBtn=mBtns.find(b=>{
+
+    const sig=getSig(b);
+
+    if(b.dataset?.mode==='online'||/オンライン|online|リプレイ|replay/.test(sig))return false;
+
+    return b.dataset?.mode==='cpu'||b.dataset?.mode==='auto'||b.dataset?.mode==='single'||/自動|cpu|1p|ひとり|ソロ|バトル/.test(sig);
+
+   })||mBtns.find(b=>b.classList.contains('choice')&&b.dataset?.mode!=='online')||mBtns[0]||null;
 
   }
 
@@ -3659,7 +3689,7 @@ onlineUi();
 
     badge.textContent=onlineSyncConnectedCount>0
 
-     ?'🌐 インターネットサーバー接続完了（相手を探しています）'
+     ?'🌐 インターネットサーバー接続完了'
 
      :'🌐 インターネット接続中...';
 
@@ -5101,7 +5131,23 @@ onlineUi();
 
 
 
-  .sa-mm-status{font-size:19px;font-weight:900;letter-spacing:1px;margin-bottom:8px;text-align:center;}
+  /* マッチング画面（動画スタイル：検索中は自キャラのみ中央表示 → 黒フェード → VS対面表示） */
+
+  .sa-mm-status{
+
+   font-size:clamp(18px,4vw,24px);
+
+   font-weight:900;
+
+   letter-spacing:1.2px;
+
+   margin-bottom:8px;
+
+   text-align:center;
+
+   text-shadow:0 2px 8px rgba(0,0,0,0.45);
+
+  }
 
   .sa-mm-pool-badge{
 
@@ -5122,6 +5168,32 @@ onlineUi();
    color:#6ee7b7;
 
    margin-bottom:10px;
+
+  }
+
+  #matchmakingScreen.sa-mm-searching .sa-vs-row{
+
+   display:flex;
+
+   align-items:center;
+
+   justify-content:center;
+
+  }
+
+  #matchmakingScreen.sa-mm-searching .sa-vs-text,
+
+  #matchmakingScreen.sa-mm-searching #saVsRightSide{
+
+   display:none!important;
+
+  }
+
+  #matchmakingScreen:not(.sa-mm-searching) .sa-mm-status,
+
+  #matchmakingScreen:not(.sa-mm-searching) .sa-mm-pool-badge{
+
+   display:none!important;
 
   }
 
@@ -5159,29 +5231,27 @@ onlineUi();
 
   .sa-vs-side canvas{
 
-   width:min(310px,41vw);
+   width:min(320px,42vw);
 
    height:auto;
 
    aspect-ratio:320 / 280;
 
-   background:rgba(12,25,44,0.34);
+   background:transparent;
 
-   border:1.5px solid rgba(142,197,255,0.28);
+   border:none;
 
-   border-radius:16px;
-
-   box-shadow:0 8px 24px rgba(0,0,0,0.26);
+   box-shadow:none;
 
   }
 
   .sa-vs-name{
 
-   font-size:clamp(13px,3.6vw,18px);
+   font-size:clamp(15px,3.8vw,20px);
 
    font-weight:900;
 
-   margin-top:8px;
+   margin-top:6px;
 
    max-width:100%;
 
@@ -5191,11 +5261,13 @@ onlineUi();
 
    white-space:nowrap;
 
+   text-shadow:0 2px 6px rgba(0,0,0,0.45);
+
   }
 
   .sa-vs-rp{
 
-   font-size:clamp(12px,3.2vw,15px);
+   font-size:clamp(13px,3.4vw,17px);
 
    font-weight:900;
 
@@ -5203,11 +5275,13 @@ onlineUi();
 
    margin-top:2px;
 
+   text-shadow:0 2px 6px rgba(0,0,0,0.45);
+
   }
 
   .sa-vs-text{
 
-   font-size:clamp(26px,6.5vw,60px);
+   font-size:clamp(30px,7vw,66px);
 
    font-weight:900;
 
@@ -5231,15 +5305,15 @@ onlineUi();
 
    inset:0;
 
-   background:#111b2e;
+   background:#070b14;
 
    opacity:0;
 
    pointer-events:none!important;
 
-   z-index:990;
+   z-index:1150;
 
-   transition:opacity .2s ease;
+   transition:opacity .24s ease;
 
   }
 
@@ -6433,44 +6507,6 @@ onlineUi();
 
 
 
- function drawUnknownSilhouette(c,cx,cy){
-
-  c.save();
-
-  c.translate(cx,cy);
-
-  c.fillStyle='rgba(12, 26, 48, 0.65)';
-
-  c.strokeStyle='rgba(142, 197, 255, 0.45)';
-
-  c.lineWidth=3;
-
-  c.beginPath();
-
-  c.arc(0,-6,54,0,Math.PI*2);
-
-  c.fill();
-
-  c.stroke();
-
-
-
-  c.font='900 54px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
-
-  c.textAlign='center';
-
-  c.textBaseline='middle';
-
-  c.fillStyle='#7ee0ff';
-
-  c.fillText('?',0,-2);
-
-  c.restore();
-
- }
-
-
-
  function computeFighterBounds(gearList,showOrn=true){
 
   let minX=-62,maxX=62,minY=showOrn?-86:-62,maxY=60;
@@ -6821,7 +6857,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    7. 睡眠関連CPU20種（うち10体にシューズ装備）
+    7. 睡眠関連CPU20種
 
     -------------------------------------------------------------------------- */
 
@@ -8177,8 +8213,6 @@ onlineUi();
 
 
 
- // 壊れた武器が途中で止まらずそのまま画面の一番下まで落ち続ける
-
  function spawnDetachedFallingWeapon(type,normX,normY,angle,pushDir=1,bodyScale=0.55){
 
   if(detachedFallingWeapons.length>70)detachedFallingWeapons.shift();
@@ -8345,8 +8379,6 @@ onlineUi();
 
 
 
-    // 足場や床に触れただけで耐久が削れるのを無効化
-
     const prev=prevMap.get(key);
 
     if(prev&&Number(it.hp)<prev.hp-0.01&&!isShoe){
@@ -8496,8 +8528,6 @@ onlineUi();
  }
 
 
-
- // 銃を持っていても普通の武器と同じ動きをする標準戦闘AI
 
  function stepStandardCombatAI(){
 
@@ -9447,6 +9477,14 @@ onlineUi();
 
  function drawPlatformAndBattleOverlays(ctx,dt){
 
+  const bObj=typeof battle!=='undefined'?battle:null;
+
+  const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
+
+  if(!bObj&&fighters.length<2)return;
+
+
+
   const now=performance.now();
 
   const cw=ctx.canvas.width||960;
@@ -9464,14 +9502,6 @@ onlineUi();
    ctx.setTransform(1,0,0,1,0,0);
 
 
-
-   const bObj=typeof battle!=='undefined'?battle:null;
-
-   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
-
-
-
-   // シューズ・銃のカスタムグラフィックおよびスピード風エフェクトを描画
 
    for(const f of fighters){
 
@@ -9579,8 +9609,6 @@ onlineUi();
 
 
 
-   // 壊れた武器が途中で止まらずそのまま画面の一番下までポロポロ落ち続ける演出
-
    for(let i=detachedFallingWeapons.length-1;i>=0;i--){
 
     const dw=detachedFallingWeapons[i];
@@ -9642,8 +9670,6 @@ onlineUi();
    ctx.globalAlpha=1;
 
 
-
-   // 壊れる足場の亀裂・カウント・復活ゲージ描画
 
    for(const p of trackedStagePlatforms){
 
@@ -9871,25 +9897,21 @@ onlineUi();
 
    if(now<readyBannerUntil){
 
-    const remain=Math.max(0,(readyBannerUntil-now)/1000);
-
-    const bannerText=remain>0.3?'READY...':'FIGHT!';
-
-    ctx.font='900 42px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+    ctx.font='900 58px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
 
     ctx.textAlign='center';
 
     ctx.textBaseline='middle';
 
-    ctx.lineWidth=6;
+    ctx.lineWidth=7;
 
     ctx.strokeStyle='#14233b';
 
-    ctx.strokeText(bannerText,cw/2,ch*0.26);
+    ctx.strokeText('READY',cw/2,ch*0.30);
 
-    ctx.fillStyle=remain>0.3?'#ffe066':'#ff6b95';
+    ctx.fillStyle='#ffffff';
 
-    ctx.fillText(bannerText,cw/2,ch*0.26);
+    ctx.fillText('READY',cw/2,ch*0.30);
 
    }
 
@@ -9987,19 +10009,19 @@ onlineUi();
 
  matchmakingScreen.id='matchmakingScreen';
 
- matchmakingScreen.className='screen';
+ matchmakingScreen.className='screen sa-mm-searching';
 
  matchmakingScreen.innerHTML=`
 
   <button id="saMmBackBtn" class="sa-back-btn">戻る</button>
 
-  <div class="sa-mm-status" id="saMmStatusText">対戦相手を探しています...</div>
+  <div class="sa-mm-status" id="saMmStatusText">登録済みビルドを検索中...</div>
 
   <div class="sa-mm-pool-badge" id="saMmPoolBadge">🌐 インターネット接続中...</div>
 
   <div class="sa-vs-row">
 
-   <div class="sa-vs-side">
+   <div class="sa-vs-side" id="saVsLeftSide">
 
     <canvas id="saVsLeftCanvas" width="320" height="280"></canvas>
 
@@ -10011,7 +10033,7 @@ onlineUi();
 
    <div class="sa-vs-text">VS</div>
 
-   <div class="sa-vs-side">
+   <div class="sa-vs-side" id="saVsRightSide">
 
     <canvas id="saVsRightCanvas" width="320" height="280"></canvas>
 
@@ -10549,7 +10571,7 @@ onlineUi();
 
 
 
- // 原作ネイティブUI遷移を正規の手順で通してバトルを開始する関数（二重起動による真っ暗バグを防止）
+ // 原作の「バトル → 自動バトル → ステージ選択 → 戦闘開始」を確実に最後まで通す関数
 
  function launchNativeCpuBattleWithCustomMatch(customMatchPayload){
 
@@ -10561,7 +10583,7 @@ onlineUi();
 
   lastPhysicsStepAt=battleStartedAt;
 
-  readyBannerUntil=battleStartedAt+1300;
+  readyBannerUntil=battleStartedAt+1350;
 
   capturedFighters=[];
 
@@ -10585,83 +10607,119 @@ onlineUi();
 
 
 
-  // 1) モード選択でCPUを選択してステージ選択画面を開く
+  // 1) まず元のゲームのモード選択画面（#modes）を開き、戻るボタン以外のモードボタン（自動バトル等）を押す
 
-  if(nativeRegistry.cpuModeBtn){
+  if(typeof go==='function'){
 
-   fireNativeElement(nativeRegistry.cpuModeBtn);
+   try{go('modes');}catch(_){}
 
-  }else if(typeof go==='function'){
+  }else if(nativeRegistry.battleBtn&&!isBackOrNavCancelBtn(nativeRegistry.battleBtn)){
 
-   try{go('stages');}catch(_){}
+   fireNativeElement(nativeRegistry.battleBtn);
 
   }
 
 
 
-  // 2) ステージ一覧からランダムに1つ選んでクリックし、元のゲームのバトル起動処理を実行させる
-
   setTimeout(()=>{
 
-   if(typeof renderStages==='function'&&(!getEl('stageGrid')||getEl('stageGrid').children.length===0)){
+   scanNativeGameElements();
 
-    try{renderStages();}catch(_){}
+   if(nativeRegistry.cpuModeBtn&&!isBackOrNavCancelBtn(nativeRegistry.cpuModeBtn)){
 
-   }
-
-   const freshStage=pickRandomStageFromGrid();
-
-   if(pendingCustomMatch&&freshStage.name){
-
-    pendingCustomMatch.chosenStageName=freshStage.name;
-
-   }
-
-   if(freshStage.btn){
-
-    fireNativeElement(freshStage.btn);
+    fireNativeElement(nativeRegistry.cpuModeBtn);
 
    }
 
 
+
+   // 2) ステージ選択画面（#stages）でステージカードを選択し、開始ボタンを押す
 
    setTimeout(()=>{
 
-    const battleAlreadyOn=!!getEl('battle')?.classList.contains('on');
-
-    if(!battleAlreadyOn){
-
-     const stagesEl=getEl('stages');
-
-     if(stagesEl){
-
-      const startStageBtn=Array.from(stagesEl.querySelectorAll('button, .btn'))
-
-       .find(b=>/開始|バトル|スタート|決定|play|start/i.test((b.textContent||'')+(b.id||''))&&!b.dataset?.stage);
-
-      if(startStageBtn)fireNativeElement(startStageBtn);
-
-     }
-
-    }
-
     if(!getEl('battle')?.classList.contains('on')){
 
-     if(typeof startBattle==='function'){
+     if(!getEl('stages')?.classList.contains('on')&&typeof go==='function'){
 
-      try{startBattle();}catch(_){}
+      try{go('stages');}catch(_){}
 
      }
 
-     forceSwitchScreen('battle');
+     if(typeof renderStages==='function'&&(!getEl('stageGrid')||getEl('stageGrid').children.length===0)){
+
+      try{renderStages();}catch(_){}
+
+     }
+
+     const freshStage=pickRandomStageFromGrid();
+
+     if(pendingCustomMatch&&freshStage.name){
+
+      pendingCustomMatch.chosenStageName=freshStage.name;
+
+     }
+
+     if(freshStage.btn&&!isBackOrNavCancelBtn(freshStage.btn)){
+
+      fireNativeElement(freshStage.btn);
+
+     }
+
+
+
+     setTimeout(()=>{
+
+      if(!getEl('battle')?.classList.contains('on')){
+
+       const stagesEl=getEl('stages');
+
+       if(stagesEl){
+
+        const startStageBtn=Array.from(stagesEl.querySelectorAll('button, .btn, [onclick]'))
+
+         .find(b=>!isBackOrNavCancelBtn(b)&&!b.dataset?.stage&&/開始|バトル|スタート|決定|play|start/i.test((b.textContent||'')+(b.id||'')));
+
+        if(startStageBtn)fireNativeElement(startStageBtn);
+
+       }
+
+      }
+
+      if(!getEl('battle')?.classList.contains('on')&&typeof startBattle==='function'){
+
+       try{
+
+        if(freshStage.key)startBattle(freshStage.key);
+
+        else startBattle();
+
+       }catch(_){}
+
+      }
+
+      battleStartedAt=performance.now();
+
+      readyBannerUntil=battleStartedAt+1350;
+
+      setTimeout(flushPendingCustomMatch,40);
+
+      setTimeout(flushPendingCustomMatch,180);
+
+     },55);
+
+    }else{
+
+     battleStartedAt=performance.now();
+
+     readyBannerUntil=battleStartedAt+1350;
+
+     setTimeout(flushPendingCustomMatch,40);
+
+     setTimeout(flushPendingCustomMatch,180);
 
     }
 
-    setTimeout(flushPendingCustomMatch,40);
-
-    setTimeout(flushPendingCustomMatch,180);
-
-   },45);
+   },55);
 
   },45);
 
@@ -10669,7 +10727,7 @@ onlineUi();
 
 
 
- // マッチング画面（ルーレット演出なし：待機中は「？」表示、成立時に1回だけ相手表示）
+ // マッチング画面（動画準拠：検索中は自キャラのみ中央表示 → 黒フェード → VS対面画面）
 
  function startOnlineMatchmaking(){
 
@@ -10715,7 +10773,11 @@ onlineUi();
 
 
 
-  statusEl.textContent='対戦相手を探しています...';
+  // フェーズ1：検索中（中央に自分だけを表示）
+
+  matchmakingScreen.classList.add('sa-mm-searching');
+
+  statusEl.textContent='登録済みビルドを検索中...';
 
   leftNameEl.textContent=prof.name;
 
@@ -10731,15 +10793,13 @@ onlineUi();
 
   lCtx.clearRect(0,0,leftCv.width,leftCv.height);
 
-  drawFighterWithGear(lCtx,160,152,1.12,saveData.color,saveData.orn,myItems,false,true,{width:320,height:280,pad:20});
+  drawFighterWithGear(lCtx,160,152,1.18,saveData.color,saveData.orn,myItems,false,true,{width:320,height:280,pad:20});
 
 
 
   const rCtx=rightCv.getContext('2d');
 
   rCtx.clearRect(0,0,rightCv.width,rightCv.height);
-
-  drawUnknownSilhouette(rCtx,160,145);
 
 
 
@@ -10751,7 +10811,7 @@ onlineUi();
 
 
 
-  const waitMs=1500+Math.floor(Math.random()*700);
+  const waitMs=1550+Math.floor(Math.random()*650);
 
   vsLaunchTimer=setTimeout(async()=>{
 
@@ -10807,69 +10867,85 @@ onlineUi();
 
 
 
-   statusEl.textContent=chosenOpp.isOnlinePlayer
+   // フェーズ2：黒フェードアウト（00:07）
 
-    ?'🌐 インターネットプレイヤーとマッチング成立！'
-
-    :'対戦相手が見つかりました！';
-
-   rightNameEl.textContent=chosenOpp.name;
-
-   rightRpEl.textContent=`${chosenOpp.rp} RP`;
-
-   rCtx.clearRect(0,0,rightCv.width,rightCv.height);
-
-   drawFighterWithGear(rCtx,160,152,1.12,chosenOpp.color,chosenOpp.orn,chosenOpp.items,true,true,{width:320,height:280,pad:20});
-
-   playSfx('found');
+   fadeCurtain.classList.add('show');
 
 
 
    vsLaunchTimer=setTimeout(()=>{
 
-    fadeCurtain.classList.add('show');
+    // 暗転中に左右VS対面画面へ切り替え（00:08）
 
-    setTimeout(()=>{
+    matchmakingScreen.classList.remove('sa-mm-searching');
 
-     launchNativeCpuBattleWithCustomMatch({
+    rightNameEl.textContent=chosenOpp.name;
 
-      isRankedAsync:true,
+    rightRpEl.textContent=`${chosenOpp.rp} RP`;
 
-      myLoadout:{
+    rCtx.clearRect(0,0,rightCv.width,rightCv.height);
 
-       name:prof.name,
+    drawFighterWithGear(rCtx,160,152,1.18,chosenOpp.color,chosenOpp.orn,chosenOpp.items,true,true,{width:320,height:280,pad:20});
 
-       rp:prof.rp,
 
-       color:saveData.color,
 
-       orn:saveData.orn,
+    // 黒フェードイン解除してVS対面表示
 
-       items:myItems
+    fadeCurtain.classList.remove('show');
 
-      },
+    playSfx('found');
 
-      oppLoadout:{
 
-       name:chosenOpp.name,
 
-       rp:chosenOpp.rp,
+    // フェーズ3：VS対面表示後にバトル開始へ遷移（00:09 -> 00:10）
 
-       color:chosenOpp.color,
+    vsLaunchTimer=setTimeout(()=>{
 
-       orn:chosenOpp.orn,
+     fadeCurtain.classList.add('show');
 
-       items:chosenOpp.items,
+     setTimeout(()=>{
 
-       isOnlinePlayer:!!chosenOpp.isOnlinePlayer
+      launchNativeCpuBattleWithCustomMatch({
 
-      }
+       isRankedAsync:true,
 
-     });
+       myLoadout:{
 
-    },220);
+        name:prof.name,
 
-   },1100);
+        rp:prof.rp,
+
+        color:saveData.color,
+
+        orn:saveData.orn,
+
+        items:myItems
+
+       },
+
+       oppLoadout:{
+
+        name:chosenOpp.name,
+
+        rp:chosenOpp.rp,
+
+        color:chosenOpp.color,
+
+        orn:chosenOpp.orn,
+
+        items:chosenOpp.items,
+
+        isOnlinePlayer:!!chosenOpp.isOnlinePlayer
+
+       }
+
+      });
+
+     },230);
+
+    },1350);
+
+   },260);
 
   },waitMs);
 
@@ -11443,7 +11519,7 @@ onlineUi();
 
    battleStartedAt=now;
 
-   readyBannerUntil=now+1300;
+   readyBannerUntil=now+1350;
 
    resetBreakablePlatforms();
 
