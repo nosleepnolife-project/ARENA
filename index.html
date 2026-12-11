@@ -2571,9 +2571,9 @@ onlineUi();
 
 (()=>{
 
- if(window.__saFullPatchV46Applied)return;
+ if(window.__saFullPatchV39Applied)return;
 
- window.__saFullPatchV46Applied=true;
+ window.__saFullPatchV39Applied=true;
 
 
 
@@ -2591,7 +2591,7 @@ onlineUi();
 
   const btns=grid
 
-   ?Array.from(grid.querySelectorAll('[data-stage], button, .choice, [role="button"]')).filter(el=>!el.closest('.titlebar')&&!/戻る/.test(el.textContent||'')&&(el.dataset?.stage||el.textContent.trim()))
+   ?Array.from(grid.querySelectorAll('[data-stage], button, .choice, [role="button"]')).filter(el=>el.dataset?.stage||el.textContent.trim())
 
    :[];
 
@@ -2703,8 +2703,6 @@ onlineUi();
 
  let weaponFlashUntil=new WeakMap();
 
- let weaponLastScreenPos=new WeakMap();
-
  let detachedFallingWeapons=[];
 
 
@@ -2717,7 +2715,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    0. 元のHTMLのボタンをスキャンして記憶する（戻るボタン除外）
+    0. 元のHTMLのボタンをスキャンして記憶する
 
     -------------------------------------------------------------------------- */
 
@@ -2737,26 +2735,6 @@ onlineUi();
 
 
 
- function isBackOrCancelElement(el){
-
-  if(!el)return true;
-
-  if(el.closest('.titlebar')&&/^戻る$|back|cancel/i.test((el.textContent||'').trim()))return true;
-
-  const goAttr=(el.dataset?.go||el.dataset?.screen||'').toLowerCase();
-
-  if(goAttr==='home'||goAttr==='title')return true;
-
-  const txt=(el.textContent||'').trim();
-
-  if(/^戻る$|back|cancel/i.test(txt))return true;
-
-  return false;
-
- }
-
-
-
  function scanNativeGameElements(){
 
   const getSig=el=>((el.id||'')+' '+(el.className||'')+' '+(el.textContent||'')+' '+(el.getAttribute('onclick')||'')+' '+(el.dataset?.go||'')+' '+(el.dataset?.screen||'')).toLowerCase();
@@ -2769,9 +2747,9 @@ onlineUi();
 
    const tBtns=Array.from(titleEl.querySelectorAll('button, a, [role="button"], .btn, [onclick]'))
 
-    .filter(el=>!el.closest('.sa-title-layout')&&!isBackOrCancelElement(el));
+    .filter(el=>!el.closest('.sa-title-layout'));
 
-   nativeRegistry.titleStartBtn=tBtns.find(b=>b.dataset?.go==='home'||/スタート|はじめる|開始|start|play/i.test(getSig(b)))||tBtns[0]||null;
+   nativeRegistry.titleStartBtn=tBtns.find(b=>/スタート|はじめる|開始|start|play/i.test(getSig(b)))||tBtns[0]||null;
 
   }
 
@@ -2779,7 +2757,7 @@ onlineUi();
 
   const allOptionBtns=Array.from(document.querySelectorAll('[data-go="options"], button, a'))
 
-   .filter(el=>!el.closest('.sa-title-layout')&&!el.closest('#saHomeMenuWrap')&&!isBackOrCancelElement(el));
+   .filter(el=>!el.closest('.sa-title-layout')&&!el.closest('#saHomeMenuWrap'));
 
   nativeRegistry.optionBtn=allOptionBtns.find(b=>b.dataset?.go==='options'||/オプション|option/i.test(getSig(b)))||null;
 
@@ -2791,7 +2769,7 @@ onlineUi();
 
    const hBtns=Array.from(homeEl.querySelectorAll('button, a, [role="button"], .btn, [onclick], [data-go], [data-screen]'))
 
-    .filter(el=>!el.closest('#saHomeMenuWrap')&&!isBackOrCancelElement(el));
+    .filter(el=>!el.closest('#saHomeMenuWrap'));
 
 
 
@@ -2807,11 +2785,9 @@ onlineUi();
 
   if(modesEl){
 
-   const mBtns=Array.from(modesEl.querySelectorAll('.choice, button, [data-mode]'))
+   const mBtns=Array.from(modesEl.querySelectorAll('.choice, button, [data-mode]'));
 
-    .filter(el=>!isBackOrCancelElement(el));
-
-   nativeRegistry.cpuModeBtn=mBtns.find(b=>(b.dataset?.mode==='cpu'||b.dataset?.mode==='single'||b.dataset?.mode==='auto'||/cpu|1p|ひとり|自動/i.test(getSig(b)))&&(b.dataset?.mode!=='online')&&!/オンライン|online/i.test(getSig(b)))||mBtns.find(b=>b.dataset?.mode!=='online')||mBtns[0]||null;
+   nativeRegistry.cpuModeBtn=mBtns.find(b=>(b.dataset?.mode==='cpu'||b.dataset?.mode==='single'||/cpu|1p|ひとり/i.test(getSig(b)))&&(b.dataset?.mode!=='online'))||mBtns[0]||null;
 
   }
 
@@ -2881,90 +2857,6 @@ onlineUi();
 
   if(screenId==='equip')ensureShoesInEquipUI();
 
-  if(screenId==='battle')onBattleScreenActivated();
-
- }
-
-
-
- function enterBattleFullscreen(){
-
-  const b=getEl('battle');
-
-  if(b)b.classList.add('sa-mobile-fs');
-
- }
-
-
-
- function exitBattleFullscreen(){
-
-  const b=getEl('battle');
-
-  if(b)b.classList.remove('sa-mobile-fs');
-
- }
-
-
-
- function ensureBattleGiveupBar(){
-
-  const battleBoxEl=document.querySelector('#battle .battlebox');
-
-  if(battleBoxEl&&!getEl('saBattleGiveupBar')){
-
-   const giveupBar=document.createElement('div');
-
-   giveupBar.id='saBattleGiveupBar';
-
-   giveupBar.innerHTML='<button id="saGiveupBtn" type="button">降参</button>';
-
-   battleBoxEl.appendChild(giveupBar);
-
-   getEl('saGiveupBtn')?.addEventListener('click',e=>{
-
-    e.preventDefault();
-
-    e.stopPropagation();
-
-    playSfx('lose');
-
-    executeGiveUpAndPenalize();
-
-   });
-
-  }
-
- }
-
-
-
- function onBattleScreenActivated(){
-
-  const curtain=getEl('saFadeCurtain');
-
-  if(curtain)curtain.classList.remove('show');
-
-  lastMatchRateResult=null;
-
-  lastPhysicsStepAt=0;
-
-  resetBreakablePlatforms();
-
-  battleStartedAt=performance.now();
-
-  readyBannerUntil=battleStartedAt+950;
-
-  ensureBattleGiveupBar();
-
-  if(isMobile())enterBattleFullscreen();
-
-  flushPendingCustomMatch();
-
-  setTimeout(flushPendingCustomMatch,60);
-
-  setTimeout(flushPendingCustomMatch,180);
-
  }
 
 
@@ -2975,7 +2867,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    1. 新装備「シューズ」定義＆銃クールダウン微強化＆装備画面UI完全統一
+    1. 新装備「シューズ」定義＆銃クールダウン微強化＆装備画面UI確実連動
 
     -------------------------------------------------------------------------- */
 
@@ -3221,104 +3113,6 @@ onlineUi();
 
 
 
- function populateShoesButtonLikeNative(btn,sampleBtn){
-
-  const shoeSvg=`<svg viewBox="0 0 36 36" width="32" height="32" style="display:block;flex-shrink:0"><path d="M5 11 L15 11 Q20 17 29 18 Q34 19 34 25 L4 25 Z" fill="#10b981" stroke="#064e3b" stroke-width="2" stroke-linejoin="round"/><rect x="5" y="11" width="10" height="3" fill="#fde047" stroke="#064e3b" stroke-width="1.5"/><rect x="3" y="24.5" width="32" height="5" rx="2.5" fill="#ffffff" stroke="#064e3b" stroke-width="1.8"/><path d="M17 15 L22 16.5 M20 18.5 L25 20" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
-
-
-
-  const children=Array.from(btn.children);
-
-  if(children.length>=2){
-
-   const firstChild=children[0];
-
-   firstChild.innerHTML=shoeSvg;
-
-   firstChild.style.display='flex';
-
-   firstChild.style.alignItems='center';
-
-   firstChild.style.justifyContent='center';
-
-
-
-   const infoBox=children[1];
-
-   const subLines=Array.from(infoBox.children);
-
-   if(subLines.length>=4){
-
-    subLines[0].textContent='3 ダメージ';
-
-    subLines[1].textContent='1 コスト';
-
-    subLines[2].textContent='16 耐久';
-
-    subLines[3].textContent='シューズ';
-
-   }else{
-
-    const lineStyle=subLines[0]?subLines[0].getAttribute('style')||'':'font-size:11px;line-height:1.25;font-weight:800;';
-
-    const lineClass=subLines[0]?subLines[0].className:'';
-
-    infoBox.innerHTML=`
-
-     <div class="${lineClass}" style="${lineStyle}">3 ダメージ</div>
-
-     <div class="${lineClass}" style="${lineStyle}">1 コスト</div>
-
-     <div class="${lineClass}" style="${lineStyle}">16 耐久</div>
-
-     <div class="${lineClass}" style="${lineStyle}">シューズ</div>
-
-    `;
-
-   }
-
-  }else{
-
-   btn.style.display='flex';
-
-   btn.style.alignItems='center';
-
-   btn.style.gap='8px';
-
-   btn.innerHTML=`
-
-    <div style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${shoeSvg}</div>
-
-    <div style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;line-height:1.25;font-size:11px;font-weight:800;white-space:nowrap">
-
-     <div>3 ダメージ</div>
-
-     <div>1 コスト</div>
-
-     <div>16 耐久</div>
-
-     <div>シューズ</div>
-
-    </div>
-
-   `;
-
-  }
-
-  if(sampleBtn){
-
-   const cs=getComputedStyle(sampleBtn);
-
-   if(cs.minHeight&&cs.minHeight!=='0px')btn.style.minHeight=cs.minHeight;
-
-   if(cs.padding)btn.style.padding=cs.padding;
-
-  }
-
- }
-
-
-
  function ensureShoesInEquipUI(){
 
   registerShoesWeaponDef();
@@ -3349,7 +3143,7 @@ onlineUi();
 
     const sig=((clickedBtn.dataset?.type||'')+(clickedBtn.dataset?.part||'')+(clickedBtn.dataset?.item||'')+(clickedBtn.textContent||'')).toLowerCase();
 
-    if(/sword|blade|hammer|shield|gun|weight|connector|spear|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍|オモリ|接続/.test(sig)){
+    if(/sword|blade|hammer|shield|gun|weight|connector|spear|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍/.test(sig)){
 
      window.__saForcedEquipType=null;
 
@@ -3425,7 +3219,7 @@ onlineUi();
 
   const sampleBtn=equipEl.querySelector('[data-type], [data-part], [data-item]')
 
-   ||Array.from(equipEl.querySelectorAll('button')).find(b=>/剣|ブレード|ハンマー|盾|銃|オモリ|接続|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
+   ||Array.from(equipEl.querySelectorAll('button')).find(b=>/剣|ブレード|ハンマー|盾|銃|重り|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
 
 
 
@@ -3451,7 +3245,7 @@ onlineUi();
 
    btn.title='シューズ（移動速度UP・時間経過で壊れる・低耐久）';
 
-   populateShoesButtonLikeNative(btn,sampleBtn);
+   btn.innerHTML='👟 シューズ';
 
 
 
@@ -3529,7 +3323,7 @@ onlineUi();
 
 
 
- const screenAndEquipObserver=new MutationObserver(()=>{
+ const equipObserver=new MutationObserver(()=>{
 
   if(getEl('equip')?.classList.contains('on')){
 
@@ -3537,43 +3331,11 @@ onlineUi();
 
   }
 
-  const battleEl=getEl('battle');
-
-  if(battleEl){
-
-   const isOn=battleEl.classList.contains('on');
-
-   if(isOn&&!battleEl.__saWasOn){
-
-    battleEl.__saWasOn=true;
-
-    onBattleScreenActivated();
-
-   }else if(!isOn&&battleEl.__saWasOn){
-
-    battleEl.__saWasOn=false;
-
-    exitBattleFullscreen();
-
-   }
-
-  }
-
-  const resEl=getEl('result');
-
-  if(resEl&&resEl.classList.contains('on')){
-
-   finalizeMatchRateOnce();
-
-   prepareResultSingleNextButton();
-
-  }
-
  });
 
  if(document.body){
 
-  screenAndEquipObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  equipObserver.observe(document.body,{childList:true,subtree:true});
 
  }
 
@@ -3849,15 +3611,15 @@ onlineUi();
 
    if(humans.length>0){
 
-    badge.textContent=`オンラインプレイヤー ${humans.length}人検出中`;
+    badge.textContent=`🌐 インターネットプレイヤー ${humans.length}人オンライン検出中`;
 
    }else{
 
     badge.textContent=onlineSyncConnectedCount>0
 
-     ?'サーバー接続完了（相手を探しています）'
+     ?'🌐 インターネットサーバー接続完了（相手を探しています）'
 
-     :'サーバー接続中...';
+     :'🌐 インターネット接続中...';
 
    }
 
@@ -4565,7 +4327,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    3. スタイル定義（画像準拠：ダークグレー水玉背景＆シンプルスクエアタイル）
+    3. スタイル定義（バトル画面が絶対に潰れない・隠れない保護CSS込み）
 
     -------------------------------------------------------------------------- */
 
@@ -4582,6 +4344,28 @@ onlineUi();
   #rateUpdateScreen:not(.on){
 
    display:none!important;
+
+   pointer-events:none!important;
+
+  }
+
+
+
+  /* バトル画面表示中はカスタムオーバーレイと暗転幕を確実に非表示にする */
+
+  body:has(#battle.screen.on) #battleHubScreen,
+
+  body:has(#battle.screen.on) #matchmakingScreen,
+
+  body:has(#battle.screen.on) #rankingScreen,
+
+  body:has(#battle.screen.on) #rateUpdateScreen,
+
+  body:has(#battle.screen.on) #saFadeCurtain{
+
+   display:none!important;
+
+   opacity:0!important;
 
    pointer-events:none!important;
 
@@ -4619,13 +4403,21 @@ onlineUi();
 
   #rateUpdateScreen.on{
 
-   background-color:#464646!important;
+   background-color:#26466d!important;
 
-   background-image:radial-gradient(circle, #383838 7.5px, transparent 8px)!important;
+   background-image:
 
-   background-size:38px 38px!important;
+    radial-gradient(circle at 12% 18%, rgba(255, 118, 152, 0.42) 0%, transparent 38%),
 
-   background-position:0 0!important;
+    radial-gradient(circle at 86% 16%, rgba(255, 218, 88, 0.44) 0%, transparent 40%),
+
+    radial-gradient(circle at 82% 84%, rgba(86, 224, 184, 0.40) 0%, transparent 42%),
+
+    radial-gradient(circle at 18% 82%, rgba(114, 184, 255, 0.45) 0%, transparent 42%),
+
+    linear-gradient(135deg, #275382 0%, #2a657a 48%, #344a7c 100%)!important;
+
+   background-attachment:fixed!important;
 
    color:#ffffff!important;
 
@@ -4634,8 +4426,6 @@ onlineUi();
   }
 
 
-
-  /* タイトル画面 */
 
   #title.sa-ui-screen.on{
 
@@ -4663,6 +4453,20 @@ onlineUi();
 
    overflow:hidden!important;
 
+   background-image:
+
+    radial-gradient(circle at 15% 20%, rgba(255, 107, 149, 0.55) 0%, transparent 36%),
+
+    radial-gradient(circle at 85% 18%, rgba(255, 222, 89, 0.58) 0%, transparent 38%),
+
+    radial-gradient(circle at 78% 82%, rgba(72, 232, 184, 0.52) 0%, transparent 40%),
+
+    radial-gradient(circle at 20% 85%, rgba(164, 134, 255, 0.50) 0%, transparent 38%),
+
+    repeating-linear-gradient(135deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 18px, transparent 18px, transparent 36px),
+
+    linear-gradient(135deg, #2d669e 0%, #2b7a85 50%, #444c8c 100%)!important;
+
   }
 
   #title.sa-ui-screen:not(.sa-temp-unhide) > :not(.sa-title-layout){
@@ -4677,7 +4481,7 @@ onlineUi();
 
   .sa-title-layout{
 
-   width:min(1000px,96vw);
+   width:min(1040px,96vw);
 
    height:100%;
 
@@ -4688,6 +4492,42 @@ onlineUi();
    justify-content:space-between;
 
    position:relative;
+
+  }
+
+  .sa-title-confetti{
+
+   position:fixed;
+
+   inset:0;
+
+   pointer-events:none;
+
+   overflow:hidden;
+
+   z-index:0;
+
+  }
+
+  .sa-title-confetti i{
+
+   position:absolute;
+
+   font-style:normal;
+
+   font-weight:900;
+
+   opacity:0.78;
+
+   animation:saFloatBob 3.6s ease-in-out infinite alternate;
+
+  }
+
+  @keyframes saFloatBob{
+
+   from{transform:translateY(-6px) rotate(-6deg);}
+
+   to{transform:translateY(8px) rotate(8deg);}
 
   }
 
@@ -4703,21 +4543,49 @@ onlineUi();
 
   }
 
+  .sa-title-badge{
+
+   display:inline-block;
+
+   background:linear-gradient(90deg,#ff6b95,#ffbe44,#48e8b8);
+
+   color:#13233a;
+
+   font-size:12px;
+
+   font-weight:900;
+
+   padding:4px 14px;
+
+   border-radius:999px;
+
+   letter-spacing:1.2px;
+
+   margin-bottom:10px;
+
+   box-shadow:0 4px 12px rgba(0,0,0,0.22);
+
+  }
+
   .sa-title-heading{
 
-   margin:0 0 24px 0;
+   margin:0 0 20px 0;
 
-   font-size:clamp(34px,6vw,58px);
+   font-size:clamp(34px,6.2vw,60px);
 
    font-weight:900;
 
    letter-spacing:2px;
 
-   line-height:1.08;
+   line-height:1.05;
 
-   color:#ffffff;
+   background:linear-gradient(90deg,#ffffff 0%,#fff29c 35%,#9cf6ff 70%,#ffb8d9 100%);
 
-   text-shadow:0 3px 0 rgba(0,0,0,0.42);
+   -webkit-background-clip:text;
+
+   -webkit-text-fill-color:transparent;
+
+   filter:drop-shadow(0 4px 10px rgba(12,26,48,0.45));
 
   }
 
@@ -4729,7 +4597,7 @@ onlineUi();
 
    gap:12px;
 
-   width:220px;
+   width:230px;
 
   }
 
@@ -4741,13 +4609,13 @@ onlineUi();
 
    padding:13px 18px;
 
-   border-radius:8px;
+   border-radius:10px;
 
    font-size:16px;
 
    font-weight:900;
 
-   letter-spacing:1px;
+   letter-spacing:1.2px;
 
    color:#ffffff;
 
@@ -4755,15 +4623,17 @@ onlineUi();
 
    text-align:center;
 
+   box-shadow:0 6px 18px rgba(10,24,44,0.32);
+
    transition:filter .12s,transform .12s;
 
   }
 
   .sa-rect-btn.primary{
 
-   background:#4b83a8;
+   background:linear-gradient(135deg,#ff6b95 0%,#ff9a44 100%);
 
-   border:2px solid #8ad0f5;
+   border:2px solid #ffe49e;
 
   }
 
@@ -4771,15 +4641,15 @@ onlineUi();
 
    filter:brightness(1.08);
 
-   transform:translateY(-1px);
+   transform:translateY(-2px);
 
   }
 
   .sa-rect-btn.secondary{
 
-   background:#4f667d;
+   background:linear-gradient(135deg,#3878b5 0%,#49a3a8 100%);
 
-   border:1.5px solid #8eb8d9;
+   border:2px solid #9be7ff;
 
    padding:11px 18px;
 
@@ -4791,7 +4661,7 @@ onlineUi();
 
    filter:brightness(1.08);
 
-   transform:translateY(-1px);
+   transform:translateY(-2px);
 
   }
 
@@ -4807,7 +4677,7 @@ onlineUi();
 
    font-weight:800;
 
-   color:#cccccc;
+   color:#d6eeff;
 
    letter-spacing:0.6px;
 
@@ -4833,45 +4703,69 @@ onlineUi();
 
   }
 
+  .sa-title-pedestal{
+
+   width:min(280px,60vw);
+
+   height:24px;
+
+   margin-top:-18px;
+
+   border-radius:50%;
+
+   background:radial-gradient(ellipse at center,rgba(255,235,130,0.65) 0%,rgba(110,220,255,0.28) 55%,transparent 75%);
+
+  }
+
   #saTitleBigChar{
 
    display:block;
 
-   max-height:68vh;
+   max-height:70vh;
 
    width:auto;
+
+   animation:saCharHop 2.4s ease-in-out infinite alternate;
+
+  }
+
+  @keyframes saCharHop{
+
+   from{transform:translateY(0);}
+
+   to{transform:translateY(-10px);}
 
   }
 
 
 
-  /* 右上「戻る」ボタン（画像準拠） */
-
   .sa-back-btn{
 
    position:fixed;
 
-   top:18px;
+   top:16px;
 
-   right:22px;
+   right:18px;
 
    z-index:1200;
 
-   background:#4f667d;
+   background:linear-gradient(135deg,#355c85,#284566);
 
    color:#ffffff;
 
-   border:1.5px solid #8eb8d9;
+   border:2px solid #8ec5ff;
 
    border-radius:8px;
 
-   padding:8px 26px;
+   padding:8px 18px;
 
-   font-size:14px;
+   font-size:13px;
 
    font-weight:900;
 
    cursor:pointer;
+
+   box-shadow:0 4px 12px rgba(0,0,0,0.28);
 
    transition:filter .12s,transform .12s;
 
@@ -4879,15 +4773,13 @@ onlineUi();
 
   .sa-back-btn:hover{
 
-   filter:brightness(1.1);
+   filter:brightness(1.12);
 
    transform:translateY(-1px);
 
   }
 
 
-
-  /* ホーム3タイルメニュー */
 
   #home.sa-ui-screen.on{
 
@@ -4971,8 +4863,6 @@ onlineUi();
 
 
 
-  /* 3スクエアタイル（画像準拠） */
-
   .sa-3tile-row{
 
    display:flex;
@@ -4981,11 +4871,11 @@ onlineUi();
 
    justify-content:center;
 
-   gap:26px;
+   gap:24px;
 
    flex-wrap:wrap;
 
-   margin:20px 0 24px;
+   margin:12px 0;
 
   }
 
@@ -4993,11 +4883,11 @@ onlineUi();
 
    appearance:none;
 
-   width:202px;
+   width:196px;
 
-   height:202px;
+   height:196px;
 
-   border-radius:10px;
+   border-radius:14px;
 
    display:flex;
 
@@ -5013,15 +4903,17 @@ onlineUi();
 
    cursor:pointer;
 
-   transition:filter .12s ease,transform .12s ease;
+   box-shadow:0 10px 24px rgba(10,24,44,0.34);
+
+   transition:filter .14s ease,transform .12s ease;
 
   }
 
   .sa-sq-tile svg{
 
-   width:96px;
+   width:82px;
 
-   height:96px;
+   height:82px;
 
    fill:#ffffff;
 
@@ -5029,31 +4921,27 @@ onlineUi();
 
   .sa-sq-tile span{
 
-   font-size:18px;
+   font-size:17px;
 
    font-weight:900;
 
-   letter-spacing:0.8px;
-
-   text-shadow:0 2px 0 rgba(0,0,0,0.35);
+   letter-spacing:1px;
 
   }
 
-  .sa-sq-tile.plum{background:#734c5e;border:2px solid #8cb9d6;}
+  .sa-sq-tile.teal{background:linear-gradient(145deg,#2a849e,#1f5c78);border:2.5px solid #7ee0ff;}
 
-  .sa-sq-tile.charcoal{background:#3b3b3b;border:2px solid transparent;}
+  .sa-sq-tile.crimson{background:linear-gradient(145deg,#c94b6a,#8c2f48);border:2.5px solid #ff9eb5;}
 
-  .sa-sq-tile.olive{background:#786332;border:2px solid #8cb9d6;}
+  .sa-sq-tile.purple{background:linear-gradient(145deg,#665cb8,#433b87);border:2.5px solid #b8b0ff;}
 
-  .sa-sq-tile.teal{background:#3e6e7d;border:2px solid #8cb9d6;}
-
-  .sa-sq-tile.slate{background:#4c566b;border:2px solid #8cb9d6;}
+  .sa-sq-tile.ochre{background:linear-gradient(145deg,#c98d2e,#8f5f18);border:2.5px solid #ffe08a;}
 
   .sa-sq-tile:hover{
 
-   filter:brightness(1.08);
+   filter:brightness(1.1);
 
-   transform:translateY(-2px);
+   transform:translateY(-3px);
 
   }
 
@@ -5061,25 +4949,23 @@ onlineUi();
 
 
 
-  /* バトルハブ上部ヘッダー（画像準拠：枠なしテキスト＋ダーク入力欄） */
-
   .sa-hub-header{
 
    position:fixed;
 
-   top:18px;
+   top:16px;
 
-   left:22px;
+   left:18px;
 
-   right:130px;
+   right:105px;
 
    display:flex;
 
    align-items:flex-start;
 
-   justify-content:flex-start;
+   justify-content:space-between;
 
-   gap:clamp(24px,12vw,180px);
+   gap:12px;
 
    flex-wrap:wrap;
 
@@ -5091,19 +4977,25 @@ onlineUi();
 
   .sa-rp-box{
 
-   font-size:17px;
+   font-size:15px;
 
    font-weight:900;
 
-   line-height:1.55;
+   line-height:1.5;
 
-   text-shadow:0 2px 0 rgba(0,0,0,0.45);
+   background:rgba(16,32,54,0.62);
+
+   padding:7px 13px;
+
+   border-radius:10px;
+
+   border:1.5px solid rgba(155,215,255,0.35);
 
   }
 
-  .sa-rp-box .rp-line{color:#f4c554;}
+  .sa-rp-box .rp-val{color:#ffe066;}
 
-  .sa-rp-box .rank-line{color:#8cc4e8;}
+  .sa-rp-box .rank-val{color:#7ee0ff;}
 
   .sa-name-box{
 
@@ -5113,53 +5005,41 @@ onlineUi();
 
    gap:8px;
 
-   font-size:16px;
+   font-size:14px;
 
-   font-weight:900;
+   font-weight:800;
 
-   color:#ffffff;
+   background:rgba(16,32,54,0.62);
 
-   text-shadow:0 2px 0 rgba(0,0,0,0.45);
+   padding:7px 13px;
 
-   margin-top:2px;
+   border-radius:10px;
+
+   border:1.5px solid rgba(155,215,255,0.35);
 
   }
 
   .sa-name-box input{
 
-   background:#262626;
+   background:#182b44;
 
-   color:#d8d8d8;
+   color:#ffffff;
 
-   border:1px solid #181818;
+   border:1.5px solid #6ba6db;
 
-   border-bottom:1px solid #595959;
+   border-radius:6px;
 
-   border-radius:2px;
-
-   padding:5px 8px;
+   padding:5px 9px;
 
    font-size:14px;
 
    font-weight:700;
 
-   width:210px;
-
-   outline:none;
-
-  }
-
-  .sa-name-box input:focus{
-
-   border-color:#8ad0f5;
-
-   color:#ffffff;
+   width:155px;
 
   }
 
 
-
-  /* 下部 BUILD 1 / 2 / 3 カード（画像準拠） */
 
   .sa-build-row{
 
@@ -5169,91 +5049,57 @@ onlineUi();
 
    justify-content:center;
 
-   gap:12px;
+   gap:14px;
 
-   margin-top:10px;
+   margin-top:20px;
 
   }
 
   .sa-build-card{
 
-   width:144px;
+   width:116px;
 
-   height:114px;
+   background:rgba(20,38,64,0.82);
 
-   background:#263b52;
+   border:2px solid #6ba6db;
 
-   border:2px solid #6d96b8;
-
-   border-radius:8px;
-
-   display:flex;
-
-   flex-direction:column;
-
-   align-items:center;
-
-   justify-content:flex-start;
-
-   padding-top:6px;
-
-   box-sizing:border-box;
+   border-radius:10px;
 
    overflow:hidden;
 
    cursor:pointer;
 
-   transition:filter .12s,transform .12s;
+   transition:border-color .12s,transform .12s;
 
   }
 
-  .sa-build-card:hover{
+  .sa-build-card:hover{transform:translateY(-2px);border-color:#ffe066;}
 
-   filter:brightness(1.08);
-
-   transform:translateY(-2px);
-
-  }
-
-  .sa-build-card.active{
-
-   background:#4b83a8;
-
-   border:2px solid #8ad0f5;
-
-  }
+  .sa-build-card.active{border-color:#ffe066;box-shadow:0 0 0 2px rgba(255,224,102,0.45);}
 
   .sa-build-card-head{
 
+   background:#31547d;
+
    color:#ffffff;
 
-   font-size:12px;
+   font-size:11px;
 
    font-weight:900;
 
    text-align:center;
 
-   line-height:1.2;
+   padding:4px 0;
 
-   letter-spacing:0.6px;
-
-  }
-
-  .sa-build-card canvas{
-
-   display:block;
-
-   margin:2px auto 0;
-
-   width:128px;
-
-   height:86px;
+   letter-spacing:0.8px;
 
   }
 
+  .sa-build-card.active .sa-build-card-head{background:#d98a26;color:#142236;}
+
+  .sa-build-card canvas{display:block;margin:4px auto;width:104px;height:86px;}
 
 
-  /* マッチング＆VS画面 */
 
   .sa-mm-status{font-size:19px;font-weight:900;letter-spacing:1px;margin-bottom:8px;text-align:center;}
 
@@ -5269,11 +5115,11 @@ onlineUi();
 
    border-radius:999px;
 
-   background:#263b52;
+   background:rgba(16,185,129,0.24);
 
-   border:1.5px solid #8ad0f5;
+   border:1.5px solid #34d399;
 
-   color:#bfe8ff;
+   color:#6ee7b7;
 
    margin-bottom:10px;
 
@@ -5319,11 +5165,13 @@ onlineUi();
 
    aspect-ratio:320 / 280;
 
-   background:rgba(30,30,30,0.45);
+   background:rgba(12,25,44,0.34);
 
-   border:2px solid #8cb9d6;
+   border:1.5px solid rgba(142,197,255,0.28);
 
-   border-radius:10px;
+   border-radius:16px;
+
+   box-shadow:0 8px 24px rgba(0,0,0,0.26);
 
   }
 
@@ -5351,7 +5199,7 @@ onlineUi();
 
    font-weight:900;
 
-   color:#f4c554;
+   color:#ffe066;
 
    margin-top:2px;
 
@@ -5365,9 +5213,9 @@ onlineUi();
 
    font-style:italic;
 
-   color:#f4c554;
+   color:#ffe066;
 
-   text-shadow:0 3px 0 #1f1f1f;
+   text-shadow:0 3px 0 #162842;
 
    letter-spacing:1px;
 
@@ -5383,23 +5231,21 @@ onlineUi();
 
    inset:0;
 
-   background:#242424;
+   background:#111b2e;
 
    opacity:0;
 
    pointer-events:none!important;
 
-   z-index:1150;
+   z-index:990;
 
-   transition:opacity .18s ease;
+   transition:opacity .2s ease;
 
   }
 
   .sa-fade-curtain.show{opacity:1;}
 
 
-
-  /* ランキング画面 */
 
   .sa-rank-panel{
 
@@ -5409,13 +5255,13 @@ onlineUi();
 
    overflow-y:auto;
 
-   background:#363636;
+   background:rgba(18,34,58,0.85);
 
-   border:2px solid #8cb9d6;
+   border:2px solid #72b2eb;
 
-   border-radius:10px;
+   border-radius:12px;
 
-   padding:14px;
+   padding:16px;
 
   }
 
@@ -5441,9 +5287,9 @@ onlineUi();
 
    display:inline-block;
 
-   background:#4b83a8;
+   background:#10b981;
 
-   color:#ffffff;
+   color:#062318;
 
    font-size:10px;
 
@@ -5451,7 +5297,7 @@ onlineUi();
 
    padding:2px 7px;
 
-   border-radius:4px;
+   border-radius:999px;
 
    margin-left:6px;
 
@@ -5463,9 +5309,9 @@ onlineUi();
 
    display:inline-block;
 
-   background:#f4c554;
+   background:#ffe066;
 
-   color:#222222;
+   color:#1b2838;
 
    font-size:10px;
 
@@ -5473,7 +5319,7 @@ onlineUi();
 
    padding:2px 7px;
 
-   border-radius:4px;
+   border-radius:999px;
 
    margin-left:6px;
 
@@ -5482,8 +5328,6 @@ onlineUi();
   }
 
 
-
-  /* リザルト画面「次へ」 */
 
   #result.on .result button:not(#saResultNextBtn),
 
@@ -5501,25 +5345,27 @@ onlineUi();
 
    justify-content:center;
 
-   min-width:200px;
+   min-width:210px;
 
-   padding:13px 34px;
+   padding:14px 36px;
 
    margin-top:16px;
 
-   border-radius:8px;
+   border-radius:12px;
 
-   font-size:17px;
+   font-size:18px;
 
    font-weight:900;
 
-   letter-spacing:1.5px;
+   letter-spacing:2px;
 
    color:#ffffff;
 
-   background:#4b83a8;
+   background:linear-gradient(135deg,#ff6b95 0%,#ff9a44 100%);
 
-   border:2px solid #8ad0f5;
+   border:2.5px solid #ffe49e;
+
+   box-shadow:0 8px 22px rgba(10,24,44,0.38);
 
    cursor:pointer;
 
@@ -5531,27 +5377,27 @@ onlineUi();
 
    filter:brightness(1.08);
 
-   transform:translateY(-1px);
+   transform:translateY(-2px);
 
   }
 
 
 
-  /* レート変動画面 */
-
   .sa-rate-card{
 
-   width:min(440px,92vw);
+   width:min(460px,92vw);
 
-   background:#363636;
+   background:rgba(16,32,54,0.86);
 
-   border:2px solid #8cb9d6;
+   border:2.5px solid #7ee0ff;
 
-   border-radius:10px;
+   border-radius:18px;
 
-   padding:22px 20px 24px;
+   padding:24px 20px 26px;
 
    text-align:center;
+
+   box-shadow:0 14px 36px rgba(8,18,36,0.48);
 
   }
 
@@ -5559,25 +5405,25 @@ onlineUi();
 
    display:inline-block;
 
-   padding:4px 16px;
+   padding:5px 16px;
 
-   border-radius:6px;
+   border-radius:999px;
 
    font-size:13px;
 
    font-weight:900;
 
-   letter-spacing:1px;
+   letter-spacing:1.2px;
 
    margin-bottom:8px;
 
   }
 
-  .sa-rate-badge.win{background:#786332;color:#f4c554;border:1.5px solid #f4c554;}
+  .sa-rate-badge.win{background:linear-gradient(90deg,#ffd452,#ff8c42);color:#17253b;}
 
-  .sa-rate-badge.lose{background:#3b3b3b;color:#cccccc;border:1.5px solid #888888;}
+  .sa-rate-badge.lose{background:linear-gradient(90deg,#6488b5,#445d82);color:#ffffff;}
 
-  .sa-rate-badge.draw{background:#3e6e7d;color:#ffffff;border:1.5px solid #8cb9d6;}
+  .sa-rate-badge.draw{background:linear-gradient(90deg,#56d4ff,#52e3b4);color:#142438;}
 
   .sa-rate-num-wrap{
 
@@ -5595,13 +5441,15 @@ onlineUi();
 
   .sa-rate-main-num{
 
-   font-size:clamp(44px,11vw,62px);
+   font-size:clamp(46px,11vw,64px);
 
    font-weight:900;
 
-   color:#f4c554;
+   color:#ffe066;
 
    line-height:1;
+
+   text-shadow:0 4px 12px rgba(0,0,0,0.4);
 
    font-variant-numeric:tabular-nums;
 
@@ -5613,7 +5461,7 @@ onlineUi();
 
    font-weight:900;
 
-   color:#8cc4e8;
+   color:#bfe8ff;
 
   }
 
@@ -5621,13 +5469,13 @@ onlineUi();
 
    display:inline-block;
 
-   font-size:19px;
+   font-size:20px;
 
    font-weight:900;
 
    padding:3px 12px;
 
-   border-radius:6px;
+   border-radius:8px;
 
    margin-bottom:10px;
 
@@ -5647,11 +5495,11 @@ onlineUi();
 
   }
 
-  .sa-rate-delta.plus{background:rgba(72,232,164,0.18);color:#6effb8;border:1.5px solid #6effb8;}
+  .sa-rate-delta.plus{background:rgba(72,232,164,0.22);color:#6effb8;border:1.5px solid #6effb8;}
 
-  .sa-rate-delta.minus{background:rgba(255,107,138,0.18);color:#ff8fa8;border:1.5px solid #ff8fa8;}
+  .sa-rate-delta.minus{background:rgba(255,107,138,0.22);color:#ff8fa8;border:1.5px solid #ff8fa8;}
 
-  .sa-rate-delta.zero{background:rgba(140,196,232,0.18);color:#8cc4e8;border:1.5px solid #8cc4e8;}
+  .sa-rate-delta.zero{background:rgba(142,197,255,0.2);color:#bfe8ff;border:1.5px solid #8ec5ff;}
 
   .sa-rate-rank-line{
 
@@ -5659,15 +5507,13 @@ onlineUi();
 
    font-weight:900;
 
-   color:#8cc4e8;
+   color:#9bd7ff;
 
    margin-top:4px;
 
   }
 
 
-
-  /* リザルト後の選択モーダル */
 
   .sa-mini-modal-backdrop{
 
@@ -5677,7 +5523,7 @@ onlineUi();
 
    z-index:1300;
 
-   background:rgba(0,0,0,0.48);
+   background:rgba(10,20,38,0.46);
 
    display:flex;
 
@@ -5689,7 +5535,7 @@ onlineUi();
 
    pointer-events:none;
 
-   transition:opacity .2s ease;
+   transition:opacity .22s ease;
 
   }
 
@@ -5705,25 +5551,27 @@ onlineUi();
 
    width:min(300px,86vw);
 
-   background:#363636;
+   background:linear-gradient(160deg,#234268 0%,#1a314f 100%);
 
-   border:2px solid #8cb9d6;
+   border:2.5px solid #ffe066;
 
-   border-radius:10px;
+   border-radius:16px;
 
    padding:18px 16px;
 
    text-align:center;
 
-   transform:scale(0.92);
+   box-shadow:0 16px 40px rgba(0,0,0,0.55);
 
-   transition:transform .2s ease;
+   transform:scale(0.86) translateY(10px);
+
+   transition:transform .22s cubic-bezier(.2,1.25,.4,1);
 
   }
 
   .sa-mini-modal-backdrop.open .sa-mini-modal{
 
-   transform:scale(1);
+   transform:scale(1) translateY(0);
 
   }
 
@@ -5733,9 +5581,11 @@ onlineUi();
 
    font-weight:900;
 
-   color:#ffffff;
+   color:#ffe066;
 
    margin-bottom:14px;
+
+   letter-spacing:0.8px;
 
   }
 
@@ -5757,7 +5607,7 @@ onlineUi();
 
    padding:11px 14px;
 
-   border-radius:8px;
+   border-radius:10px;
 
    font-size:15px;
 
@@ -5767,31 +5617,29 @@ onlineUi();
 
    cursor:pointer;
 
-   border:2px solid #8cb9d6;
+   border:2px solid transparent;
 
-   transition:filter .12s;
+   transition:filter .12s,transform .1s;
 
   }
 
-  .sa-mini-btn:hover{filter:brightness(1.1);}
+  .sa-mini-btn:hover{filter:brightness(1.1);transform:translateY(-1px);}
 
-  .sa-mini-btn.rematch{background:#734c5e;}
+  .sa-mini-btn.rematch{background:linear-gradient(135deg,#ff6b95,#ff9a44);border-color:#ffe49e;}
 
-  .sa-mini-btn.hub{background:#4b83a8;}
+  .sa-mini-btn.hub{background:linear-gradient(135deg,#2a849e,#1f5c78);border-color:#7ee0ff;}
 
-  .sa-mini-btn.home{background:#4f667d;}
+  .sa-mini-btn.home{background:linear-gradient(135deg,#4f5b78,#364057);border-color:#9db2d6;}
 
 
-
-  /* 既存画面（モード/ステージ/装備/オプション/バトル/リザルト）の統一 */
 
   #modes .titlebar,#stages .titlebar,#equip .titlebar,#options .titlebar,#battle .titlebar,#replay .titlebar{
 
-   background:#363636!important;
+   background:rgba(18,35,60,0.78)!important;
 
-   border:1.5px solid #8cb9d6!important;
+   border:1.5px solid rgba(145,205,255,0.4)!important;
 
-   border-radius:8px!important;
+   border-radius:10px!important;
 
    color:#ffffff!important;
 
@@ -5799,11 +5647,11 @@ onlineUi();
 
   #modes .choice{
 
-   background:#3b3b3b!important;
+   background:linear-gradient(145deg,#2a6b8a,#1d4963)!important;
 
-   border:2px solid #8cb9d6!important;
+   border:2px solid #7ee0ff!important;
 
-   border-radius:10px!important;
+   border-radius:12px!important;
 
    color:#ffffff!important;
 
@@ -5811,27 +5659,21 @@ onlineUi();
 
   #modes .options,#options .options,#result .result{
 
-   background:#363636!important;
+   background:rgba(18,35,60,0.78)!important;
 
-   border:1.5px solid #8cb9d6!important;
+   border:1.5px solid rgba(145,205,255,0.4)!important;
 
-   border-radius:10px!important;
-
-  }
-
-  #battle.screen.on{
-
-   display:block!important;
+   border-radius:14px!important;
 
   }
 
   #battle .battlebox{
 
-   background:#363636!important;
+   background:rgba(16,32,54,0.78)!important;
 
-   border:2px solid #8cb9d6!important;
+   border:2px solid rgba(145,205,255,0.45)!important;
 
-   border-radius:10px!important;
+   border-radius:12px!important;
 
    padding:10px!important;
 
@@ -5839,39 +5681,11 @@ onlineUi();
 
   }
 
-  #battle .battlebox .arena{
-
-   width:100%!important;
-
-   min-height:240px;
-
-  }
-
-  #battle .battlebox canvas,
-
-  #battle #arena{
-
-   display:block!important;
-
-   width:100%!important;
-
-   height:auto!important;
-
-   aspect-ratio:960 / 440;
-
-   max-height:68dvh;
-
-   visibility:visible!important;
-
-   opacity:1!important;
-
-  }
-
   #battle .battlebox.sa-fx-win{
 
-   border-color:#f4c554!important;
+   border-color:#ffe066!important;
 
-   box-shadow:0 0 24px rgba(244,197,84,0.5)!important;
+   box-shadow:0 0 28px rgba(255,224,102,0.55)!important;
 
   }
 
@@ -5879,7 +5693,7 @@ onlineUi();
 
    border-color:#ff4d6d!important;
 
-   box-shadow:0 0 22px rgba(255,77,109,0.45)!important;
+   box-shadow:0 0 24px rgba(255,77,109,0.48)!important;
 
   }
 
@@ -5889,7 +5703,7 @@ onlineUi();
 
    width:100%;
 
-   background:#2b2b2b;
+   background:rgba(16,32,54,0.85);
 
    padding:8px 0;
 
@@ -5905,11 +5719,11 @@ onlineUi();
 
   #saGiveupBtn{
 
-   background:#734c5e;
+   background:linear-gradient(135deg,#c94b6a,#8c2f48);
 
    color:#ffffff;
 
-   border:1.5px solid #8cb9d6;
+   border:1.5px solid #ff9eb5;
 
    border-radius:8px;
 
@@ -5927,19 +5741,103 @@ onlineUi();
 
 
 
+  /* バトル画面と内部キャンバスの確実なサイズ・表示保証 */
+
+  #battle.screen.on,
+
+  #battle.sa-mobile-fs{
+
+   position:fixed!important;
+
+   inset:0!important;
+
+   z-index:980!important;
+
+   width:100vw!important;
+
+   height:100dvh!important;
+
+   margin:0!important;
+
+   padding:10px!important;
+
+   box-sizing:border-box!important;
+
+   display:flex!important;
+
+   flex-direction:column!important;
+
+   align-items:center!important;
+
+   justify-content:flex-start!important;
+
+   overflow-y:auto!important;
+
+  }
+
+  #battle.screen.on > *{
+
+   width:min(980px,96vw)!important;
+
+   max-width:100%!important;
+
+   box-sizing:border-box!important;
+
+   flex-shrink:0!important;
+
+  }
+
+  #battle .titlebar{
+
+   margin:0 auto 6px auto!important;
+
+  }
+
+  #battle .battlebox{
+
+   margin:0 auto!important;
+
+   display:block!important;
+
+  }
+
+  #battle .arena{
+
+   display:block!important;
+
+   width:100%!important;
+
+   aspect-ratio:960 / 440!important;
+
+   min-height:220px!important;
+
+   visibility:visible!important;
+
+   opacity:1!important;
+
+  }
+
+  #battle #arena{
+
+   display:block!important;
+
+   width:100%!important;
+
+   height:100%!important;
+
+   visibility:visible!important;
+
+   opacity:1!important;
+
+  }
+
+
+
   @media(max-width:820px){
 
-   .sa-sq-tile{width:146px;height:146px;gap:10px;}
+   .sa-sq-tile{width:142px;height:142px;gap:10px;}
 
-   .sa-sq-tile svg{width:64px;height:64px;}
-
-   .sa-build-card{width:104px;height:94px;}
-
-   .sa-build-card canvas{width:92px;height:66px;}
-
-   .sa-hub-header{gap:10px;right:105px;}
-
-   .sa-name-box input{width:130px;}
+   .sa-sq-tile svg{width:56px;height:56px;}
 
    .sa-title-layout{
 
@@ -5959,29 +5857,71 @@ onlineUi();
 
    }
 
-   .sa-title-left{align-items:center!important;}
+   .sa-title-left{
 
-   .sa-title-heading{margin-bottom:14px!important;}
+    align-items:center!important;
 
-   .sa-title-btn-col{width:210px!important;gap:10px!important;}
+   }
 
-   .sa-title-right{height:auto!important;margin-top:4px!important;}
+   .sa-title-heading{
 
-   #saTitleBigChar{max-height:34dvh!important;}
+    margin-bottom:14px!important;
 
-   #battle.sa-mobile-fs{position:fixed!important;inset:0!important;z-index:980!important;margin:0!important;padding:6px!important;width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;justify-content:center!important;overflow:hidden!important}
+   }
 
-   #battle.sa-mobile-fs .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;margin-bottom:6px}
+   .sa-title-btn-col{
 
-   #battle.sa-mobile-fs .titlebar h2{font-size:14px}
+    width:210px!important;
 
-   #battle.sa-mobile-fs .titlebar button,#battle.sa-mobile-fs .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
+    gap:10px!important;
 
-   #battle.sa-mobile-fs .battlebox{padding:6px!important;overflow:hidden!important}
+   }
 
-   #battle.sa-mobile-fs .arena{width:100%!important;min-height:0!important;height:auto!important}
+   .sa-title-right{
 
-   #battle.sa-mobile-fs #arena{width:100%!important;height:auto!important;max-height:54dvh!important}
+    height:auto!important;
+
+    margin-top:4px!important;
+
+   }
+
+   #saTitleBigChar{
+
+    max-height:34dvh!important;
+
+   }
+
+   #battle.screen.on,
+
+   #battle.sa-mobile-fs{
+
+    justify-content:center!important;
+
+    padding:8px!important;
+
+   }
+
+   #battle .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;}
+
+   #battle .titlebar h2{font-size:14px}
+
+   #battle .titlebar button,#battle .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
+
+   #battle .battlebox{padding:6px!important;overflow:hidden!important}
+
+   #battle .arena{
+
+    width:100%!important;
+
+    height:min(48dvh,56vw)!important;
+
+    min-height:170px!important;
+
+    max-height:none!important;
+
+    aspect-ratio:auto!important;
+
+   }
 
   }
 
@@ -6089,7 +6029,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    5. キャラクター ＋ 武器＆シューズパーツ描画
+    5. キャラクター ＋ 武器＆シューズパーツ描画（銃の銃口明確化・シューズ専用デザイン）
 
     -------------------------------------------------------------------------- */
 
@@ -6681,15 +6621,15 @@ onlineUi();
 
 
 
- function drawFighterWithGear(c,cx,cy,scale,fill,dec,items,flipX=false,showOrn=true,autoFitBox=null,monochromeWhite=false){
+ function drawFighterWithGear(c,cx,cy,scale,fill,dec,items,flipX=false,showOrn=true,autoFitBox=null){
 
-  const bodyCol=monochromeWhite?'#ffffff':normalizeBodyColor(fill);
+  const bodyCol=normalizeBodyColor(fill);
 
-  const dark=monochromeWhite?false:isDarkHex(bodyCol);
+  const dark=isDarkHex(bodyCol);
 
-  const ink=monochromeWhite?'#2b3e54':(dark?'#f4f8ff':'#22252a');
+  const ink=dark?'#f4f8ff':'#22252a';
 
-  const faceInk=monochromeWhite?'#22252a':(dark?'#ffffff':'#22252a');
+  const faceInk=dark?'#ffffff':'#22252a';
 
   const gearList=Array.isArray(items)?items:[];
 
@@ -6791,8 +6731,6 @@ onlineUi();
 
     const cache=new Map();
 
-    const tint=monochromeWhite?{fill:'#ffffff',stroke:'#2b3e54'}:null;
-
     for(const it of gearList){
 
      if(!it||!it.type)continue;
@@ -6811,7 +6749,7 @@ onlineUi();
 
      }
 
-     drawSingleWeaponVector(c,{...it,x:pos.x,y:pos.y,angle:pos.angle??it.angle},tint);
+     drawSingleWeaponVector(c,{...it,x:pos.x,y:pos.y,angle:pos.angle??it.angle});
 
     }
 
@@ -6977,7 +6915,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    7. 睡眠関連CPU20種
+    7. 睡眠関連CPU20種（うち10体にシューズ装備）
 
     -------------------------------------------------------------------------- */
 
@@ -7895,7 +7833,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃壁張り付きAI ＋ 勝敗エフェクト
+    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃AI壁自滅防止 ＋ 勝敗エフェクト
 
     -------------------------------------------------------------------------- */
 
@@ -8233,25 +8171,27 @@ onlineUi();
 
 
 
-  const cw=canvas?.width||960;
+  const worldM=getEffectiveWorldTransform(canvas);
 
-  const ch=canvas?.height||440;
+  const scaleX=worldM.a||1;
+
+  const scaleY=worldM.d||1;
+
+
 
   const rm=f.__saRenderMatrix;
 
-
-
   if(rm&&Number.isFinite(rm.e)&&Number.isFinite(rm.f)){
 
-   const rawSpx=rm.a*lx+rm.c*ly+rm.e;
+   const spx=rm.a*lx+rm.c*ly+rm.e;
 
-   const rawSpy=rm.b*lx+rm.d*ly+rm.f;
+   const spy=rm.b*lx+rm.d*ly+rm.f;
 
-   const normX=rawSpx*(960/cw);
+   const wx=(spx-worldM.e)/scaleX;
 
-   const normY=rawSpy*(440/ch);
+   const wy=(spy-worldM.f)/scaleY;
 
-   const bodyScale=Math.max(0.25,Math.hypot(rm.a,rm.b)*(960/cw));
+   const bodyScale=Math.max(0.25,Math.hypot(rm.a,rm.b)/Math.max(0.01,scaleX));
 
    const flipped=(rm.a<0);
 
@@ -8261,9 +8201,7 @@ onlineUi();
 
    return {
 
-    normX,normY,
-
-    spx:rawSpx,spy:rawSpy,
+    wx,wy,spx,spy,
 
     localX:lx,localY:ly,localAngle:localAng,
 
@@ -8281,61 +8219,23 @@ onlineUi();
 
 
 
-  const saved=weaponLastScreenPos.get(it);
-
-  if(saved){
-
-   return {
-
-    normX:saved.normX,
-
-    normY:saved.normY,
-
-    spx:saved.normX*(cw/960),
-
-    spy:saved.normY*(ch/440),
-
-    localX:lx,localY:ly,localAngle:localAng,
-
-    angle:saved.angle,
-
-    bodyScale:saved.bodyScale,
-
-    flipped:saved.flipped,
-
-    matrix:null
-
-   };
-
-  }
-
-
-
-  const m=getEffectiveWorldTransform(canvas);
-
   const flip=(Number(f.facing)||1)<0?-1:1;
 
   const bodyScale=Number(f.scale)||0.52;
 
-  const wx=(Number(f.x)||480)+lx*flip*bodyScale;
+  const wx=(Number(f.x)||0)+lx*flip*bodyScale;
 
-  const wy=(Number(f.y)||300)+ly*bodyScale;
+  const wy=(Number(f.y)||0)+ly*bodyScale;
 
-  const rawSpx=m.a*wx+m.e;
+  const spx=worldM.a*wx+worldM.e;
 
-  const rawSpy=m.d*wy+m.f;
-
-  const normX=rawSpx*(960/cw);
-
-  const normY=rawSpy*(440/ch);
+  const spy=worldM.d*wy+worldM.f;
 
   const worldAngle=flip<0?(180-localAng):localAng;
 
   return {
 
-   normX,normY,
-
-   spx:rawSpx,spy:rawSpy,
+   wx,wy,spx,spy,
 
    localX:lx,localY:ly,localAngle:localAng,
 
@@ -8353,33 +8253,29 @@ onlineUi();
 
 
 
- function spawnDetachedFallingWeapon(type,normX,normY,angle,pushDir=1,bodyScale=0.55){
+ function spawnDetachedFallingWeapon(type,wx,wy,angle,pushDir=1,bodyScale=0.55){
 
   if(detachedFallingWeapons.length>60)detachedFallingWeapons.shift();
 
   const dir=pushDir||((Math.random()<0.5)?-1:1);
 
-  const safeX=Number.isFinite(normX)?Math.max(40,Math.min(920,normX)):480;
-
-  const safeY=Number.isFinite(normY)?Math.max(40,Math.min(350,normY)):260;
-
   detachedFallingWeapons.push({
 
    type:type||'sword',
 
-   x:safeX,
+   x:wx,
 
-   y:safeY,
+   y:wy,
 
    angle:angle||0,
 
    scale:Math.max(0.32,Math.min(1.1,Number(bodyScale)||0.55)),
 
-   vx:dir*(38+Math.random()*70),
+   vx:dir*(42+Math.random()*75),
 
-   vy:-(48+Math.random()*78),
+   vy:-(55+Math.random()*85),
 
-   vAngle:dir*(145+Math.random()*185),
+   vAngle:dir*(150+Math.random()*190),
 
    lifeMs:5000,
 
@@ -8391,53 +8287,7 @@ onlineUi();
 
 
 
- function isWeaponNearOpponentInCombat(f,pos,allFighters){
-
-  for(const opp of allFighters){
-
-   if(!opp||opp===f||Number(opp.hp)<=0)continue;
-
-   const oppRm=opp.__saRenderMatrix;
-
-   if(oppRm&&Number.isFinite(oppRm.e)&&Number.isFinite(oppRm.f)){
-
-    const distBody=Math.hypot(pos.spx-oppRm.e,pos.spy-oppRm.f);
-
-    if(distBody<155)return true;
-
-   }else if(typeof opp.x==='number'&&typeof f.x==='number'){
-
-    if(Math.abs(opp.x-f.x)<175)return true;
-
-   }
-
-   if(Array.isArray(opp.items)){
-
-    for(const oIt of opp.items){
-
-     if(!oIt||Number(oIt.hp)<=0)continue;
-
-     const oPos=weaponLastScreenPos.get(oIt);
-
-     if(oPos){
-
-      const distWeapon=Math.hypot(pos.normX-oPos.normX,pos.normY-oPos.normY);
-
-      if(distWeapon<115)return true;
-
-     }
-
-    }
-
-   }
-
-  }
-
-  return false;
-
- }
-
-
+ // 配列を直接破壊(splice)せず hp=0 + __saDetached で安全に脱落処理
 
  function stepWeaponsDamageAndDetachPhysics(dt,canvasRef){
 
@@ -8521,26 +8371,6 @@ onlineUi();
 
 
 
-    const pos=computeExactWeaponTransformForFighter(f,it,cache,canvasRef);
-
-    const prev=prevMap.get(key);
-
-
-
-    if(prev&&Number(it.hp)<prev.hp-0.01&&!isShoe&&!isGun){
-
-     const nearEnemy=isWeaponNearOpponentInCombat(f,pos,fighters);
-
-     if(!nearEnemy){
-
-      it.hp=prev.hp;
-
-     }
-
-    }
-
-
-
     if(combatActive&&fHp>0&&Number(it.hp)>0){
 
      if(isShoe){
@@ -8581,7 +8411,13 @@ onlineUi();
 
 
 
-    if(prev&&Number(it.hp)<prev.hp-0.04&&!isShoe&&!isGun){
+    const pos=computeExactWeaponTransformForFighter(f,it,cache,canvasRef);
+
+    const prev=prevMap.get(key);
+
+
+
+    if(prev&&Number(it.hp)<prev.hp-0.04){
 
      weaponFlashUntil.set(it,now+160);
 
@@ -8603,9 +8439,7 @@ onlineUi();
 
       const pushDir=pos.flipped?1:-1;
 
-      const dropPos=weaponLastScreenPos.get(it)||pos;
-
-      spawnDetachedFallingWeapon(it.type,dropPos.normX,dropPos.normY,dropPos.angle,pushDir,dropPos.bodyScale);
+      spawnDetachedFallingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir,pos.bodyScale);
 
       playSfx('break');
 
@@ -8617,22 +8451,6 @@ onlineUi();
 
 
 
-    weaponLastScreenPos.set(it,{
-
-     normX:pos.normX,
-
-     normY:pos.normY,
-
-     angle:pos.angle,
-
-     bodyScale:pos.bodyScale,
-
-     flipped:pos.flipped
-
-    });
-
-
-
     if(isShoe&&Number(it.hp)>0)activeShoes++;
 
 
@@ -8641,9 +8459,9 @@ onlineUi();
 
      type:it.type,
 
-     normX:pos.normX,
+     wx:pos.wx,
 
-     normY:pos.normY,
+     wy:pos.wy,
 
      angle:pos.angle,
 
@@ -8667,7 +8485,7 @@ onlineUi();
 
       const pushDir=oldInfo.flipped?1:-1;
 
-      spawnDetachedFallingWeapon(oldInfo.type,oldInfo.normX,oldInfo.normY,oldInfo.angle,pushDir,oldInfo.bodyScale);
+      spawnDetachedFallingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir,oldInfo.bodyScale);
 
       playSfx('break');
 
@@ -8809,9 +8627,15 @@ onlineUi();
 
 
 
-  const WALL_LEFT_X=72;
+  const SAFE_LEFT_X=128;
 
-  const WALL_RIGHT_X=888;
+  const SAFE_RIGHT_X=832;
+
+  const CORNER_TRIGGER_LEFT=185;
+
+  const CORNER_TRIGGER_RIGHT=775;
+
+
 
   const pairs=[[pF,eF,false],[eF,pF,true]];
 
@@ -8847,25 +8671,121 @@ onlineUi();
 
 
 
-    const minSafeDist=340;
+    if((self.__saWallEscapeUntil||0)>now){
 
-    const maxShootDist=510;
+     const escDir=self.__saWallEscapeDir||towardDir;
+
+     if(typeof self.vx==='number')self.vx=escDir*285;
+
+     self.x+=escDir*78*dt;
+
+     self.x=Math.max(SAFE_LEFT_X,Math.min(SAFE_RIGHT_X,self.x));
+
+     if((opp.x-self.x)*escDir<-45){
+
+      self.__saWallEscapeUntil=0;
+
+     }
+
+     continue;
+
+    }
+
+
+
+    if(self.x<=SAFE_LEFT_X){
+
+     self.x=SAFE_LEFT_X;
+
+     if(typeof self.vx==='number')self.vx=Math.max(self.vx,175);
+
+     if(dist<280&&typeof self.vy==='number'&&Math.abs(self.vy)<12){
+
+      self.vy=-435;
+
+      self.__saWallEscapeUntil=now+620;
+
+      self.__saWallEscapeDir=1;
+
+     }
+
+     continue;
+
+    }
+
+    if(self.x>=SAFE_RIGHT_X){
+
+     self.x=SAFE_RIGHT_X;
+
+     if(typeof self.vx==='number')self.vx=Math.min(self.vx,-175);
+
+     if(dist<280&&typeof self.vy==='number'&&Math.abs(self.vy)<12){
+
+      self.vy=-435;
+
+      self.__saWallEscapeUntil=now+620;
+
+      self.__saWallEscapeDir=-1;
+
+     }
+
+     continue;
+
+    }
+
+
+
+    const corneredLeft=(self.x<CORNER_TRIGGER_LEFT&&awayDir<0);
+
+    const corneredRight=(self.x>CORNER_TRIGGER_RIGHT&&awayDir>0);
+
+    if((corneredLeft||corneredRight)&&dist<320){
+
+     const escDir=corneredLeft?1:-1;
+
+     self.__saWallEscapeUntil=now+640;
+
+     self.__saWallEscapeDir=escDir;
+
+     if(typeof self.vy==='number'&&Math.abs(self.vy)<15){
+
+      self.vy=-440;
+
+     }
+
+     if(typeof self.vx==='number'){
+
+      self.vx=escDir*285;
+
+     }
+
+     self.x+=escDir*75*dt;
+
+     continue;
+
+    }
+
+
+
+    const minSafeDist=330;
+
+    const maxShootDist=490;
 
 
 
     if(dist<minSafeDist){
 
-     const spaceBehind=awayDir<0?(self.x-WALL_LEFT_X):(WALL_RIGHT_X-self.x);
+     const spaceBehind=awayDir<0?(self.x-SAFE_LEFT_X):(SAFE_RIGHT_X-self.x);
 
-     if(spaceBehind<=8){
+     if(spaceBehind<=14){
 
-      self.x=awayDir<0?WALL_LEFT_X:WALL_RIGHT_X;
-
-      if(typeof self.vx==='number')self.vx=awayDir*12;
+      if(typeof self.vx==='number')self.vx*=0.45;
 
      }else{
 
-      const retreatSpeed=dist<210?220:180;
+      const brakeFactor=Math.min(1,spaceBehind/68);
+
+      const retreatSpeed=(dist<210?225:185)*brakeFactor;
 
       if(typeof self.vx==='number'){
 
@@ -8873,9 +8793,9 @@ onlineUi();
 
       }
 
-      self.x+=awayDir*(dist<220?80:48)*dt;
+      self.x+=awayDir*(dist<220?85:50)*brakeFactor*dt;
 
-      self.x=Math.max(WALL_LEFT_X,Math.min(WALL_RIGHT_X,self.x));
+      self.x=Math.max(SAFE_LEFT_X,Math.min(SAFE_RIGHT_X,self.x));
 
      }
 
@@ -8883,7 +8803,7 @@ onlineUi();
 
      if(typeof self.vx==='number'){
 
-      self.vx=towardDir*130;
+      self.vx=towardDir*135;
 
      }
 
@@ -8891,7 +8811,13 @@ onlineUi();
 
      if(typeof self.vx==='number'){
 
-      self.vx*=0.72;
+      self.vx*=0.76;
+
+     }
+
+     if(dy<-55&&typeof self.vy==='number'&&Math.abs(self.vy)<5&&Math.random()<0.035){
+
+      self.vy=-360;
 
      }
 
@@ -9503,7 +9429,7 @@ onlineUi();
 
    logEl.textContent=isRankedAsync
 
-    ?`ランクマッチ vs ${oppLoadout.name}${tag} (${oppLoadout.rp||990} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
+    ?`オンライン対戦 vs ${oppLoadout.name}${tag} (${oppLoadout.rp||990} RP) ／ HP100固定 ／ ステージ：${chosenStageName||'ランダム'}`
 
     :`CPUバトル vs ${oppLoadout.name}`;
 
@@ -9652,8 +9578,6 @@ onlineUi();
   prevWeaponsSnapshot=new WeakMap();
 
   weaponFlashUntil=new WeakMap();
-
-  weaponLastScreenPos=new WeakMap();
 
   lastWorldTransform=null;
 
@@ -9939,45 +9863,51 @@ onlineUi();
 
   }
 
-  const bObj=typeof battle!=='undefined'?battle:null;
-
-  if(bObj?.a&&bObj?.b){
-
-   bObj.a.__saIsPlayer=true;
-
-   bObj.b.__saIsPlayer=false;
-
-   livePlayerFighter=bObj.a;
-
-   liveEnemyFighter=bObj.b;
-
-  }else if(capturedFighters.length>=2){
+  if(capturedFighters.length>=2){
 
    const [f0,f1]=capturedFighters;
 
-   f0.__saIsPlayer=true;
+   if(typeof f0.__saIsPlayer!=='boolean'||typeof f1.__saIsPlayer!=='boolean'){
 
-   f1.__saIsPlayer=false;
+    const bObj=typeof battle!=='undefined'?battle:null;
 
-   livePlayerFighter=f0;
+    if(bObj?.a&&bObj?.b){
 
-   liveEnemyFighter=f1;
+     bObj.a.__saIsPlayer=true;
+
+     bObj.b.__saIsPlayer=false;
+
+    }else if(typeof f0.x==='number'&&typeof f1.x==='number'&&f0.x!==f1.x){
+
+     f0.__saIsPlayer=(f0.x<f1.x);
+
+     f1.__saIsPlayer=!f0.__saIsPlayer;
+
+    }else{
+
+     f0.__saIsPlayer=true;
+
+     f1.__saIsPlayer=false;
+
+    }
+
+   }
+
+   livePlayerFighter=f0.__saIsPlayer?f0:f1;
+
+   liveEnemyFighter=f0.__saIsPlayer?f1:f0;
+
+
+
+   if(pendingCustomMatch)flushPendingCustomMatch();
+
+   else if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
 
   }else{
 
    obj.__saIsPlayer=true;
 
    livePlayerFighter=obj;
-
-  }
-
-
-
-  if(capturedFighters.length>=2){
-
-   if(pendingCustomMatch)flushPendingCustomMatch();
-
-   else if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
 
   }
 
@@ -10053,10 +9983,6 @@ onlineUi();
 
   const now=performance.now();
 
-  const cw=ctx.canvas.width||960;
-
-  const ch=ctx.canvas.height||440;
-
   const m=getEffectiveWorldTransform(ctx.canvas);
 
   ctx.save();
@@ -10087,21 +10013,27 @@ onlineUi();
 
      if(!it||!it.type||Number(it.hp)<=0)continue;
 
+     const initHp=Math.max(1,getWeaponInitialHp(it));
+
+     const curHp=Math.max(0,Number(it.hp)??initHp);
+
+     const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
+
+     const isFlashing=(weaponFlashUntil.get(it)||0)>now;
+
      const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
      const isGun=isGunLikeWeapon(it.type);
 
-     if(!isShoe&&!isGun)continue;
+
+
+     if(dmgRatio<=0.01&&!isFlashing&&!isShoe&&!isGun)continue;
 
 
 
      const pos=computeExactWeaponTransformForFighter(f,it,cache,ctx.canvas);
 
-     const initHp=getWeaponInitialHp(it);
-
-     const dmgRatio=initHp>0?Math.max(0,Math.min(1,1-Number(it.hp)/initHp)):0;
-
-     const flashActive=(weaponFlashUntil.get(it)||0)>now;
+     const shake=(dmgRatio>=0.70)?((Math.random()-0.5)*2.6):0;
 
 
 
@@ -10109,17 +10041,19 @@ onlineUi();
 
      if(rm){
 
-      ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e,rm.f);
+      ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e+shake,rm.f+shake);
 
      }else{
 
       ctx.setTransform(1,0,0,1,0,0);
 
-      ctx.translate(pos.spx,pos.spy);
+      ctx.translate(pos.spx+shake,pos.spy+shake);
 
-      ctx.scale((cw/960)*pos.bodyScale*(pos.flipped?-1:1),(ch/440)*pos.bodyScale);
+      ctx.scale(m.a*pos.bodyScale*(pos.flipped?-1:1),m.d*pos.bodyScale);
 
      }
+
+
 
      const drawItemSpec=rm
 
@@ -10127,21 +10061,49 @@ onlineUi();
 
       :{type:it.type,x:0,y:0,angle:pos.localAngle};
 
-     drawSingleWeaponVector(ctx,drawItemSpec,null);
+
+
+     if(isShoe||isGun){
+
+      drawSingleWeaponVector(ctx,drawItemSpec,null);
+
+     }
 
 
 
-     if(dmgRatio>0.04||flashActive){
+     if(dmgRatio>0.01||isFlashing){
 
-      const redAlpha=flashActive?0.78:Math.min(0.82,0.16+dmgRatio*0.66);
+      const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
 
-      drawSingleWeaponVector(ctx,drawItemSpec,{
+      const gb=Math.round(180*(1-effRatio));
 
-       fill:`rgba(255, 38, 58, ${redAlpha.toFixed(3)})`,
+      const fillAlpha=(0.30+effRatio*0.68).toFixed(2);
 
-       stroke:`rgba(190, 18, 36, ${Math.min(0.95,redAlpha+0.15).toFixed(3)})`
+      const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
 
-      });
+      if(effRatio>=0.50){
+
+       ctx.shadowColor='rgba(255, 24, 48, 0.90)';
+
+       ctx.shadowBlur=9;
+
+      }
+
+      drawSingleWeaponVector(
+
+       ctx,
+
+       drawItemSpec,
+
+       {
+
+        fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
+
+        stroke:`rgba(225, ${Math.round(28*(1-effRatio))}, ${Math.round(28*(1-effRatio))}, ${strokeAlpha})`
+
+       }
+
+      );
 
      }
 
@@ -10247,13 +10209,13 @@ onlineUi();
 
 
 
-    const spx=dw.x*(cw/960);
+    const spx=m.a*dw.x+m.e;
 
-    const spy=dw.y*(ch/440);
+    const spy=m.d*dw.y+m.f;
 
-    const sx=(cw/960)*(dw.scale||0.55);
+    const sx=m.a*(dw.scale||0.55);
 
-    const sy=(ch/440)*(dw.scale||0.55);
+    const sy=m.d*(dw.scale||0.55);
 
 
 
@@ -10273,7 +10235,7 @@ onlineUi();
 
      {type:dw.type,x:0,y:0,angle:dw.angle},
 
-     {fill:'rgba(255, 105, 118, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
+     {fill:'rgba(255, 115, 125, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
 
     );
 
@@ -10509,6 +10471,10 @@ onlineUi();
 
    if(readyBannerUntil>now){
 
+    const cw=ctx.canvas.width||960;
+
+    const ch=ctx.canvas.height||440;
+
     const remainRatio=(readyBannerUntil-now)/950;
 
     ctx.save();
@@ -10611,12 +10577,6 @@ onlineUi();
 
 
 
-  let currentDrawingFighter=null;
-
-  let currentDrawingFighterMatrix=null;
-
-
-
   let equipEyeMatrix=null;
 
   let equipMicrotaskQueued=false;
@@ -10625,13 +10585,7 @@ onlineUi();
 
   function isBattleCanvasActive(canvas){
 
-   if(isDrawingOverlay||!canvas)return false;
-
-   const battleEl=getEl('battle');
-
-   if(!battleEl||!battleEl.classList.contains('on'))return false;
-
-   return canvas.id==='arena'||battleEl.contains(canvas);
+   return !isDrawingOverlay&&canvas&&canvas.id==='arena'&&!!getEl('battle')?.classList.contains('on');
 
   }
 
@@ -10662,92 +10616,6 @@ onlineUi();
    }
 
    return false;
-
-  }
-
-
-
-  function findDamagedWeaponForCurrentDraw(ctx,localSampleX=0,localSampleY=0){
-
-   const f=currentDrawingFighter;
-
-   const rm=currentDrawingFighterMatrix;
-
-   if(!f||!rm||!Array.isArray(f.items)||Number(f.hp)<=0)return null;
-
-
-
-   const m=ctx.getTransform();
-
-   const sx=m.a*localSampleX+m.c*localSampleY+m.e;
-
-   const sy=m.b*localSampleX+m.d*localSampleY+m.f;
-
-
-
-   const distFromBodyCenter=Math.hypot(sx-rm.e,sy-rm.f);
-
-   if(distFromBodyCenter<24)return null;
-
-
-
-   const now=performance.now();
-
-   const cache=new Map();
-
-   let bestMatch=null;
-
-   let bestDist=62;
-
-
-
-   for(const it of f.items){
-
-    if(!it||!it.type||Number(it.hp)<=0)continue;
-
-    const initHp=Math.max(1,getWeaponInitialHp(it));
-
-    const curHp=Math.max(0,Number(it.hp)??initHp);
-
-    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
-
-    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
-
-    if(dmgRatio<=0.01&&!isFlashing)continue;
-
-
-
-    let local=null;
-
-    if(typeof itemPos==='function'){
-
-     try{local=itemPos(it,f.items,cache);}catch(_){}
-
-    }
-
-    if(!local||!Number.isFinite(local.x)||!Number.isFinite(local.y)){
-
-     local=computeItemWorldPos(it,f.items,cache);
-
-    }
-
-    const wsx=rm.a*(Number(local.x)||0)+rm.c*(Number(local.y)||0)+rm.e;
-
-    const wsy=rm.b*(Number(local.x)||0)+rm.d*(Number(local.y)||0)+rm.f;
-
-    const d=Math.hypot(sx-wsx,sy-wsy);
-
-    if(d<bestDist){
-
-     bestDist=d;
-
-     bestMatch={dmgRatio:isFlashing?Math.max(dmgRatio,0.68):dmgRatio};
-
-    }
-
-   }
-
-   return bestMatch;
 
   }
 
@@ -10961,12 +10829,6 @@ onlineUi();
 
     frameEyes=[];
 
-    currentDrawingFighter=null;
-
-    currentDrawingFighterMatrix=null;
-
-
-
     if(!getEl('battle')?.classList.contains('on')){
 
      if(trackedStagePlatforms.length)resetBreakablePlatforms();
@@ -10987,19 +10849,11 @@ onlineUi();
 
 
 
-     if(pendingCustomMatch){
-
-      flushPendingCustomMatch();
-
-     }else if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
+     if(isOnlineRuleActive()&&typeof battle!=='undefined'&&battle){
 
       if(battle.a&&!battle.a.__saHpCapHooked)installOnlineHpCapOnFighter(battle.a);
 
       if(battle.b&&!battle.b.__saHpCapHooked)installOnlineHpCapOnFighter(battle.b);
-
-     }else{
-
-      upgradeCpuOpponentIfNeeded();
 
      }
 
@@ -11035,19 +10889,73 @@ onlineUi();
 
 
 
-     if(eyeEntries.length>=1){
+     if(eyeEntries.length){
 
-      playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
+      if(playerScreenPt&&eyeEntries.length>=2){
 
-      if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
+       const d0=Math.hypot(eyeEntries[0].x-playerScreenPt.x,eyeEntries[0].y-playerScreenPt.y);
 
-     }
+       const d1=Math.hypot(eyeEntries[1].x-playerScreenPt.x,eyeEntries[1].y-playerScreenPt.y);
 
-     if(eyeEntries.length>=2){
+       const pEntry=(d0<=d1)?eyeEntries[0]:eyeEntries[1];
 
-      enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
+       const eEntry=(d0<=d1)?eyeEntries[1]:eyeEntries[0];
 
-      if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
+       playerScreenPt={x:pEntry.x,y:pEntry.y};
+
+       enemyScreenPt={x:eEntry.x,y:eEntry.y};
+
+       if(pF)pF.__saRenderMatrix=pEntry.matrix;
+
+       if(eF)eF.__saRenderMatrix=eEntry.matrix;
+
+      }else if(eyeEntries.length===1){
+
+       const single=eyeEntries[0];
+
+       if(pF&&eF&&playerScreenPt&&enemyScreenPt){
+
+        const dp=Math.hypot(single.x-playerScreenPt.x,single.y-playerScreenPt.y);
+
+        const de=Math.hypot(single.x-enemyScreenPt.x,single.y-enemyScreenPt.y);
+
+        if(dp<=de){
+
+         playerScreenPt={x:single.x,y:single.y};
+
+         pF.__saRenderMatrix=single.matrix;
+
+        }else{
+
+         enemyScreenPt={x:single.x,y:single.y};
+
+         eF.__saRenderMatrix=single.matrix;
+
+        }
+
+       }else if(pF){
+
+        playerScreenPt={x:single.x,y:single.y};
+
+        pF.__saRenderMatrix=single.matrix;
+
+       }
+
+      }else if(!playerScreenPt){
+
+       playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
+
+       if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
+
+       if(eyeEntries.length>=2){
+
+        enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
+
+        if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
+
+       }
+
+      }
 
      }
 
@@ -11117,74 +11025,6 @@ onlineUi();
 
 
 
-  const origFill=proto.fill;
-
-  proto.fill=function(...args){
-
-   const res=origFill.apply(this,args);
-
-   if(isBattleCanvasActive(this.canvas)){
-
-    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
-
-    if(hit){
-
-     const r=hit.dmgRatio;
-
-     const alpha=(0.32+r*0.64).toFixed(2);
-
-     this.save();
-
-     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
-
-     origFill.apply(this,args);
-
-     this.restore();
-
-    }
-
-   }
-
-   return res;
-
-  };
-
-
-
-  const origStroke=proto.stroke;
-
-  proto.stroke=function(...args){
-
-   const res=origStroke.apply(this,args);
-
-   if(isBattleCanvasActive(this.canvas)){
-
-    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
-
-    if(hit){
-
-     const r=hit.dmgRatio;
-
-     const alpha=(0.45+r*0.55).toFixed(2);
-
-     this.save();
-
-     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
-
-     origStroke.apply(this,args);
-
-     this.restore();
-
-    }
-
-   }
-
-   return res;
-
-  };
-
-
-
   const origFillRect=proto.fillRect;
 
   proto.fillRect=function(x,y,w,h){
@@ -11211,28 +11051,6 @@ onlineUi();
 
     }
 
-    const res=origFillRect.call(this,x,y,w,h);
-
-    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
-
-    if(hit){
-
-     const r=hit.dmgRatio;
-
-     const alpha=(0.32+r*0.64).toFixed(2);
-
-     this.save();
-
-     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
-
-     origFillRect.call(this,x,y,w,h);
-
-     this.restore();
-
-    }
-
-    return res;
-
    }
 
    return origFillRect.call(this,x,y,w,h);
@@ -11254,28 +11072,6 @@ onlineUi();
      return;
 
     }
-
-    const res=origStrokeRect.call(this,x,y,w,h);
-
-    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
-
-    if(hit){
-
-     const r=hit.dmgRatio;
-
-     const alpha=(0.45+r*0.55).toFixed(2);
-
-     this.save();
-
-     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
-
-     origStrokeRect.call(this,x,y,w,h);
-
-     this.restore();
-
-    }
-
-    return res;
 
    }
 
@@ -11307,29 +11103,7 @@ onlineUi();
 
        if(!frameEyes.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
 
-        const eyeIdx=frameEyes.length;
-
         frameEyes.push({x:sx,y:sy,matrix:snapM});
-
-        const bObj=typeof battle!=='undefined'?battle:null;
-
-        if(eyeIdx===0){
-
-         currentDrawingFighter=bObj?.a||livePlayerFighter;
-
-         currentDrawingFighterMatrix=snapM;
-
-         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
-
-        }else if(eyeIdx===1){
-
-         currentDrawingFighter=bObj?.b||liveEnemyFighter;
-
-         currentDrawingFighterMatrix=snapM;
-
-         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
-
-        }
 
        }
 
@@ -11647,7 +11421,7 @@ onlineUi();
 
     <div class="sa-rate-badge win" id="saRateOutcomeBadge">VICTORY</div>
 
-    <div style="font-size:15px;font-weight:900;color:#ffffff;margin-bottom:4px" id="saRateMatchSub">vs 相手</div>
+    <div style="font-size:15px;font-weight:900;color:#d6eeff;margin-bottom:4px" id="saRateMatchSub">vs 相手</div>
 
     <canvas id="saRateCharCv" width="180" height="150" style="display:block;margin:4px auto"></canvas>
 
@@ -11815,7 +11589,7 @@ onlineUi();
 
    subEl.textContent=data.isRanked
 
-    ?`${prefix}（ランクマッチ） vs ${data.oppName}`
+    ?`${prefix}（オンライン） vs ${data.oppName}`
 
     :`${prefix}（CPUバトル） vs ${data.oppName}`;
 
@@ -12007,7 +11781,7 @@ onlineUi();
 
    if(targetId==='result'&&lastMatchRateResult?.settled&&lastMatchRateResult?.isGiveUp)return;
 
-   if(targetId==='home'&&optionsOpenedFromTitle&&(typeof screen!=='undefined'&&screen==='options'||getEl('options')?.classList.contains('on'))){
+   if(targetId==='home'&&optionsOpenedFromTitle&&screen==='options'){
 
     optionsOpenedFromTitle=false;
 
@@ -12023,7 +11797,25 @@ onlineUi();
 
    if(targetId==='battle'){
 
-    onBattleScreenActivated();
+    lastMatchRateResult=null;
+
+    lastPhysicsStepAt=0;
+
+    resetBreakablePlatforms();
+
+    battleStartedAt=performance.now();
+
+    readyBannerUntil=battleStartedAt+950;
+
+    ensureBattleGiveupBar();
+
+    if(isMobile())enterBattleFullscreen();
+
+    flushPendingCustomMatch();
+
+    setTimeout(flushPendingCustomMatch,60);
+
+    setTimeout(flushPendingCustomMatch,180);
 
    }else{
 
@@ -12165,11 +11957,11 @@ onlineUi();
 
    }
 
-   setTimeout(()=>curtain.classList.remove('show'),50);
+   setTimeout(()=>curtain.classList.remove('show'),60);
 
-  },180);
+  },220);
 
-  setTimeout(()=>curtain.classList.remove('show'),600);
+  setTimeout(()=>curtain.classList.remove('show'),700);
 
  }
 
@@ -12207,8 +11999,6 @@ onlineUi();
 
   hideAllCustomOverlays();
 
-  scanNativeGameElements();
-
   if(nativeRegistry.optionBtn){
 
    fireNativeElement(nativeRegistry.optionBtn);
@@ -12245,7 +12035,25 @@ onlineUi();
 
    layout.innerHTML=`
 
+    <div class="sa-title-confetti" aria-hidden="true">
+
+     <i style="left:6%;top:12%;font-size:24px;color:#ffe066;animation-delay:0s">✦</i>
+
+     <i style="left:42%;top:10%;font-size:20px;color:#ff8fb1;animation-delay:.5s">★</i>
+
+     <i style="left:28%;top:76%;font-size:22px;color:#7ee0ff;animation-delay:.9s">◆</i>
+
+     <i style="left:52%;top:82%;font-size:24px;color:#8affc1;animation-delay:1.3s">●</i>
+
+     <i style="left:90%;top:14%;font-size:26px;color:#ffe066;animation-delay:.4s">☀</i>
+
+     <i style="left:58%;top:22%;font-size:18px;color:#d6b8ff;animation-delay:1.1s">✦</i>
+
+    </div>
+
     <div class="sa-title-left">
+
+     <div class="sa-title-badge">FLUFFY SHEEP BATTLE</div>
 
      <h1 class="sa-title-heading">SLEEP ARENA</h1>
 
@@ -12262,6 +12070,8 @@ onlineUi();
     <div class="sa-title-right">
 
      <canvas id="saTitleBigChar" width="380" height="440"></canvas>
+
+     <div class="sa-title-pedestal"></div>
 
     </div>
 
@@ -12281,9 +12091,19 @@ onlineUi();
 
     optionsOpenedFromTitle=false;
 
-    forceSwitchScreen('home');
+    fireNativeElement(nativeRegistry.titleStartBtn);
 
-    renderHomeMenuScreen();
+    setTimeout(()=>{
+
+     if(getEl('title')?.classList.contains('on')){
+
+      forceSwitchScreen('home');
+
+     }
+
+     renderHomeMenuScreen();
+
+    },30);
 
    };
 
@@ -12351,7 +12171,7 @@ onlineUi();
 
      </button>
 
-     <button type="button" class="sa-sq-tile plum" id="saMenuBattleTile">
+     <button type="button" class="sa-sq-tile crimson" id="saMenuBattleTile">
 
       <svg viewBox="0 0 24 24"><path d="M6.92 5H5l9 9 1-.94m4.96 6.06l-.84.84a.996.996 0 0 1-1.41 0l-3.12-3.12-2.68 2.66-1.41-1.41 1.42-1.42L3 7.75V3h4.75l8.92 8.92 1.42-1.42 1.41 1.41-2.67 2.67 3.12 3.12c.4.4.4 1.03.01 1.42z"/></svg>
 
@@ -12359,7 +12179,7 @@ onlineUi();
 
      </button>
 
-     <button type="button" class="sa-sq-tile slate" id="saMenuOptionTile">
+     <button type="button" class="sa-sq-tile purple" id="saMenuOptTile">
 
       <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
 
@@ -12379,7 +12199,13 @@ onlineUi();
 
     e.preventDefault();e.stopPropagation();
 
-    playSfx('cursor');
+    playSfx('decide');
+
+    optionsOpenedFromTitle=false;
+
+    const nativeBack=document.querySelector('#home [data-go="title"]');
+
+    if(nativeBack)fireNativeElement(nativeBack);
 
     forceSwitchScreen('title');
 
@@ -12391,13 +12217,11 @@ onlineUi();
 
     playSfx('decide');
 
-    scanNativeGameElements();
-
     fireNativeElement(nativeRegistry.equipBtn);
 
     if(!getEl('equip')?.classList.contains('on'))forceSwitchScreen('equip');
 
-    ensureShoesInEquipUI();
+    setTimeout(ensureShoesInEquipUI,30);
 
    };
 
@@ -12407,13 +12231,11 @@ onlineUi();
 
     playSfx('decide');
 
-    scanNativeGameElements();
-
     showCustomOverlay('battleHubScreen');
 
    };
 
-   getEl('saMenuOptionTile').onclick=e=>{
+   getEl('saMenuOptTile').onclick=e=>{
 
     e.preventDefault();e.stopPropagation();
 
@@ -12429,229 +12251,259 @@ onlineUi();
 
 
 
- function renderBattleHubScreen(){
+ function buildBattleHubScreen(){
 
-  let sec=getEl('battleHubScreen');
+  if(getEl('battleHubScreen'))return;
 
-  if(!sec){
+  const sec=document.createElement('section');
 
-   sec=document.createElement('section');
+  sec.id='battleHubScreen';
 
-   sec.id='battleHubScreen';
+  sec.className='screen';
 
-   sec.className='screen';
+  sec.innerHTML=`
 
-   sec.innerHTML=`
+   <div class="sa-hub-header">
 
-    <button type="button" class="sa-back-btn" id="saHubBackBtn">戻る</button>
+    <div class="sa-rp-box">
 
-    <div class="sa-hub-header">
+     <div>ランクポイント: <span class="rp-val" id="saHubRpVal">985</span></div>
 
-     <div class="sa-rp-box" id="saHubRpBox"></div>
+     <div>順位: <span class="rank-val" id="saHubRankVal">#1</span></div>
 
-     <div class="sa-name-box">
+    </div>
 
-      <label for="saPlayerNameInput">名前:</label>
+    <div class="sa-name-box">
 
-      <input id="saPlayerNameInput" type="text" maxlength="16" placeholder="プレイヤー">
+     <label for="saHubNameInput">名前:</label>
+
+     <input type="text" id="saHubNameInput" maxlength="14" placeholder="プレイヤー名">
+
+    </div>
+
+   </div>
+
+
+
+   <button type="button" class="sa-back-btn" id="saHubBackBtn">戻る</button>
+
+
+
+   <div class="sa-3tile-row">
+
+    <button type="button" class="sa-sq-tile crimson" id="saTileAsyncBattle">
+
+     <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+
+     <span>オンライン対戦</span>
+
+    </button>
+
+
+
+    <button type="button" class="sa-sq-tile teal" id="saTileCpuBattle">
+
+     <svg viewBox="0 0 24 24"><path d="M9 2v2H7c-1.1 0-2 .9-2 2v2H3v2h2v4H3v2h2v2c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-4h2V8h-2V6c0-1.1-.9-2-2-2h-2V2h-2v2h-2V2H9zm-2 4h10v12H7V6zm2 2v8h6V8H9z"/></svg>
+
+     <span>CPUバトル</span>
+
+    </button>
+
+
+
+    <button type="button" class="sa-sq-tile ochre" id="saTileRanking">
+
+     <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+
+     <span>ランキング</span>
+
+    </button>
+
+   </div>
+
+
+
+   <div class="sa-build-row" id="saHubBuildRow">
+
+    ${[0,1,2].map(idx=>`
+
+     <div class="sa-build-card ${idx===selectedBuildSlot?'active':''}" data-build-slot="${idx}">
+
+      <div class="sa-build-card-head">BUILD ${idx+1}</div>
+
+      <canvas id="saHubBuildCv_${idx}" width="130" height="108"></canvas>
 
      </div>
 
-    </div>
+    `).join('')}
+
+   </div>
+
+  `;
+
+  document.body.appendChild(sec);
 
 
 
-    <div class="sa-3tile-row">
+  getEl('saHubBackBtn').onclick=e=>{
 
-     <button type="button" class="sa-sq-tile plum" id="saTileAsyncBattle">
+   e.preventDefault();e.stopPropagation();
 
-      <svg viewBox="0 0 24 24">
+   playSfx('decide');
 
-       <circle cx="12" cy="7.5" r="2.6"/>
+   hideAllCustomOverlays();
 
-       <path d="M7.5 17.5c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2v1.5h-9v-1.5z"/>
-
-       <circle cx="6.2" cy="9.2" r="2.1"/>
-
-       <path d="M2.2 18c0-2 1.5-3.4 3.6-3.4.6 0 1.2.1 1.7.4-.8.8-1.2 1.9-1.2 3v1h-4.1v-1z"/>
-
-       <circle cx="17.8" cy="9.2" r="2.1"/>
-
-       <path d="M21.8 18c0-2-1.5-3.4-3.6-3.4-.6 0-1.2.1-1.7.4.8.8 1.2 1.9 1.2 3v1h4.1v-1z"/>
-
-      </svg>
-
-      <span>ランクマッチ</span>
-
-     </button>
-
-     <button type="button" class="sa-sq-tile charcoal" id="saTileCpuBattle">
-
-      <svg viewBox="0 0 24 24">
-
-       <path d="M9 2v2H7c-1.1 0-2 .9-2 2v2H3v2h2v2H3v2h2v2H3v2h2v1c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-1h2v-2h-2v-2h2v-2h-2v-2h2V8h-2V6c0-1.1-.9-2-2-2h-2V2h-2v2h-2V2H9zm-2 4h10v12H7V6zm2 2v8h6V8H9zm1.2 1.2h1.2v1.2h-1.2V9.2zm2.4 0h1.2v1.2h-1.2V9.2zm-2.4 4.4h1.2v1.2h-1.2v-1.2zm2.4 0h1.2v1.2h-1.2v-1.2z"/>
-
-      </svg>
-
-      <span>CPUバトル</span>
-
-     </button>
-
-     <button type="button" class="sa-sq-tile olive" id="saTileRanking">
-
-      <svg viewBox="0 0 24 24">
-
-       <path fill-rule="evenodd" clip-rule="evenodd" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1zm-7-2.2l.85 1.72 1.9.28-1.38 1.34.33 1.89L12 10.14l-1.7.89.33-1.89-1.38-1.34 1.9-.28L12 5.8z"/>
-
-      </svg>
-
-      <span>ランキング</span>
-
-     </button>
-
-    </div>
+  };
 
 
 
-    <div class="sa-build-row" id="saBuildSelectRow"></div>
+  const nameInput=getEl('saHubNameInput');
 
-   `;
+  nameInput.addEventListener('input',()=>{
 
-   document.body.appendChild(sec);
+   const prof=loadPlayerProfile();
+
+   prof.name=(nameInput.value||'').trim()||'プレイヤー';
+
+   savePlayerProfile(prof);
+
+   saveMyBuildToAsyncPool();
+
+  });
 
 
 
-   getEl('saHubBackBtn').onclick=e=>{
+  getEl('saTileAsyncBattle').onclick=e=>{
+
+   e.preventDefault();e.stopPropagation();
+
+   playSfx('decide');
+
+   startAsyncMatchmakingFlow();
+
+  };
+
+
+
+  getEl('saTileCpuBattle').onclick=e=>{
+
+   e.preventDefault();e.stopPropagation();
+
+   playSfx('decide');
+
+   activeAsyncMatch=null;
+
+   pendingCustomMatch=null;
+
+   lastMatchRateResult=null;
+
+   syncSelectedBuildSlotToSave(selectedBuildSlot);
+
+   hideAllCustomOverlays();
+
+   fireNativeElement(nativeRegistry.battleBtn);
+
+   if(!getEl('modes')?.classList.contains('on'))forceSwitchScreen('modes');
+
+  };
+
+
+
+  getEl('saTileRanking').onclick=e=>{
+
+   e.preventDefault();e.stopPropagation();
+
+   playSfx('decide');
+
+   showCustomOverlay('rankingScreen');
+
+  };
+
+
+
+  sec.querySelectorAll('[data-build-slot]').forEach(card=>{
+
+   card.onclick=e=>{
 
     e.preventDefault();e.stopPropagation();
+
+    syncSelectedBuildSlotToSave(Number(card.dataset.buildSlot)||0);
 
     playSfx('cursor');
 
-    hideAllCustomOverlays();
-
-    forceSwitchScreen('home');
+    renderBattleHubScreen();
 
    };
 
-   getEl('saPlayerNameInput').addEventListener('input',e=>{
+  });
 
-    const prof=loadPlayerProfile();
-
-    prof.name=e.target.value;
-
-    savePlayerProfile(prof);
-
-    saveMyBuildToAsyncPool();
-
-    updateHubHeader();
-
-   });
-
-   getEl('saTileAsyncBattle').onclick=e=>{
-
-    e.preventDefault();e.stopPropagation();
-
-    playSfx('decide');
-
-    lastMatchRateResult=null;
-
-    saveMyBuildToAsyncPool();
-
-    startAsyncMatchmakingFlow();
-
-   };
-
-   getEl('saTileCpuBattle').onclick=e=>{
-
-    e.preventDefault();e.stopPropagation();
-
-    playSfx('decide');
-
-    scanNativeGameElements();
-
-    activeAsyncMatch=null;
-
-    pendingCustomMatch=null;
-
-    lastMatchRateResult=null;
-
-    syncSelectedBuildSlotToSave(selectedBuildSlot);
-
-    hideAllCustomOverlays();
-
-    fireNativeElement(nativeRegistry.battleBtn);
-
-    if(!getEl('modes')?.classList.contains('on'))forceSwitchScreen('modes');
-
-   };
-
-   getEl('saTileRanking').onclick=e=>{
-
-    e.preventDefault();e.stopPropagation();
-
-    playSfx('decide');
-
-    showCustomOverlay('rankingScreen');
-
-   };
-
-  }
+ }
 
 
 
-  const saveData=readPlayerSaveData();
+ function renderBattleHubScreen(){
 
-  selectedBuildSlot=Math.min(2,Math.max(0,saveData.buildIndex));
-
-
+  buildBattleHubScreen();
 
   const prof=loadPlayerProfile();
 
-  const inp=getEl('saPlayerNameInput');
+  const saveData=readPlayerSaveData();
 
-  if(inp)inp.value=prof.name;
-
-  updateHubHeader();
+  if(selectedBuildSlot<0||selectedBuildSlot>2)selectedBuildSlot=0;
 
 
 
-  const buildRow=getEl('saBuildSelectRow');
+  if(getEl('saHubRpVal'))getEl('saHubRpVal').textContent=String(prof.rp);
 
-  if(buildRow){
+  if(getEl('saHubRankVal'))getEl('saHubRankVal').textContent=`#${calcRankPosition(prof.rp)}`;
 
-   buildRow.innerHTML='';
+  const nameInput=getEl('saHubNameInput');
 
-   [0,1,2].forEach(idx=>{
+  if(nameInput&&document.activeElement!==nameInput)nameInput.value=prof.name;
 
-    const card=document.createElement('div');
 
-    card.className='sa-build-card'+(idx===selectedBuildSlot?' active':'');
 
-    card.innerHTML=`<div class="sa-build-card-head">BUILD ${idx+1}</div><canvas width="136" height="90"></canvas>`;
+  const row=getEl('saHubBuildRow');
 
-    const cv=card.querySelector('canvas');
+  if(row){
 
-    const c=cv.getContext('2d');
+   row.querySelectorAll('.sa-build-card').forEach((card,idx)=>{
 
-    const items=saveData.builds[idx]||[];
+    card.classList.toggle('active',idx===selectedBuildSlot);
 
-    drawFighterWithGear(c,68,48,0.48,'#ffffff',saveData.orn,items,false,false,{width:136,height:90,pad:8},true);
+    const cv=getEl(`saHubBuildCv_${idx}`);
 
-    card.onclick=e=>{
+    if(cv){
 
-     e.preventDefault();e.stopPropagation();
+     const c=cv.getContext('2d');
 
-     playSfx('cursor');
+     c.clearRect(0,0,cv.width,cv.height);
 
-     syncSelectedBuildSlotToSave(idx);
+     drawFighterWithGear(
 
-     saveMyBuildToAsyncPool();
+      c,
 
-     buildRow.querySelectorAll('.sa-build-card').forEach((el,i)=>el.classList.toggle('active',i===idx));
+      cv.width/2,
 
-    };
+      cv.height/2,
 
-    buildRow.appendChild(card);
+      0.55,
+
+      saveData.color,
+
+      saveData.orn,
+
+      saveData.builds[idx]||[],
+
+      false,
+
+      true,
+
+      {width:cv.width,height:cv.height,pad:8}
+
+     );
+
+    }
 
    });
 
@@ -12661,17 +12513,43 @@ onlineUi();
 
 
 
- function updateHubHeader(){
+ function buildMatchmakingScreen(){
 
-  const box=getEl('saHubRpBox');
+  if(getEl('matchmakingScreen'))return;
 
-  if(!box)return;
+  const sec=document.createElement('section');
 
-  const prof=loadPlayerProfile();
+  sec.id='matchmakingScreen';
 
-  const rank=calcRankPosition(prof.rp);
+  sec.className='screen';
 
-  box.innerHTML=`<div class="rp-line">ランクポイント: ${prof.rp}</div><div class="rank-line">順位: #${rank}</div>`;
+  sec.innerHTML=`
+
+   <button type="button" class="sa-back-btn" id="saMmBackBtn">戻る</button>
+
+   <div id="saMmContent" style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%"></div>
+
+  `;
+
+  document.body.appendChild(sec);
+
+
+
+  getEl('saMmBackBtn').onclick=e=>{
+
+   e.preventDefault();e.stopPropagation();
+
+   isMatchmakingActive=false;
+
+   clearTimeout(matchmakingTimer);
+
+   clearTimeout(vsLaunchTimer);
+
+   playSfx('decide');
+
+   showCustomOverlay('battleHubScreen');
+
+  };
 
  }
 
@@ -12679,37 +12557,47 @@ onlineUi();
 
  async function fetchAsyncOpponentPool(){
 
-  const prof=loadPlayerProfile();
-
   const myUid=getDeviceUid();
 
+  const builtInOpponents=CPU_ARCHETYPES.map(a=>buildNormalizedArchetype(a,false));
+
+  const cloudUsers=await syncCloudPlayersFromDb();
+
+  const savedHumans=loadSavedAsyncOpponents();
 
 
-  await syncCloudPlayersFromDb();
 
+  const humanMap=new Map();
 
+  for(const item of [...cloudUsers,...savedHumans]){
 
-  const savedHumans=loadSavedAsyncOpponents()
+   if(!item)continue;
 
-   .filter(x=>x&&x.deviceUid!==myUid)
+   const uid=String(item.deviceUid||item.uid||'').trim();
 
-   .map(x=>({
+   if(!uid||uid===myUid)continue;
 
-    ...x,
+   humanMap.set(uid,{
+
+    ...item,
 
     isOnlinePlayer:true,
 
-    items:ensureBothSidesArmed(x.items||[])
+    items:ensureBothSidesArmed(item.items||[])
 
-   }));
+   });
+
+  }
 
 
 
-  const cpuPool=CPU_ARCHETYPES.map(arch=>buildNormalizedArchetype(arch,false));
+  return {
 
-  const combined=[...savedHumans,...cpuPool];
+   humans:Array.from(humanMap.values()),
 
-  return combined.sort((a,b)=>Math.abs((a.rp||990)-prof.rp)-Math.abs((b.rp||990)-prof.rp));
+   cpus:builtInOpponents
+
+  };
 
  }
 
@@ -12717,57 +12605,19 @@ onlineUi();
 
  function startAsyncMatchmakingFlow(){
 
-  isMatchmakingActive=true;
-
   clearTimeout(matchmakingTimer);
 
   clearTimeout(vsLaunchTimer);
 
 
 
-  let sec=getEl('matchmakingScreen');
+  buildMatchmakingScreen();
 
-  if(!sec){
+  const myEntry=saveMyBuildToAsyncPool();
 
-   sec=document.createElement('section');
-
-   sec.id='matchmakingScreen';
-
-   sec.className='screen';
-
-   sec.innerHTML=`
-
-    <button type="button" class="sa-back-btn" id="saMmCancelBtn">戻る</button>
-
-    <div id="saMmContent" style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%"></div>
-
-   `;
-
-   document.body.appendChild(sec);
-
-   getEl('saMmCancelBtn').onclick=e=>{
-
-    e.preventDefault();e.stopPropagation();
-
-    playSfx('cursor');
-
-    isMatchmakingActive=false;
-
-    clearTimeout(matchmakingTimer);
-
-    clearTimeout(vsLaunchTimer);
-
-    showCustomOverlay('battleHubScreen');
-
-   };
-
-  }
+  pushMyProfileToCloud(myEntry);
 
 
-
-  showCustomOverlay('matchmakingScreen');
-
-  const content=getEl('saMmContent');
 
   const prof=loadPlayerProfile();
 
@@ -12777,13 +12627,31 @@ onlineUi();
 
 
 
-  content.innerHTML=`
+  showCustomOverlay('matchmakingScreen');
 
-   <div class="sa-mm-status">対戦相手を検索中...</div>
+  isMatchmakingActive=true;
 
-   <div class="sa-mm-pool-badge" id="saMmPoolBadge">サーバー接続中...</div>
 
-   <canvas id="saMmMyCanvas" width="320" height="280" style="width:min(280px,70vw);height:auto;aspect-ratio:320/280;background:rgba(30,30,30,0.45);border:2px solid #8cb9d6;border-radius:10px;"></canvas>
+
+  const backBtn=getEl('saMmBackBtn');
+
+  if(backBtn)backBtn.style.display='';
+
+
+
+  const cachedHumans=loadSavedAsyncOpponents();
+
+  const box=getEl('saMmContent');
+
+  if(!box)return;
+
+  box.innerHTML=`
+
+   <div class="sa-mm-status">インターネットの対戦相手を検索中...</div>
+
+   <div class="sa-mm-pool-badge" id="saMmPoolBadge">${cachedHumans.length?`🌐 インターネットプレイヤー ${cachedHumans.length}人オンライン検出中`:'🌐 インターネットサーバーへ接続中...'}</div>
+
+   <canvas id="saMmSelfCv" width="320" height="280" style="width:min(280px,70vw);height:auto;"></canvas>
 
    <div class="sa-vs-name">${escapeHtml(prof.name)}</div>
 
@@ -12791,53 +12659,85 @@ onlineUi();
 
   `;
 
-  updateLiveOnlineStatusBadges();
+  const selfCv=getEl('saMmSelfCv');
 
+  if(selfCv){
 
+   const c=selfCv.getContext('2d');
 
-  const myCv=getEl('saMmMyCanvas');
+   c.clearRect(0,0,selfCv.width,selfCv.height);
 
-  if(myCv){
+   drawFighterWithGear(
 
-   const c=myCv.getContext('2d');
+    c,
 
-   drawFighterWithGear(c,160,152,1.18,saveData.color,saveData.orn,myItems,false,true,{width:320,height:280,pad:20});
+    selfCv.width/2,
+
+    selfCv.height/2,
+
+    1.15,
+
+    saveData.color,
+
+    saveData.orn,
+
+    myItems,
+
+    false,
+
+    true,
+
+    {width:selfCv.width,height:selfCv.height,pad:18}
+
+   );
 
   }
 
 
 
-  matchmakingTimer=setTimeout(async()=>{
+  const searchStart=performance.now();
+
+  const pollForOnlineOpponents=async()=>{
 
    if(!isMatchmakingActive)return;
 
-   const pool=await fetchAsyncOpponentPool();
+   const {humans,cpus}=await fetchAsyncOpponentPool();
 
    if(!isMatchmakingActive)return;
 
 
 
-   const humans=pool.filter(p=>p.isOnlinePlayer);
+   const elapsed=performance.now()-searchStart;
 
-   const cpus=pool.filter(p=>!p.isOnlinePlayer);
+   if(humans.length===0&&elapsed<1400){
 
-   let pickFrom=pool;
+    matchmakingTimer=setTimeout(pollForOnlineOpponents,180);
 
-   if(humans.length>0){
-
-    pickFrom=(Math.random()<0.65||cpus.length===0)?humans:cpus;
-
-   }else{
-
-    pickFrom=cpus;
+    return;
 
    }
 
-   const topSlice=pickFrom.slice(0,Math.max(4,Math.ceil(pickFrom.length*0.65)));
 
-   const opp=topSlice[Math.floor(Math.random()*topSlice.length)]||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
 
-   currentOpponentProfile={name:opp.name,rp:opp.rp,isOnlinePlayer:!!opp.isOnlinePlayer};
+   let opp=null;
+
+   if(humans.length>0&&Math.random()<0.65){
+
+    opp=humans[Math.floor(Math.random()*humans.length)];
+
+   }else{
+
+    opp=cpus[Math.floor(Math.random()*cpus.length)]||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
+
+   }
+
+
+
+   const oppRp=Number(opp.rp)||Math.max(850,prof.rp+(Math.floor(Math.random()*60)-25));
+
+   const oppDisplay=opp.name;
+
+   const oppItems=ensureBothSidesArmed(opp.items||[]);
 
 
 
@@ -12847,9 +12747,11 @@ onlineUi();
 
     playSfx('found');
 
-    const onlineBadge=opp.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':'';
+    if(backBtn)backBtn.style.display='none';
 
-    content.innerHTML=`
+
+
+    box.innerHTML=`
 
      <div class="sa-vs-row">
 
@@ -12869,9 +12771,9 @@ onlineUi();
 
        <canvas id="saVsRightCv" width="320" height="280"></canvas>
 
-       <div class="sa-vs-name">${escapeHtml(opp.name)}${onlineBadge}</div>
+       <div class="sa-vs-name">${escapeHtml(oppDisplay)}${opp.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}</div>
 
-       <div class="sa-vs-rp">${opp.rp} RP</div>
+       <div class="sa-vs-rp">${oppRp} RP</div>
 
       </div>
 
@@ -12879,227 +12781,151 @@ onlineUi();
 
     `;
 
+
+
     const lCv=getEl('saVsLeftCv');
 
-    const rCv=getEl('saVsRightCv');
+    if(lCv){
 
-    if(lCv)drawFighterWithGear(lCv.getContext('2d'),160,152,1.18,saveData.color,saveData.orn,myItems,false,true,{width:320,height:280,pad:20});
+     const c=lCv.getContext('2d');
 
-    if(rCv)drawFighterWithGear(rCv.getContext('2d'),160,152,1.18,opp.color,opp.orn,opp.items,true,true,{width:320,height:280,pad:20});
+     c.clearRect(0,0,lCv.width,lCv.height);
 
-   });
+     drawFighterWithGear(
 
+      c,
 
+      lCv.width/2,
 
-   vsLaunchTimer=setTimeout(()=>{
+      lCv.height/2,
 
-    if(!isMatchmakingActive)return;
+      1.15,
 
-    isMatchmakingActive=false;
+      saveData.color,
 
-    triggerFadeTransition(()=>{
+      saveData.orn,
 
-     launchAsyncRankedBattle(
+      myItems,
 
-      {name:prof.name,rp:prof.rp,color:saveData.color,orn:saveData.orn,items:myItems},
+      false,
 
-      {name:opp.name,rp:opp.rp,color:opp.color,orn:opp.orn,items:opp.items,aggression:opp.aggression,isOnlinePlayer:!!opp.isOnlinePlayer}
+      true,
+
+      {width:lCv.width,height:lCv.height,pad:18}
 
      );
 
-    });
+    }
 
-   },1850);
+    const rCv=getEl('saVsRightCv');
 
-  },1850);
+    if(rCv){
+
+     const c=rCv.getContext('2d');
+
+     c.clearRect(0,0,rCv.width,rCv.height);
+
+     drawFighterWithGear(
+
+      c,
+
+      rCv.width/2,
+
+      rCv.height/2,
+
+      1.15,
+
+      opp.color||'#ffe28a',
+
+      opp.orn||'star',
+
+      oppItems,
+
+      true,
+
+      true,
+
+      {width:rCv.width,height:rCv.height,pad:18}
+
+     );
+
+    }
+
+
+
+    vsLaunchTimer=setTimeout(()=>{
+
+     if(!isMatchmakingActive)return;
+
+     isMatchmakingActive=false;
+
+     const curtain=getEl('saFadeCurtain');
+
+     if(curtain)curtain.classList.remove('show');
+
+     launchAsyncRankedBattle({
+
+      name:oppDisplay,
+
+      rp:oppRp,
+
+      color:opp.color||'#ffe28a',
+
+      orn:opp.orn||'star',
+
+      aggression:opp.aggression||1.25,
+
+      isOnlinePlayer:!!opp.isOnlinePlayer,
+
+      items:oppItems
+
+     });
+
+    },1800);
+
+   });
+
+  };
+
+
+
+  matchmakingTimer=setTimeout(pollForOnlineOpponents,280);
 
  }
 
 
 
- function triggerNativeBattleStartFromStages(){
+ function buildRankingScreen(){
 
-  const stagesEl=getEl('stages');
+  if(getEl('rankingScreen'))return;
 
-  if(stagesEl){
+  const sec=document.createElement('section');
 
-   const stageBtns=Array.from(stagesEl.querySelectorAll('button, .btn, [onclick]'))
+  sec.id='rankingScreen';
 
-    .filter(el=>!isBackOrCancelElement(el)&&!el.dataset?.stage&&!el.closest('#stageGrid'));
+  sec.className='screen';
 
-   const preferred=stageBtns.find(el=>/開始|バトル|スタート|決定|戦う|出撃|play|start|ok|go|fight/i.test((el.textContent||'')+(el.id||'')))||stageBtns[0];
+  sec.innerHTML=`
 
-   if(preferred){
+   <button type="button" class="sa-back-btn" id="saRankBackBtn">戻る</button>
 
-    fireNativeElement(preferred);
+   <div style="font-size:20px;font-weight:900;margin-bottom:10px">オンラインランキング</div>
 
-    if(getEl('battle')?.classList.contains('on'))return true;
+   <div class="sa-rank-panel" id="saRankListBox"></div>
 
-   }
+  `;
 
-  }
+  document.body.appendChild(sec);
 
+  getEl('saRankBackBtn').onclick=e=>{
 
+   e.preventDefault();e.stopPropagation();
 
-  const modesEl=getEl('modes');
+   playSfx('decide');
 
-  if(modesEl){
-
-   const modeActionBtns=Array.from(modesEl.querySelectorAll('button, .btn, [onclick]'))
-
-    .filter(el=>!isBackOrCancelElement(el)&&!el.dataset?.mode&&!el.classList.contains('choice'));
-
-   const preferredModeBtn=modeActionBtns.find(el=>/開始|バトル|スタート|決定|戦う|出撃|play|start|ok|go|fight/i.test((el.textContent||'')+(el.id||'')))||modeActionBtns[0];
-
-   if(preferredModeBtn){
-
-    fireNativeElement(preferredModeBtn);
-
-    if(getEl('battle')?.classList.contains('on'))return true;
-
-   }
-
-  }
-
-  return false;
-
- }
-
-
-
- function launchAsyncRankedBattle(myLoadout,oppLoadout){
-
-  scanNativeGameElements();
-
-  syncSelectedBuildSlotToSave(selectedBuildSlot);
-
-
-
-  if(nativeRegistry.battleBtn&&!getEl('modes')?.classList.contains('on')&&!getEl('stages')?.classList.contains('on')){
-
-   fireNativeElement(nativeRegistry.battleBtn);
-
-  }
-
-  if(nativeRegistry.cpuModeBtn&&!getEl('stages')?.classList.contains('on')){
-
-   fireNativeElement(nativeRegistry.cpuModeBtn);
-
-  }
-
-
-
-  let pickedStage=pickRandomStageFromGrid();
-
-
-
-  pendingCustomMatch={
-
-   myLoadout,
-
-   oppLoadout,
-
-   isRankedAsync:true,
-
-   chosenStageName:pickedStage.name
+   showCustomOverlay('battleHubScreen');
 
   };
-
-  activeAsyncMatch={
-
-   oppName:oppLoadout.name,
-
-   oppRp:oppLoadout.rp,
-
-   isOnlinePlayer:!!oppLoadout.isOnlinePlayer,
-
-   chosenStageName:pickedStage.name
-
-  };
-
-  lastMatchRateResult=null;
-
-  battleStartedAt=performance.now();
-
-  lastPhysicsStepAt=0;
-
-  readyBannerUntil=battleStartedAt+950;
-
-  resetBreakablePlatforms();
-
-  hideAllCustomOverlays();
-
-
-
-  try{
-
-   if(typeof gameMode!=='undefined')gameMode='cpu';
-
-   if(typeof mode!=='undefined'&&typeof mode==='string')mode='cpu';
-
-   if(typeof stageKey!=='undefined'&&pickedStage.key)stageKey=pickedStage.key;
-
-  }catch(_){}
-
-
-
-  if(pickedStage.btn){
-
-   fireNativeElement(pickedStage.btn);
-
-  }
-
-  if(!getEl('battle')?.classList.contains('on')){
-
-   triggerNativeBattleStartFromStages();
-
-  }
-
-
-
-  if(!getEl('battle')?.classList.contains('on')){
-
-   try{
-
-    if(typeof battle==='object'&&battle){
-
-     battle.online=false;
-
-     if(pickedStage.key)battle.stage=pickedStage.key;
-
-    }
-
-    if(typeof startBattle==='function'){
-
-     if(pickedStage.key)startBattle(pickedStage.key);
-
-     else startBattle();
-
-    }else if(typeof beginBattle==='function'){
-
-     beginBattle(pickedStage.key);
-
-    }else if(typeof initBattle==='function'){
-
-     initBattle(pickedStage.key);
-
-    }
-
-   }catch(_){}
-
-  }
-
-
-
-  if(!getEl('battle')?.classList.contains('on')){
-
-   forceSwitchScreen('battle');
-
-  }else{
-
-   onBattleScreenActivated();
-
-  }
 
  }
 
@@ -13107,39 +12933,33 @@ onlineUi();
 
  function drawRankingRows(){
 
-  const listEl=getEl('saRankListWrap');
+  const box=getEl('saRankListBox');
 
-  if(!listEl)return;
+  if(!box)return;
 
   const rows=getRankedLeaderboard();
 
-  listEl.innerHTML=rows.map((r,idx)=>{
+  box.innerHTML=rows.slice(0,50).map((r,idx)=>`
 
-   const tag=r.isSelf
+   <div class="sa-rank-item" style="${r.isSelf?'background:rgba(255,224,102,0.16);border-radius:8px;':''}">
 
-    ?'<span class="sa-tag-self">あなた</span>'
+    <div style="font-weight:900;color:${idx===0?'#ffe066':'#9bd7ff'};min-width:44px">#${idx+1}</div>
 
-    :(r.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':'');
+    <div style="flex:1;font-weight:800">
 
-   return `
+     ${escapeHtml(r.name)}
 
-    <div class="sa-rank-item" style="${r.isSelf?'background:rgba(244,197,84,0.14);border-radius:6px;':''}">
+     ${r.isSelf?'<span class="sa-tag-self">あなた</span>':''}
 
-     <div style="display:flex;align-items:center;gap:12px;">
-
-      <span style="font-size:17px;font-weight:900;color:${idx===0?'#f4c554':(idx===1?'#e2e8f0':(idx===2?'#f6ad55':'#8cc4e8'))};min-width:42px;">#${idx+1}</span>
-
-      <span style="font-size:15px;font-weight:900;color:#ffffff;">${escapeHtml(r.name)}${tag}</span>
-
-     </div>
-
-     <div style="font-size:15px;font-weight:900;color:#f4c554;">${r.rp} RP</div>
+     ${r.isOnlinePlayer?'<span class="sa-tag-online">INTERNET</span>':''}
 
     </div>
 
-   `;
+    <div style="font-weight:900;color:#ffe066">${r.rp} RP</div>
 
-  }).join('');
+   </div>
+
+  `).join('');
 
  }
 
@@ -13147,49 +12967,363 @@ onlineUi();
 
  function renderRankingScreen(){
 
-  let sec=getEl('rankingScreen');
+  buildRankingScreen();
 
-  if(!sec){
+  const myEntry=saveMyBuildToAsyncPool();
 
-   sec=document.createElement('section');
+  pushMyProfileToCloud(myEntry);
 
-   sec.id='rankingScreen';
+  drawRankingRows();
 
-   sec.className='screen';
+  syncCloudPlayersFromDb().then(()=>drawRankingRows()).catch(()=>{});
 
-   sec.innerHTML=`
+ }
 
-    <button type="button" class="sa-back-btn" id="saRankBackBtn">戻る</button>
 
-    <h2 style="margin:0 0 14px 0;font-size:22px;font-weight:900;letter-spacing:1px;">ランキング</h2>
 
-    <div class="sa-rank-panel" id="saRankListWrap"></div>
+ /* --------------------------------------------------------------------------
 
-   `;
+    12. オンライン対戦の開始（ネイティブCPU戦ルートで確実にバトルエンジンを起動）
 
-   document.body.appendChild(sec);
+    -------------------------------------------------------------------------- */
 
-   getEl('saRankBackBtn').onclick=e=>{
+ function launchAsyncRankedBattle(opp){
 
-    e.preventDefault();e.stopPropagation();
+  syncSelectedBuildSlotToSave(selectedBuildSlot);
 
-    playSfx('cursor');
+  const saveData=readPlayerSaveData();
 
-    showCustomOverlay('battleHubScreen');
+  const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(i=>({...i}));
 
-   };
+
+
+  // ステージボタンが未生成の場合に備え、ネイティブのモード選択を一度裏で通してstageGridを生成させる
+
+  if(!getEl('stageGrid')?.children?.length&&nativeRegistry.cpuModeBtn){
+
+   try{fireNativeElement(nativeRegistry.cpuModeBtn);}catch(_){}
 
   }
 
 
 
-  drawRankingRows();
+  const pickedStage=pickRandomStageFromGrid();
 
-  syncCloudPlayersFromDb().then(()=>{
 
-   if(getEl('rankingScreen')?.classList.contains('on')){
 
-    drawRankingRows();
+  currentOpponentProfile={name:opp.name,rp:opp.rp};
+
+  activeAsyncMatch={
+
+   oppName:opp.name,
+
+   oppRp:opp.rp,
+
+   stageKey:pickedStage.key,
+
+   stageName:pickedStage.name
+
+  };
+
+  lastMatchRateResult=null;
+
+
+
+  pendingCustomMatch={
+
+   isRankedAsync:true,
+
+   chosenStageKey:pickedStage.key,
+
+   chosenStageName:pickedStage.name,
+
+   myLoadout:{
+
+    color:saveData.color,
+
+    orn:saveData.orn,
+
+    items:myItems
+
+   },
+
+   oppLoadout:{
+
+    name:opp.name,
+
+    rp:opp.rp,
+
+    color:opp.color,
+
+    orn:opp.orn,
+
+    aggression:opp.aggression||1.25,
+
+    isOnlinePlayer:!!opp.isOnlinePlayer,
+
+    items:(opp.items||[]).map(i=>({...i}))
+
+   }
+
+  };
+
+
+
+  // 元のゲームエンジンがローカルCPUバトルループを確実に実行するよう CPU モードに設定
+
+  if(typeof gameMode!=='undefined'&&gameMode==='online'){
+
+   gameMode='cpu';
+
+  }
+
+  if(typeof stageKey!=='undefined'&&pickedStage.key){
+
+   stageKey=pickedStage.key;
+
+  }
+
+
+
+  hideAllCustomOverlays();
+
+
+
+  // 1) まず元のゲームのステージ選択ボタンをクリックして正規のバトル初期化を発火
+
+  if(pickedStage.btn){
+
+   fireNativeElement(pickedStage.btn);
+
+  }
+
+
+
+  // 2) 万一ステージボタンクリックだけではバトル画面へ遷移しなかった場合の多段フォールバック
+
+  if(!getEl('battle')?.classList.contains('on')){
+
+   if(typeof battle!=='undefined'&&battle){
+
+    battle.online=false;
+
+    battle.stage=pickedStage.key||battle.stage||'grass';
+
+   }
+
+   forceSwitchScreen('battle');
+
+   const startFns=[
+
+    typeof startBattle==='function'?startBattle:null,
+
+    typeof beginBattle==='function'?beginBattle:null,
+
+    typeof initBattle==='function'?initBattle:null,
+
+    typeof launchBattle==='function'?launchBattle:null
+
+   ].filter(Boolean);
+
+   for(const fn of startFns){
+
+    try{fn();break;}catch(_){}
+
+   }
+
+  }
+
+
+
+  enforceEqualOnlineBattleStats();
+
+  setTimeout(flushPendingCustomMatch,20);
+
+  setTimeout(flushPendingCustomMatch,90);
+
+  setTimeout(flushPendingCustomMatch,200);
+
+ }
+
+
+
+ /* --------------------------------------------------------------------------
+
+    13. スマホ全画面切替 ＆ ギブアップボタン（即レート減少）
+
+    -------------------------------------------------------------------------- */
+
+ function enterBattleFullscreen(){
+
+  const b=getEl('battle');
+
+  if(!b)return;
+
+  b.classList.add('sa-mobile-fs');
+
+  document.documentElement.style.overflow='hidden';
+
+  document.body.style.overflow='hidden';
+
+  if(!document.fullscreenElement&&b.requestFullscreen){
+
+   b.requestFullscreen().catch(()=>{});
+
+  }
+
+  setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
+
+ }
+
+
+
+ function exitBattleFullscreen(){
+
+  const b=getEl('battle');
+
+  if(b)b.classList.remove('sa-mobile-fs');
+
+  document.documentElement.style.overflow='';
+
+  document.body.style.overflow='';
+
+  if(document.fullscreenElement&&document.exitFullscreen){
+
+   document.exitFullscreen().catch(()=>{});
+
+  }
+
+ }
+
+
+
+ function ensureBattleGiveupBar(){
+
+  const box=document.querySelector('#battle .battlebox');
+
+  if(!box||getEl('saBattleGiveupBar'))return;
+
+  const bar=document.createElement('div');
+
+  bar.id='saBattleGiveupBar';
+
+  bar.innerHTML=`<button type="button" id="saGiveupBtn">ギブアップ</button>`;
+
+  box.appendChild(bar);
+
+  getEl('saGiveupBtn').onclick=e=>{
+
+   e.preventDefault();e.stopPropagation();
+
+   playSfx('decide');
+
+   executeGiveUpAndPenalize();
+
+  };
+
+ }
+
+
+
+ function ensureBackButtonsOnNativeScreens(){
+
+  const configs=[
+
+   {screenId:'modes',target:'home'},
+
+   {screenId:'stages',target:'modes'},
+
+   {screenId:'equip',target:'home'},
+
+   {screenId:'options',target:'home'},
+
+   {screenId:'replay',target:'home'}
+
+  ];
+
+  configs.forEach(({screenId,target})=>{
+
+   const sec=getEl(screenId);
+
+   if(!sec)return;
+
+   let hasBack=false;
+
+   sec.querySelectorAll('button').forEach(b=>{
+
+    if(/戻る|back/i.test(b.textContent||'')){
+
+     hasBack=true;
+
+     if(!b.classList.contains('sa-back-btn')){
+
+      b.style.position='fixed';
+
+      b.style.top='16px';
+
+      b.style.right='18px';
+
+      b.style.zIndex='1200';
+
+     }
+
+     if(screenId==='options'&&!b.__saOptBackHooked){
+
+      b.__saOptBackHooked=true;
+
+      b.addEventListener('click',e=>{
+
+       if(optionsOpenedFromTitle){
+
+        e.preventDefault();
+
+        e.stopPropagation();
+
+        optionsOpenedFromTitle=false;
+
+        forceSwitchScreen('title');
+
+       }
+
+      },true);
+
+     }
+
+    }
+
+   });
+
+   if(!hasBack&&!sec.querySelector('.sa-back-btn')){
+
+    const btn=document.createElement('button');
+
+    btn.type='button';
+
+    btn.className='sa-back-btn';
+
+    btn.textContent='戻る';
+
+    btn.onclick=e=>{
+
+     e.preventDefault();e.stopPropagation();
+
+     playSfx('decide');
+
+     if(screenId==='options'&&optionsOpenedFromTitle){
+
+      optionsOpenedFromTitle=false;
+
+      forceSwitchScreen('title');
+
+      return;
+
+     }
+
+     forceSwitchScreen(target);
+
+    };
+
+    sec.appendChild(btn);
 
    }
 
@@ -13199,23 +13333,45 @@ onlineUi();
 
 
 
- /* --------------------------------------------------------------------------
+ const modesGrid=document.querySelector('#modes .grid');
 
-    12. 起動・監視＆インターネット定期同期
+ if(modesGrid){
 
-    -------------------------------------------------------------------------- */
+  modesGrid.querySelectorAll('.choice').forEach(card=>{
+
+   if((card.dataset?.mode||'')==='online'||/オンライン/.test(card.textContent||'')){
+
+    card.style.display='none';
+
+   }
+
+  });
+
+ }
+
+
+
+ ensureBackButtonsOnNativeScreens();
 
  ensureBattleGiveupBar();
 
- renderTitleScreen();
+ buildBattleHubScreen();
 
- renderHomeMenuScreen();
+ buildMatchmakingScreen();
 
- ensureShoesInEquipUI();
+ buildRankingScreen();
 
- saveMyBuildToAsyncPool();
+ buildRateUpdateScreen();
 
- syncCloudPlayersFromDb();
+ prepareResultSingleNextButton();
+
+
+
+ const initialMyEntry=saveMyBuildToAsyncPool();
+
+ pushMyProfileToCloud(initialMyEntry);
+
+ syncCloudPlayersFromDb().catch(()=>{});
 
 
 
@@ -13223,44 +13379,1270 @@ onlineUi();
 
   if(latestMySyncPayload){
 
+   latestMySyncPayload.updatedAt=Date.now();
+
    publishEntryToMqttBrokers(latestMySyncPayload);
 
   }
 
- },14000);
+ },18000);
 
 
 
- setInterval(()=>{
-
-  if(getEl('title')?.classList.contains('on'))renderTitleScreen();
-
-  if(getEl('home')?.classList.contains('on'))renderHomeMenuScreen();
-
-  if(getEl('equip')?.classList.contains('on'))ensureShoesInEquipUI();
-
-  if(getEl('result')?.classList.contains('on')){
-
-   finalizeMatchRateOnce();
-
-   prepareResultSingleNextButton();
-
-  }
-
-  if(getEl('battle')?.classList.contains('on')){
-
-   ensureBattleGiveupBar();
-
-   if(pendingCustomMatch)flushPendingCustomMatch();
-
-   else if(isOnlineRuleActive())enforceEqualOnlineBattleStats();
-
-   else upgradeCpuOpponentIfNeeded();
-
-  }
-
- },250);
+ renderTitleScreen();
 
 })();
 
 </script>
+// ... existing code ...
+
+ function installOnlineHpCapOnFighter(fighter){
+
+  if(!fighter||typeof fighter!=='object')return;
+
+  if(!fighter.__saHpCapHooked){
+
+   fighter.__saHpCapHooked=true;
+
+   let rawMaxHp=Number(fighter.maxHp)||100;
+
+   let rawHp=Number.isFinite(Number(fighter.hp))?Number(fighter.hp):100;
+
+
+
+   Object.defineProperty(fighter,'maxHp',{
+
+    configurable:true,
+
+    enumerable:true,
+
+    get(){
+
+     return isOnlineRuleActive()?100:rawMaxHp;
+
+    },
+
+    set(v){
+
+     const num=Number(v);
+
+     if(Number.isFinite(num))rawMaxHp=num;
+
+    }
+
+   });
+
+
+
+   Object.defineProperty(fighter,'hp',{
+
+    configurable:true,
+
+    enumerable:true,
+
+    get(){
+
+     return rawHp;
+
+    },
+
+    set(v){
+
+     const num=Number(v);
+
+     if(!Number.isFinite(num))return;
+
+     if(isOnlineRuleActive()){
+
+      rawHp=Math.max(0,Math.min(100,num));
+
+     }else{
+
+      rawHp=num;
+
+     }
+
+    }
+
+   });
+
+  }
+
+
+
+  if(isOnlineRuleActive()&&fighter.__saHpInitializedForBattle!==battleStartedAt){
+
+   fighter.__saHpInitializedForBattle=battleStartedAt;
+
+   fighter.maxHp=100;
+
+   fighter.hp=100;
+
+  }
+
+ }
+
+
+
+ function applyFighterLoadout(fighter,loadout,equalOnlineRule=true){
+
+  if(!fighter||!loadout)return;
+
+  if(loadout.color)fighter.color=loadout.color;
+
+  if(loadout.orn)fighter.orn=loadout.orn;
+
+  const rawList=Array.isArray(loadout.items)?loadout.items:[];
+
+  const dObj=typeof defs!=='undefined'?defs:{};
+
+  const rebuilt=rawList.map((it,idx)=>{
+
+   const wType=resolveValidWeaponType(it.type);
+
+   const isShoe=String(wType).toLowerCase().includes('shoe');
+
+   const baseHp=isShoe?SHOES_MAX_HP:(Number(it.maxHp)||Number(it.hp)||dObj[wType]?.hp||28);
+
+   const itemObj={
+
+    ...it,
+
+    id:it.id||(idx+1),
+
+    type:wType,
+
+    hp:baseHp,
+
+    maxHp:baseHp,
+
+    cool:0
+
+   };
+
+   weaponInitialHpMap.set(itemObj,baseHp);
+
+   return itemObj;
+
+  });
+
+  fighter.items=rebuilt;
+
+  fighter.initialItems=rebuilt.map(i=>({...i}));
+
+  fighter.__saAggression=Number(loadout.aggression)||1.25;
+
+  if(equalOnlineRule){
+
+   fighter.__saHpInitializedForBattle=0;
+
+   installOnlineHpCapOnFighter(fighter);
+
+  }
+
+ }
+
+// ... existing code ...
+
+ function getWeaponInitialHp(it){
+
+  if(!it)return 26;
+
+  const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+
+  if(isShoe)return SHOES_MAX_HP;
+
+
+
+  const curHp=Number(it.hp);
+
+  const inPreCombat=(performance.now()-battleStartedAt<850);
+
+  if(inPreCombat&&Number.isFinite(curHp)&&curHp>0){
+
+   weaponInitialHpMap.set(it,curHp);
+
+   return curHp;
+
+  }
+
+
+
+  let initHp=weaponInitialHpMap.get(it);
+
+  const explicitMax=Number(it.maxHp);
+
+  const defHp=(typeof defs==='object'&&defs&&it.type&&defs[it.type])?Number(defs[it.type].hp):NaN;
+
+
+
+  if(!Number.isFinite(initHp)||initHp<=0){
+
+   if(Number.isFinite(curHp)&&curHp>0){
+
+    initHp=curHp;
+
+   }else if(Number.isFinite(explicitMax)&&explicitMax>0){
+
+    initHp=explicitMax;
+
+   }else if(Number.isFinite(defHp)&&defHp>0){
+
+    initHp=defHp;
+
+   }else{
+
+    initHp=26;
+
+   }
+
+   weaponInitialHpMap.set(it,initHp);
+
+  }else if(Number.isFinite(curHp)&&curHp>initHp){
+
+   initHp=curHp;
+
+   weaponInitialHpMap.set(it,initHp);
+
+  }
+
+  return initHp;
+
+ }
+
+// ... existing code ...
+
+ function spawnDetachedFallingWeapon(type,worldX,worldY,angle,pushDir=1,bodyScale=0.55){
+
+  if(detachedFallingWeapons.length>60)detachedFallingWeapons.shift();
+
+  const dir=pushDir||((Math.random()<0.5)?-1:1);
+
+  const safeWx=Number.isFinite(worldX)?worldX:480;
+
+  const safeWy=Number.isFinite(worldY)?worldY:260;
+
+  detachedFallingWeapons.push({
+
+   type:type||'sword',
+
+   wx:safeWx,
+
+   wy:safeWy,
+
+   prevWy:safeWy,
+
+   angle:angle||0,
+
+   scale:Math.max(0.32,Math.min(1.1,Number(bodyScale)||0.55)),
+
+   vx:dir*(38+Math.random()*70),
+
+   vy:-(48+Math.random()*78),
+
+   vAngle:dir*(145+Math.random()*185),
+
+   lifeMs:5000,
+
+   createdAt:performance.now()
+
+  });
+
+ }
+
+// ... existing code ...
+
+    if(isBroken){
+
+     it.hp=0;
+
+     if(!it.__saDetached){
+
+      it.__saDetached=true;
+
+      const pushDir=pos.flipped?1:-1;
+
+      const dropPos=weaponLastScreenPos.get(it)||pos;
+
+      const mCam=getEffectiveWorldTransform(canvasRef);
+
+      const dropSpx=(dropPos.normX||480)*((canvasRef?.width||960)/960);
+
+      const dropSpy=(dropPos.normY||260)*((canvasRef?.height||440)/440);
+
+      const worldX=Math.abs(mCam.a)>0.001?((dropSpx-mCam.e)/mCam.a):(dropPos.normX||480);
+
+      const worldY=Math.abs(mCam.d)>0.001?((dropSpy-mCam.f)/mCam.d):(dropPos.normY||260);
+
+      spawnDetachedFallingWeapon(it.type,worldX,worldY,dropPos.angle,pushDir,dropPos.bodyScale);
+
+      playSfx('break');
+
+     }
+
+     continue;
+
+    }
+
+
+
+    weaponLastScreenPos.set(it,{
+
+     normX:pos.normX,
+
+     normY:pos.normY,
+
+     angle:pos.angle,
+
+     bodyScale:pos.bodyScale,
+
+     flipped:pos.flipped
+
+    });
+
+
+
+    if(isShoe&&Number(it.hp)>0)activeShoes++;
+
+
+
+    nextMap.set(key,{
+
+     type:it.type,
+
+     normX:pos.normX,
+
+     normY:pos.normY,
+
+     angle:pos.angle,
+
+     bodyScale:pos.bodyScale,
+
+     flipped:pos.flipped,
+
+     hp:Number(it.hp)
+
+    });
+
+   }
+
+
+
+   if(fHp>0&&combatActive){
+
+    for(const [oldKey,oldInfo] of prevMap.entries()){
+
+     if(!nextMap.has(oldKey)){
+
+      const pushDir=oldInfo.flipped?1:-1;
+
+      const mCam=getEffectiveWorldTransform(canvasRef);
+
+      const dropSpx=(oldInfo.normX||480)*((canvasRef?.width||960)/960);
+
+      const dropSpy=(oldInfo.normY||260)*((canvasRef?.height||440)/440);
+
+      const worldX=Math.abs(mCam.a)>0.001?((dropSpx-mCam.e)/mCam.a):(oldInfo.normX||480);
+
+      const worldY=Math.abs(mCam.d)>0.001?((dropSpy-mCam.f)/mCam.d):(oldInfo.normY||260);
+
+      spawnDetachedFallingWeapon(oldInfo.type,worldX,worldY,oldInfo.angle,pushDir,oldInfo.bodyScale);
+
+      playSfx('break');
+
+     }
+
+    }
+
+   }
+
+// ... existing code ...
+
+ function triggerBattleOutcomeEffect(outcome){
+
+  if(battleOutcomeFx&&battleOutcomeFx.outcome===outcome)return;
+
+  const now=performance.now();
+
+  const isWin=(outcome==='win');
+
+  const isDraw=(outcome==='draw');
+
+  const particles=[];
+
+
+
+  if(isWin){
+
+   const palette=['#ffe066','#ff6b95','#38bdf8','#34d399','#c084fc','#fb923c','#ffffff'];
+
+   for(let i=0;i<72;i++){
+
+    particles.push({
+
+     kind:'confetti',
+
+     x:Math.random()*960,
+
+     y:-20-Math.random()*260,
+
+     vx:(Math.random()-0.5)*140,
+
+     vy:95+Math.random()*165,
+
+     w:7+Math.random()*7,
+
+     h:4+Math.random()*5,
+
+     rot:Math.random()*Math.PI*2,
+
+     vRot:(Math.random()-0.5)*10,
+
+     swayPhase:Math.random()*Math.PI*2,
+
+     color:palette[i%palette.length]
+
+    });
+
+   }
+
+   for(let i=0;i<26;i++){
+
+    const ang=(Math.PI*2*i)/26;
+
+    const spd=130+Math.random()*220;
+
+    particles.push({
+
+     kind:'spark',
+
+     x:480,
+
+     y:210,
+
+     vx:Math.cos(ang)*spd,
+
+     vy:Math.sin(ang)*spd-40,
+
+     size:3+Math.random()*4,
+
+     color:i%2===0?'#fff08a':'#7ee0ff'
+
+    });
+
+   }
+
+  }else if(!isDraw){
+
+   for(let i=0;i<44;i++){
+
+    particles.push({
+
+     kind:'ash',
+
+     x:Math.random()*960,
+
+     y:Math.random()*440,
+
+     vx:(Math.random()-0.5)*36,
+
+     vy:35+Math.random()*75,
+
+     size:3+Math.random()*5,
+
+     rot:Math.random()*Math.PI*2,
+
+     vRot:(Math.random()-0.5)*3,
+
+     color:i%3===0?'#ff4d6d':'#64748b'
+
+    });
+
+   }
+
+  }
+
+
+
+  battleOutcomeFx={
+
+   outcome:isDraw?'draw':(isWin?'win':'lose'),
+
+   startedAt:now,
+
+   particles
+
+  };
+
+
+
+  const box=document.querySelector('#battle .battlebox');
+
+  if(box){
+
+   box.classList.remove('sa-fx-win','sa-fx-lose');
+
+   if(isWin)box.classList.add('sa-fx-win');
+
+   else if(!isDraw)box.classList.add('sa-fx-lose');
+
+  }
+
+  playSfx(isDraw?'decide':(isWin?'win':'lose'));
+
+ }
+
+
+
+ function checkAndTriggerBattleOutcomeFx(){
+
+  if(battleOutcomeFx)return;
+
+  if(performance.now()-battleStartedAt<450)return;
+
+  const bObj=typeof battle!=='undefined'?battle:null;
+
+  const pF=bObj?.a||livePlayerFighter;
+
+  const eF=bObj?.b||liveEnemyFighter;
+
+  const pHp=Number(pF?.hp);
+
+  const eHp=Number(eF?.hp);
+
+
+
+  if(Number.isFinite(pHp)&&Number.isFinite(eHp)){
+
+   if(pHp<=0&&eHp<=0){
+
+    triggerBattleOutcomeEffect('draw');
+
+   }else if(eHp<=0&&pHp>0){
+
+    triggerBattleOutcomeEffect('win');
+
+   }else if(pHp<=0){
+
+    triggerBattleOutcomeEffect('lose');
+
+   }
+
+  }
+
+ }
+
+
+
+ function drawBattleOutcomeFxOverlay(ctx,dt){
+
+  if(!battleOutcomeFx)return;
+
+  const now=performance.now();
+
+  const elapsed=(now-battleOutcomeFx.startedAt)/1000;
+
+  if(elapsed>5.5)return;
+
+
+
+  const cw=ctx.canvas.width||960;
+
+  const ch=ctx.canvas.height||440;
+
+  const sx=cw/960;
+
+  const sy=ch/440;
+
+  const isWin=battleOutcomeFx.outcome==='win';
+
+  const isDraw=battleOutcomeFx.outcome==='draw';
+
+
+
+  ctx.save();
+
+  try{
+
+   ctx.setTransform(1,0,0,1,0,0);
+
+
+
+   if(isDraw){
+
+    const fadeIn=Math.min(1,elapsed/0.25);
+
+    ctx.save();
+
+    ctx.globalAlpha=fadeIn;
+
+    ctx.translate(cw/2,ch*0.38);
+
+    ctx.font=`900 ${Math.round(cw*0.088)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
+
+    ctx.textAlign='center';
+
+    ctx.textBaseline='middle';
+
+    ctx.lineWidth=8;
+
+    ctx.strokeStyle='#0f172a';
+
+    ctx.strokeText('DRAW',0,0);
+
+    ctx.fillStyle='#8cc4e8';
+
+    ctx.fillText('DRAW',0,0);
+
+    ctx.restore();
+
+   }else if(isWin){
+
+// ... existing code ...
+
+ const PLATFORM_MAX_HITS=3;
+
+ const PLATFORM_RESPAWN_MS=5000;
+
+ const platformStateStore=new Map();
+
+ let trackedStagePlatforms=[];
+
+ let stageMainFloor=null;
+
+ let platformDebris=[];
+
+ let lastWorldTransform=null;
+
+// ... existing code ...
+
+ function resetBreakablePlatforms(){
+
+  for(const p of trackedStagePlatforms){
+
+   if(!p)continue;
+
+   if(Number.isFinite(p.__saOrigY)){
+
+    p.y=p.__saOrigY;
+
+   }
+
+   p.__saHits=0;
+
+   p.__saBroken=false;
+
+   p.__saBrokenAt=0;
+
+   p.__saJustRespawnedAt=0;
+
+  }
+
+  platformStateStore.clear();
+
+  trackedStagePlatforms=[];
+
+  stageMainFloor=null;
+
+  platformDebris=[];
+
+  detachedFallingWeapons=[];
+
+  weaponInitialHpMap=new WeakMap();
+
+  prevWeaponsSnapshot=new WeakMap();
+
+  weaponFlashUntil=new WeakMap();
+
+  weaponLastScreenPos=new WeakMap();
+
+  lastWorldTransform=null;
+
+  battleOutcomeFx=null;
+
+  const box=document.querySelector('#battle .battlebox');
+
+  if(box){
+
+   box.classList.remove('sa-fx-win','sa-fx-lose');
+
+   box.style.transform='';
+
+  }
+
+ }
+
+
+
+ function discoverStagePlatforms(){
+
+  const stageObj=(typeof stages==='object'&&stages&&!(stages instanceof Element))?stages:null;
+
+  if(!stageObj)return;
+
+  const curKey=(typeof stageKey==='string'&&stageObj[stageKey])?stageKey:Object.keys(stageObj)[0];
+
+  const st=stageObj[curKey];
+
+  if(!st||typeof st!=='object')return;
+
+
+
+  for(const val of Object.values(st)){
+
+   if(!Array.isArray(val))continue;
+
+   for(const item of val){
+
+    if(item&&typeof item==='object'&&typeof item.x==='number'&&typeof item.y==='number'&&typeof item.w==='number'){
+
+     const checkY=Number.isFinite(item.__saOrigY)?item.__saOrigY:item.y;
+
+     const isMainFloor=(checkY>=335&&item.w>=500);
+
+     if(isMainFloor){
+
+      stageMainFloor={x:item.x,y:checkY,w:item.w};
+
+     }else{
+
+      getOrCreatePlatformState(item);
+
+      if(!trackedStagePlatforms.includes(item)){
+
+       trackedStagePlatforms.push(item);
+
+      }
+
+     }
+
+    }
+
+   }
+
+  }
+
+ }
+
+// ... existing code ...
+
+     if(dmgRatio>0.03||flashActive){
+
+      const redAlpha=flashActive?0.74:Math.min(0.76,dmgRatio*0.76);
+
+      drawSingleWeaponVector(ctx,drawItemSpec,{
+
+       fill:`rgba(255, 38, 58, ${redAlpha.toFixed(3)})`,
+
+       stroke:`rgba(190, 18, 36, ${Math.min(0.95,redAlpha+0.15).toFixed(3)})`
+
+      });
+
+     }
+
+     ctx.restore();
+
+    }
+
+
+
+    if((f.__saActiveShoes||0)>0&&Math.abs(Number(f.vx)||0)>35&&typeof f.x==='number'&&typeof f.y==='number'){
+
+     const sp=rm?{x:rm.e,y:rm.f}:{x:m.a*f.x+m.e,y:m.d*f.y+m.f};
+
+     const dir=f.vx>=0?-1:1;
+
+     ctx.save();
+
+     ctx.setTransform(1,0,0,1,0,0);
+
+     ctx.strokeStyle='rgba(52, 211, 153, 0.85)';
+
+     ctx.lineWidth=2.5;
+
+     ctx.beginPath();
+
+     ctx.moveTo(sp.x+dir*18,sp.y+12);ctx.lineTo(sp.x+dir*44,sp.y+12);
+
+     ctx.moveTo(sp.x+dir*14,sp.y+26);ctx.lineTo(sp.x+dir*38,sp.y+26);
+
+     ctx.stroke();
+
+     ctx.restore();
+
+    }
+
+   }
+
+
+
+   const floorY=stageMainFloor?stageMainFloor.y:350;
+
+   const floorMinX=stageMainFloor?stageMainFloor.x:60;
+
+   const floorMaxX=stageMainFloor?(stageMainFloor.x+stageMainFloor.w):900;
+
+
+
+   for(let i=detachedFallingWeapons.length-1;i>=0;i--){
+
+    const dw=detachedFallingWeapons[i];
+
+    const age=now-dw.createdAt;
+
+    if(age>=dw.lifeMs||dw.wy>680){
+
+     detachedFallingWeapons.splice(i,1);
+
+     continue;
+
+    }
+
+
+
+    dw.prevWy=dw.wy;
+
+    dw.wx+=dw.vx*dt;
+
+    dw.wy+=dw.vy*dt;
+
+    dw.vy+=560*dt;
+
+    dw.angle+=dw.vAngle*dt;
+
+
+
+    let landedSurfaceY=null;
+
+    if(dw.vy>=0){
+
+     for(const p of trackedStagePlatforms){
+
+      if(!p)continue;
+
+      const st=getOrCreatePlatformState(p);
+
+      if(st.broken)continue;
+
+      if(dw.wx>=p.x-6&&dw.wx<=p.x+p.w+6){
+
+       const surfY=p.y-4;
+
+       if(dw.prevWy<=surfY+6&&dw.wy>=surfY){
+
+        landedSurfaceY=surfY;
+
+        break;
+
+       }
+
+      }
+
+     }
+
+     if(landedSurfaceY===null&&dw.wx>=floorMinX&&dw.wx<=floorMaxX){
+
+      const mainSurfY=floorY-4;
+
+      if(dw.prevWy<=mainSurfY+10&&dw.wy>=mainSurfY){
+
+       landedSurfaceY=mainSurfY;
+
+      }
+
+     }
+
+    }
+
+
+
+    if(landedSurfaceY!==null){
+
+     dw.wy=landedSurfaceY;
+
+     if(Math.abs(dw.vy)>45){
+
+      dw.vy=-dw.vy*0.34;
+
+     }else{
+
+      dw.vy=0;
+
+     }
+
+     dw.vx*=Math.pow(0.08,dt);
+
+     dw.vAngle*=Math.pow(0.04,dt);
+
+     if(Math.abs(dw.vx)<2)dw.vx=0;
+
+     if(Math.abs(dw.vAngle)<4)dw.vAngle=0;
+
+    }
+
+
+
+    const remainMs=dw.lifeMs-age;
+
+    const alpha=remainMs<900?Math.max(0,remainMs/900):0.95;
+
+
+
+    const spx=m.a*dw.wx+m.e;
+
+    const spy=m.d*dw.wy+m.f;
+
+    const sx=m.a*(dw.scale||0.55);
+
+    const sy=m.d*(dw.scale||0.55);
+
+
+
+    ctx.save();
+
+    ctx.setTransform(1,0,0,1,0,0);
+
+    ctx.globalAlpha=alpha;
+
+    ctx.translate(spx,spy);
+
+    ctx.scale(sx,sy);
+
+    drawSingleWeaponVector(
+
+     ctx,
+
+     {type:dw.type,x:0,y:0,angle:dw.angle},
+
+     {fill:'rgba(255, 105, 118, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
+
+    );
+
+    ctx.restore();
+
+   }
+
+   ctx.globalAlpha=1;
+
+// ... existing code ...
+
+  function findDamagedWeaponForCurrentDraw(ctx,localSampleX=0,localSampleY=0){
+
+   const f=currentDrawingFighter;
+
+   const rm=currentDrawingFighterMatrix;
+
+   if(!f||!rm||!Array.isArray(f.items)||Number(f.hp)<=0)return null;
+
+   const now=performance.now();
+
+   if(now-battleStartedAt<850)return null;
+
+
+
+   const m=ctx.getTransform();
+
+   const sx=m.a*localSampleX+m.c*localSampleY+m.e;
+
+   const sy=m.b*localSampleX+m.d*localSampleY+m.f;
+
+
+
+   const distFromBodyCenter=Math.hypot(sx-rm.e,sy-rm.f);
+
+   if(distFromBodyCenter<24)return null;
+
+
+
+   const cache=new Map();
+
+   let bestMatch=null;
+
+   let bestDist=62;
+
+
+
+   for(const it of f.items){
+
+    if(!it||!it.type||Number(it.hp)<=0)continue;
+
+    const initHp=Math.max(1,getWeaponInitialHp(it));
+
+    const curHp=Math.max(0,Number(it.hp)??initHp);
+
+    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
+
+    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
+
+    if(dmgRatio<=0.02&&!isFlashing)continue;
+
+// ... existing code ...
+
+  const origFill=proto.fill;
+
+  proto.fill=function(...args){
+
+   const res=origFill.apply(this,args);
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=Math.min(0.78,r*0.74).toFixed(2);
+
+     this.save();
+
+     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
+
+     origFill.apply(this,args);
+
+     this.restore();
+
+    }
+
+   }
+
+   return res;
+
+  };
+
+
+
+  const origStroke=proto.stroke;
+
+  proto.stroke=function(...args){
+
+   const res=origStroke.apply(this,args);
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=Math.min(0.85,r*0.80).toFixed(2);
+
+     this.save();
+
+     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
+
+     origStroke.apply(this,args);
+
+     this.restore();
+
+    }
+
+   }
+
+   return res;
+
+  };
+
+
+
+  const origFillRect=proto.fillRect;
+
+  proto.fillRect=function(x,y,w,h){
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    scheduleEndOfFrameRender(this.canvas);
+
+    if(h>=10&&h<=110&&w>=110){
+
+     const m=this.getTransform();
+
+     if(Math.abs(m.b)<0.002&&Math.abs(m.c)<0.002&&m.a>0.2){
+
+      lastWorldTransform=m;
+
+     }
+
+    }
+
+    if(isWeaponDurabilityGaugeRect(this,x,y,w,h)){
+
+     return;
+
+    }
+
+    const res=origFillRect.call(this,x,y,w,h);
+
+    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=Math.min(0.78,r*0.74).toFixed(2);
+
+     this.save();
+
+     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
+
+     origFillRect.call(this,x,y,w,h);
+
+     this.restore();
+
+    }
+
+    return res;
+
+   }
+
+   return origFillRect.call(this,x,y,w,h);
+
+  };
+
+
+
+  const origStrokeRect=proto.strokeRect;
+
+  proto.strokeRect=function(x,y,w,h){
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    scheduleEndOfFrameRender(this.canvas);
+
+    if(isWeaponDurabilityGaugeRect(this,x,y,w,h)){
+
+     return;
+
+    }
+
+    const res=origStrokeRect.call(this,x,y,w,h);
+
+    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=Math.min(0.85,r*0.80).toFixed(2);
+
+     this.save();
+
+     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
+
+     origStrokeRect.call(this,x,y,w,h);
+
+     this.restore();
+
+    }
+
+    return res;
+
+   }
+
+   return origStrokeRect.call(this,x,y,w,h);
+
+  };
+
+// ... existing code ...
+
+ function detectMatchOutcome(){
+
+  const resEl=getEl('result');
+
+  const resText=(resEl?.textContent||'');
+
+  if(resEl?.classList.contains('on')||resText.trim()){
+
+   if(/引き分け|ドロー|DRAW/i.test(resText))return 'draw';
+
+   if(/敗北|負け|DEFEAT|LOSE/i.test(resText))return 'lose';
+
+   if(/勝利|勝ち|VICTORY|WIN/i.test(resText))return 'win';
+
+  }
+
+
+
+  const bObj=typeof battle!=='undefined'?battle:null;
+
+  const pF=bObj?.a||livePlayerFighter;
+
+  const eF=bObj?.b||liveEnemyFighter;
+
+  const pHp=Number(pF?.hp);
+
+  const eHp=Number(eF?.hp);
+
+
+
+  if(Number.isFinite(pHp)&&Number.isFinite(eHp)){
+
+   if(pHp<=0&&eHp<=0)return 'draw';
+
+   if(pHp<=0&&eHp>0)return 'lose';
+
+   if(eHp<=0&&pHp>0)return 'win';
+
+   if(Math.abs(pHp-eHp)<0.5||Math.round(pHp)===Math.round(eHp))return 'draw';
+
+   if(pHp<eHp)return 'lose';
+
+   if(pHp>eHp)return 'win';
+
+  }
+
+
+
+  return 'draw';
+
+ }
+
+
+
+ function finalizeMatchRateOnce(forcedOutcome=null,isGiveUp=false){
+
+  if(lastMatchRateResult&&lastMatchRateResult.settled)return lastMatchRateResult;
+
+
+
+  const prof=loadPlayerProfile();
+
+  const oldRp=prof.rp;
+
+  const oldRank=calcRankPosition(oldRp);
+
+  const isRanked=isOnlineRuleActive();
+
+  const outcome=forcedOutcome||detectMatchOutcome();
+
+
+
+  if(!battleOutcomeFx&&(outcome==='win'||outcome==='lose'||outcome==='draw')){
+
+   triggerBattleOutcomeEffect(outcome);
+
+  }
+
+// ... existing code ...
+
+   const humans=pool.filter(p=>p.isOnlinePlayer);
+
+   const cpus=pool.filter(p=>!p.isOnlinePlayer);
+
+   let pickFrom=pool;
+
+   if(humans.length>0){
+
+    pickFrom=(Math.random()<0.70||cpus.length===0)?humans:cpus;
+
+   }else{
+
+    pickFrom=cpus;
+
+   }
+
+// ... existing code ...
+
+
+</body></html>
