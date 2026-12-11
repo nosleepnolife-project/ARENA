@@ -2571,9 +2571,9 @@ onlineUi();
 
 (()=>{
 
- if(window.__saFullPatchV39Applied)return;
+ if(window.__saFullPatchV41Applied)return;
 
- window.__saFullPatchV39Applied=true;
+ window.__saFullPatchV41Applied=true;
 
 
 
@@ -2702,6 +2702,8 @@ onlineUi();
  let prevWeaponsSnapshot=new WeakMap();
 
  let weaponFlashUntil=new WeakMap();
+
+ let weaponLastScreenPos=new WeakMap();
 
  let detachedFallingWeapons=[];
 
@@ -2867,7 +2869,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    1. 新装備「シューズ」定義＆銃クールダウン微強化＆装備画面UI確実連動
+    1. 新装備「シューズ」定義＆銃クールダウン微強化＆装備画面UI完全統一
 
     -------------------------------------------------------------------------- */
 
@@ -3113,6 +3115,106 @@ onlineUi();
 
 
 
+ function populateShoesButtonLikeNative(btn,sampleBtn){
+
+  const shoeSvg=`<svg viewBox="0 0 36 36" width="32" height="32" style="display:block;flex-shrink:0"><path d="M5 11 L15 11 Q20 17 29 18 Q34 19 34 25 L4 25 Z" fill="#10b981" stroke="#064e3b" stroke-width="2" stroke-linejoin="round"/><rect x="5" y="11" width="10" height="3" fill="#fde047" stroke="#064e3b" stroke-width="1.5"/><rect x="3" y="24.5" width="32" height="5" rx="2.5" fill="#ffffff" stroke="#064e3b" stroke-width="1.8"/><path d="M17 15 L22 16.5 M20 18.5 L25 20" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+
+
+  // 元のボタンの子要素構造（左アイコン＋右テキスト群）に合わせて差し替える
+
+  const children=Array.from(btn.children);
+
+  if(children.length>=2){
+
+   const firstChild=children[0];
+
+   firstChild.innerHTML=shoeSvg;
+
+   firstChild.style.display='flex';
+
+   firstChild.style.alignItems='center';
+
+   firstChild.style.justifyContent='center';
+
+
+
+   const infoBox=children[1];
+
+   const subLines=Array.from(infoBox.children);
+
+   if(subLines.length>=4){
+
+    subLines[0].textContent='3 ダメージ';
+
+    subLines[1].textContent='1 コスト';
+
+    subLines[2].textContent='16 耐久';
+
+    subLines[3].textContent='シューズ';
+
+   }else{
+
+    const lineStyle=subLines[0]?subLines[0].getAttribute('style')||'':'font-size:11px;line-height:1.25;font-weight:800;';
+
+    const lineClass=subLines[0]?subLines[0].className:'';
+
+    infoBox.innerHTML=`
+
+     <div class="${lineClass}" style="${lineStyle}">3 ダメージ</div>
+
+     <div class="${lineClass}" style="${lineStyle}">1 コスト</div>
+
+     <div class="${lineClass}" style="${lineStyle}">16 耐久</div>
+
+     <div class="${lineClass}" style="${lineStyle}">シューズ</div>
+
+    `;
+
+   }
+
+  }else{
+
+   btn.style.display='flex';
+
+   btn.style.alignItems='center';
+
+   btn.style.gap='8px';
+
+   btn.innerHTML=`
+
+    <div style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${shoeSvg}</div>
+
+    <div style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;line-height:1.25;font-size:11px;font-weight:800;white-space:nowrap">
+
+     <div>3 ダメージ</div>
+
+     <div>1 コスト</div>
+
+     <div>16 耐久</div>
+
+     <div>シューズ</div>
+
+    </div>
+
+   `;
+
+  }
+
+  if(sampleBtn){
+
+   const cs=getComputedStyle(sampleBtn);
+
+   if(cs.minHeight&&cs.minHeight!=='0px')btn.style.minHeight=cs.minHeight;
+
+   if(cs.padding)btn.style.padding=cs.padding;
+
+  }
+
+ }
+
+
+
  function ensureShoesInEquipUI(){
 
   registerShoesWeaponDef();
@@ -3143,7 +3245,7 @@ onlineUi();
 
     const sig=((clickedBtn.dataset?.type||'')+(clickedBtn.dataset?.part||'')+(clickedBtn.dataset?.item||'')+(clickedBtn.textContent||'')).toLowerCase();
 
-    if(/sword|blade|hammer|shield|gun|weight|connector|spear|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍/.test(sig)){
+    if(/sword|blade|hammer|shield|gun|weight|connector|spear|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍|オモリ|接続/.test(sig)){
 
      window.__saForcedEquipType=null;
 
@@ -3219,7 +3321,7 @@ onlineUi();
 
   const sampleBtn=equipEl.querySelector('[data-type], [data-part], [data-item]')
 
-   ||Array.from(equipEl.querySelectorAll('button')).find(b=>/剣|ブレード|ハンマー|盾|銃|重り|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
+   ||Array.from(equipEl.querySelectorAll('button')).find(b=>/剣|ブレード|ハンマー|盾|銃|オモリ|接続|sword|blade|hammer|shield|gun/i.test(b.textContent||''));
 
 
 
@@ -3245,7 +3347,7 @@ onlineUi();
 
    btn.title='シューズ（移動速度UP・時間経過で壊れる・低耐久）';
 
-   btn.innerHTML='👟 シューズ';
+   populateShoesButtonLikeNative(btn,sampleBtn);
 
 
 
@@ -4327,7 +4429,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    3. スタイル定義（バトル画面が絶対に潰れない・隠れない保護CSS込み）
+    3. スタイル定義
 
     -------------------------------------------------------------------------- */
 
@@ -4344,28 +4446,6 @@ onlineUi();
   #rateUpdateScreen:not(.on){
 
    display:none!important;
-
-   pointer-events:none!important;
-
-  }
-
-
-
-  /* バトル画面表示中はカスタムオーバーレイと暗転幕を確実に非表示にする */
-
-  body:has(#battle.screen.on) #battleHubScreen,
-
-  body:has(#battle.screen.on) #matchmakingScreen,
-
-  body:has(#battle.screen.on) #rankingScreen,
-
-  body:has(#battle.screen.on) #rateUpdateScreen,
-
-  body:has(#battle.screen.on) #saFadeCurtain{
-
-   display:none!important;
-
-   opacity:0!important;
 
    pointer-events:none!important;
 
@@ -5741,98 +5821,6 @@ onlineUi();
 
 
 
-  /* バトル画面と内部キャンバスの確実なサイズ・表示保証 */
-
-  #battle.screen.on,
-
-  #battle.sa-mobile-fs{
-
-   position:fixed!important;
-
-   inset:0!important;
-
-   z-index:980!important;
-
-   width:100vw!important;
-
-   height:100dvh!important;
-
-   margin:0!important;
-
-   padding:10px!important;
-
-   box-sizing:border-box!important;
-
-   display:flex!important;
-
-   flex-direction:column!important;
-
-   align-items:center!important;
-
-   justify-content:flex-start!important;
-
-   overflow-y:auto!important;
-
-  }
-
-  #battle.screen.on > *{
-
-   width:min(980px,96vw)!important;
-
-   max-width:100%!important;
-
-   box-sizing:border-box!important;
-
-   flex-shrink:0!important;
-
-  }
-
-  #battle .titlebar{
-
-   margin:0 auto 6px auto!important;
-
-  }
-
-  #battle .battlebox{
-
-   margin:0 auto!important;
-
-   display:block!important;
-
-  }
-
-  #battle .arena{
-
-   display:block!important;
-
-   width:100%!important;
-
-   aspect-ratio:960 / 440!important;
-
-   min-height:220px!important;
-
-   visibility:visible!important;
-
-   opacity:1!important;
-
-  }
-
-  #battle #arena{
-
-   display:block!important;
-
-   width:100%!important;
-
-   height:100%!important;
-
-   visibility:visible!important;
-
-   opacity:1!important;
-
-  }
-
-
-
   @media(max-width:820px){
 
    .sa-sq-tile{width:142px;height:142px;gap:10px;}
@@ -5891,37 +5879,19 @@ onlineUi();
 
    }
 
-   #battle.screen.on,
+   #battle.sa-mobile-fs{position:fixed!important;inset:0!important;z-index:980!important;margin:0!important;padding:6px!important;width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;justify-content:center!important;overflow:hidden!important}
 
-   #battle.sa-mobile-fs{
+   #battle.sa-mobile-fs .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;margin-bottom:6px}
 
-    justify-content:center!important;
+   #battle.sa-mobile-fs .titlebar h2{font-size:14px}
 
-    padding:8px!important;
+   #battle.sa-mobile-fs .titlebar button,#battle.sa-mobile-fs .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
 
-   }
+   #battle.sa-mobile-fs .battlebox{padding:6px!important;overflow:hidden!important}
 
-   #battle .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;}
+   #battle.sa-mobile-fs .arena{width:100%!important;height:min(48dvh,56vw)!important;max-height:none!important}
 
-   #battle .titlebar h2{font-size:14px}
-
-   #battle .titlebar button,#battle .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
-
-   #battle .battlebox{padding:6px!important;overflow:hidden!important}
-
-   #battle .arena{
-
-    width:100%!important;
-
-    height:min(48dvh,56vw)!important;
-
-    min-height:170px!important;
-
-    max-height:none!important;
-
-    aspect-ratio:auto!important;
-
-   }
+   #battle.sa-mobile-fs #arena{width:100%!important;height:100%!important}
 
   }
 
@@ -6029,7 +5999,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    5. キャラクター ＋ 武器＆シューズパーツ描画（銃の銃口明確化・シューズ専用デザイン）
+    5. キャラクター ＋ 武器＆シューズパーツ描画
 
     -------------------------------------------------------------------------- */
 
@@ -7833,7 +7803,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃AI壁自滅防止 ＋ 勝敗エフェクト
+    8. オンラインHP100固定 ＋ 武器赤化＆ポロポロ脱落 ＋ 銃壁張り付きAI ＋ 勝敗エフェクト
 
     -------------------------------------------------------------------------- */
 
@@ -8147,6 +8117,8 @@ onlineUi();
 
 
 
+ // 実際の描画行列(rm)から960x440キャンバス正規化スクリーン座標を直接算出する（中央ズレ完全防止）
+
  function computeExactWeaponTransformForFighter(f,it,cache,canvas){
 
   let local=null;
@@ -8171,27 +8143,25 @@ onlineUi();
 
 
 
-  const worldM=getEffectiveWorldTransform(canvas);
+  const cw=canvas?.width||960;
 
-  const scaleX=worldM.a||1;
-
-  const scaleY=worldM.d||1;
-
-
+  const ch=canvas?.height||440;
 
   const rm=f.__saRenderMatrix;
 
+
+
   if(rm&&Number.isFinite(rm.e)&&Number.isFinite(rm.f)){
 
-   const spx=rm.a*lx+rm.c*ly+rm.e;
+   const rawSpx=rm.a*lx+rm.c*ly+rm.e;
 
-   const spy=rm.b*lx+rm.d*ly+rm.f;
+   const rawSpy=rm.b*lx+rm.d*ly+rm.f;
 
-   const wx=(spx-worldM.e)/scaleX;
+   const normX=rawSpx*(960/cw);
 
-   const wy=(spy-worldM.f)/scaleY;
+   const normY=rawSpy*(440/ch);
 
-   const bodyScale=Math.max(0.25,Math.hypot(rm.a,rm.b)/Math.max(0.01,scaleX));
+   const bodyScale=Math.max(0.25,Math.hypot(rm.a,rm.b)*(960/cw));
 
    const flipped=(rm.a<0);
 
@@ -8201,7 +8171,9 @@ onlineUi();
 
    return {
 
-    wx,wy,spx,spy,
+    normX,normY,
+
+    spx:rawSpx,spy:rawSpy,
 
     localX:lx,localY:ly,localAngle:localAng,
 
@@ -8219,23 +8191,61 @@ onlineUi();
 
 
 
+  const saved=weaponLastScreenPos.get(it);
+
+  if(saved){
+
+   return {
+
+    normX:saved.normX,
+
+    normY:saved.normY,
+
+    spx:saved.normX*(cw/960),
+
+    spy:saved.normY*(ch/440),
+
+    localX:lx,localY:ly,localAngle:localAng,
+
+    angle:saved.angle,
+
+    bodyScale:saved.bodyScale,
+
+    flipped:saved.flipped,
+
+    matrix:null
+
+   };
+
+  }
+
+
+
+  const m=getEffectiveWorldTransform(canvas);
+
   const flip=(Number(f.facing)||1)<0?-1:1;
 
   const bodyScale=Number(f.scale)||0.52;
 
-  const wx=(Number(f.x)||0)+lx*flip*bodyScale;
+  const wx=(Number(f.x)||480)+lx*flip*bodyScale;
 
-  const wy=(Number(f.y)||0)+ly*bodyScale;
+  const wy=(Number(f.y)||300)+ly*bodyScale;
 
-  const spx=worldM.a*wx+worldM.e;
+  const rawSpx=m.a*wx+m.e;
 
-  const spy=worldM.d*wy+worldM.f;
+  const rawSpy=m.d*wy+m.f;
+
+  const normX=rawSpx*(960/cw);
+
+  const normY=rawSpy*(440/ch);
 
   const worldAngle=flip<0?(180-localAng):localAng;
 
   return {
 
-   wx,wy,spx,spy,
+   normX,normY,
+
+   spx:rawSpx,spy:rawSpy,
 
    localX:lx,localY:ly,localAngle:localAng,
 
@@ -8253,29 +8263,35 @@ onlineUi();
 
 
 
- function spawnDetachedFallingWeapon(type,wx,wy,angle,pushDir=1,bodyScale=0.55){
+ // 960x440キャンバス正規化スクリーン座標からそのままポロッと落下させる
+
+ function spawnDetachedFallingWeapon(type,normX,normY,angle,pushDir=1,bodyScale=0.55){
 
   if(detachedFallingWeapons.length>60)detachedFallingWeapons.shift();
 
   const dir=pushDir||((Math.random()<0.5)?-1:1);
 
+  const safeX=Number.isFinite(normX)?Math.max(40,Math.min(920,normX)):480;
+
+  const safeY=Number.isFinite(normY)?Math.max(40,Math.min(350,normY)):260;
+
   detachedFallingWeapons.push({
 
    type:type||'sword',
 
-   x:wx,
+   x:safeX,
 
-   y:wy,
+   y:safeY,
 
    angle:angle||0,
 
    scale:Math.max(0.32,Math.min(1.1,Number(bodyScale)||0.55)),
 
-   vx:dir*(42+Math.random()*75),
+   vx:dir*(38+Math.random()*70),
 
-   vy:-(55+Math.random()*85),
+   vy:-(48+Math.random()*78),
 
-   vAngle:dir*(150+Math.random()*190),
+   vAngle:dir*(145+Math.random()*185),
 
    lifeMs:5000,
 
@@ -8287,7 +8303,55 @@ onlineUi();
 
 
 
- // 配列を直接破壊(splice)せず hp=0 + __saDetached で安全に脱落処理
+ // 武器のダメージが「足場に触れただけ」のものか「相手との交戦」によるものかを判定する
+
+ function isWeaponNearOpponentInCombat(f,pos,allFighters){
+
+  for(const opp of allFighters){
+
+   if(!opp||opp===f||Number(opp.hp)<=0)continue;
+
+   const oppRm=opp.__saRenderMatrix;
+
+   if(oppRm&&Number.isFinite(oppRm.e)&&Number.isFinite(oppRm.f)){
+
+    const distBody=Math.hypot(pos.spx-oppRm.e,pos.spy-oppRm.f);
+
+    if(distBody<155)return true;
+
+   }else if(typeof opp.x==='number'&&typeof f.x==='number'){
+
+    if(Math.abs(opp.x-f.x)<175)return true;
+
+   }
+
+   if(Array.isArray(opp.items)){
+
+    for(const oIt of opp.items){
+
+     if(!oIt||Number(oIt.hp)<=0)continue;
+
+     const oPos=weaponLastScreenPos.get(oIt);
+
+     if(oPos){
+
+      const distWeapon=Math.hypot(pos.normX-oPos.normX,pos.normY-oPos.normY);
+
+      if(distWeapon<115)return true;
+
+     }
+
+    }
+
+   }
+
+  }
+
+  return false;
+
+ }
+
+
 
  function stepWeaponsDamageAndDetachPhysics(dt,canvasRef){
 
@@ -8371,6 +8435,28 @@ onlineUi();
 
 
 
+    const pos=computeExactWeaponTransformForFighter(f,it,cache,canvasRef);
+
+    const prev=prevMap.get(key);
+
+
+
+    // 足場や床に武器が擦れただけのダメージを無効化する
+
+    if(prev&&Number(it.hp)<prev.hp-0.01&&!isShoe&&!isGun){
+
+     const nearEnemy=isWeaponNearOpponentInCombat(f,pos,fighters);
+
+     if(!nearEnemy){
+
+      it.hp=prev.hp;
+
+     }
+
+    }
+
+
+
     if(combatActive&&fHp>0&&Number(it.hp)>0){
 
      if(isShoe){
@@ -8411,13 +8497,7 @@ onlineUi();
 
 
 
-    const pos=computeExactWeaponTransformForFighter(f,it,cache,canvasRef);
-
-    const prev=prevMap.get(key);
-
-
-
-    if(prev&&Number(it.hp)<prev.hp-0.04){
+    if(prev&&Number(it.hp)<prev.hp-0.04&&!isShoe&&!isGun){
 
      weaponFlashUntil.set(it,now+160);
 
@@ -8439,7 +8519,9 @@ onlineUi();
 
       const pushDir=pos.flipped?1:-1;
 
-      spawnDetachedFallingWeapon(it.type,pos.wx,pos.wy,pos.angle,pushDir,pos.bodyScale);
+      const dropPos=weaponLastScreenPos.get(it)||pos;
+
+      spawnDetachedFallingWeapon(it.type,dropPos.normX,dropPos.normY,dropPos.angle,pushDir,dropPos.bodyScale);
 
       playSfx('break');
 
@@ -8451,6 +8533,22 @@ onlineUi();
 
 
 
+    weaponLastScreenPos.set(it,{
+
+     normX:pos.normX,
+
+     normY:pos.normY,
+
+     angle:pos.angle,
+
+     bodyScale:pos.bodyScale,
+
+     flipped:pos.flipped
+
+    });
+
+
+
     if(isShoe&&Number(it.hp)>0)activeShoes++;
 
 
@@ -8459,9 +8557,9 @@ onlineUi();
 
      type:it.type,
 
-     wx:pos.wx,
+     normX:pos.normX,
 
-     wy:pos.wy,
+     normY:pos.normY,
 
      angle:pos.angle,
 
@@ -8485,7 +8583,7 @@ onlineUi();
 
       const pushDir=oldInfo.flipped?1:-1;
 
-      spawnDetachedFallingWeapon(oldInfo.type,oldInfo.wx,oldInfo.wy,oldInfo.angle,pushDir,oldInfo.bodyScale);
+      spawnDetachedFallingWeapon(oldInfo.type,oldInfo.normX,oldInfo.normY,oldInfo.angle,pushDir,oldInfo.bodyScale);
 
       playSfx('break');
 
@@ -8627,13 +8725,11 @@ onlineUi();
 
 
 
-  const SAFE_LEFT_X=128;
+  // 壁際の位置（ここに着いたら突進せず壁に張り付く）
 
-  const SAFE_RIGHT_X=832;
+  const WALL_LEFT_X=72;
 
-  const CORNER_TRIGGER_LEFT=185;
-
-  const CORNER_TRIGGER_RIGHT=775;
+  const WALL_RIGHT_X=888;
 
 
 
@@ -8663,6 +8759,8 @@ onlineUi();
 
    if(gunInfo.hasGunOnOppSide){
 
+    // 常に相手の方を向く
+
     if(typeof self.facing==='number'&&gunInfo.preferredFacing!==null){
 
      self.facing=gunInfo.preferredFacing;
@@ -8671,121 +8769,27 @@ onlineUi();
 
 
 
-    if((self.__saWallEscapeUntil||0)>now){
+    const minSafeDist=340;
 
-     const escDir=self.__saWallEscapeDir||towardDir;
-
-     if(typeof self.vx==='number')self.vx=escDir*285;
-
-     self.x+=escDir*78*dt;
-
-     self.x=Math.max(SAFE_LEFT_X,Math.min(SAFE_RIGHT_X,self.x));
-
-     if((opp.x-self.x)*escDir<-45){
-
-      self.__saWallEscapeUntil=0;
-
-     }
-
-     continue;
-
-    }
-
-
-
-    if(self.x<=SAFE_LEFT_X){
-
-     self.x=SAFE_LEFT_X;
-
-     if(typeof self.vx==='number')self.vx=Math.max(self.vx,175);
-
-     if(dist<280&&typeof self.vy==='number'&&Math.abs(self.vy)<12){
-
-      self.vy=-435;
-
-      self.__saWallEscapeUntil=now+620;
-
-      self.__saWallEscapeDir=1;
-
-     }
-
-     continue;
-
-    }
-
-    if(self.x>=SAFE_RIGHT_X){
-
-     self.x=SAFE_RIGHT_X;
-
-     if(typeof self.vx==='number')self.vx=Math.min(self.vx,-175);
-
-     if(dist<280&&typeof self.vy==='number'&&Math.abs(self.vy)<12){
-
-      self.vy=-435;
-
-      self.__saWallEscapeUntil=now+620;
-
-      self.__saWallEscapeDir=-1;
-
-     }
-
-     continue;
-
-    }
-
-
-
-    const corneredLeft=(self.x<CORNER_TRIGGER_LEFT&&awayDir<0);
-
-    const corneredRight=(self.x>CORNER_TRIGGER_RIGHT&&awayDir>0);
-
-    if((corneredLeft||corneredRight)&&dist<320){
-
-     const escDir=corneredLeft?1:-1;
-
-     self.__saWallEscapeUntil=now+640;
-
-     self.__saWallEscapeDir=escDir;
-
-     if(typeof self.vy==='number'&&Math.abs(self.vy)<15){
-
-      self.vy=-440;
-
-     }
-
-     if(typeof self.vx==='number'){
-
-      self.vx=escDir*285;
-
-     }
-
-     self.x+=escDir*75*dt;
-
-     continue;
-
-    }
-
-
-
-    const minSafeDist=330;
-
-    const maxShootDist=490;
+    const maxShootDist=510;
 
 
 
     if(dist<minSafeDist){
 
-     const spaceBehind=awayDir<0?(self.x-SAFE_LEFT_X):(SAFE_RIGHT_X-self.x);
+     const spaceBehind=awayDir<0?(self.x-WALL_LEFT_X):(WALL_RIGHT_X-self.x);
 
-     if(spaceBehind<=14){
+     if(spaceBehind<=8){
 
-      if(typeof self.vx==='number')self.vx*=0.45;
+      // 壁際に到達したら突進せず壁に張り付いて撃ち続ける
+
+      self.x=awayDir<0?WALL_LEFT_X:WALL_RIGHT_X;
+
+      if(typeof self.vx==='number')self.vx=awayDir*12;
 
      }else{
 
-      const brakeFactor=Math.min(1,spaceBehind/68);
-
-      const retreatSpeed=(dist<210?225:185)*brakeFactor;
+      const retreatSpeed=dist<210?220:180;
 
       if(typeof self.vx==='number'){
 
@@ -8793,9 +8797,9 @@ onlineUi();
 
       }
 
-      self.x+=awayDir*(dist<220?85:50)*brakeFactor*dt;
+      self.x+=awayDir*(dist<220?80:48)*dt;
 
-      self.x=Math.max(SAFE_LEFT_X,Math.min(SAFE_RIGHT_X,self.x));
+      self.x=Math.max(WALL_LEFT_X,Math.min(WALL_RIGHT_X,self.x));
 
      }
 
@@ -8803,7 +8807,7 @@ onlineUi();
 
      if(typeof self.vx==='number'){
 
-      self.vx=towardDir*135;
+      self.vx=towardDir*130;
 
      }
 
@@ -8811,13 +8815,7 @@ onlineUi();
 
      if(typeof self.vx==='number'){
 
-      self.vx*=0.76;
-
-     }
-
-     if(dy<-55&&typeof self.vy==='number'&&Math.abs(self.vy)<5&&Math.random()<0.035){
-
-      self.vy=-360;
+      self.vx*=0.72;
 
      }
 
@@ -9579,6 +9577,8 @@ onlineUi();
 
   weaponFlashUntil=new WeakMap();
 
+  weaponLastScreenPos=new WeakMap();
+
   lastWorldTransform=null;
 
   battleOutcomeFx=null;
@@ -9863,51 +9863,45 @@ onlineUi();
 
   }
 
-  if(capturedFighters.length>=2){
+  const bObj=typeof battle!=='undefined'?battle:null;
+
+  if(bObj?.a&&bObj?.b){
+
+   bObj.a.__saIsPlayer=true;
+
+   bObj.b.__saIsPlayer=false;
+
+   livePlayerFighter=bObj.a;
+
+   liveEnemyFighter=bObj.b;
+
+  }else if(capturedFighters.length>=2){
 
    const [f0,f1]=capturedFighters;
 
-   if(typeof f0.__saIsPlayer!=='boolean'||typeof f1.__saIsPlayer!=='boolean'){
+   f0.__saIsPlayer=true;
 
-    const bObj=typeof battle!=='undefined'?battle:null;
+   f1.__saIsPlayer=false;
 
-    if(bObj?.a&&bObj?.b){
+   livePlayerFighter=f0;
 
-     bObj.a.__saIsPlayer=true;
-
-     bObj.b.__saIsPlayer=false;
-
-    }else if(typeof f0.x==='number'&&typeof f1.x==='number'&&f0.x!==f1.x){
-
-     f0.__saIsPlayer=(f0.x<f1.x);
-
-     f1.__saIsPlayer=!f0.__saIsPlayer;
-
-    }else{
-
-     f0.__saIsPlayer=true;
-
-     f1.__saIsPlayer=false;
-
-    }
-
-   }
-
-   livePlayerFighter=f0.__saIsPlayer?f0:f1;
-
-   liveEnemyFighter=f0.__saIsPlayer?f1:f0;
-
-
-
-   if(pendingCustomMatch)flushPendingCustomMatch();
-
-   else if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
+   liveEnemyFighter=f1;
 
   }else{
 
    obj.__saIsPlayer=true;
 
    livePlayerFighter=obj;
+
+  }
+
+
+
+  if(capturedFighters.length>=2){
+
+   if(pendingCustomMatch)flushPendingCustomMatch();
+
+   else if(!isOnlineRuleActive())upgradeCpuOpponentIfNeeded();
 
   }
 
@@ -9983,6 +9977,10 @@ onlineUi();
 
   const now=performance.now();
 
+  const cw=ctx.canvas.width||960;
+
+  const ch=ctx.canvas.height||440;
+
   const m=getEffectiveWorldTransform(ctx.canvas);
 
   ctx.save();
@@ -9999,6 +9997,8 @@ onlineUi();
 
 
 
+   // シューズ・銃のカスタムグラフィックおよびスピード風エフェクトを描画
+
    for(const f of fighters){
 
     if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
@@ -10013,47 +10013,31 @@ onlineUi();
 
      if(!it||!it.type||Number(it.hp)<=0)continue;
 
-     const initHp=Math.max(1,getWeaponInitialHp(it));
-
-     const curHp=Math.max(0,Number(it.hp)??initHp);
-
-     const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
-
-     const isFlashing=(weaponFlashUntil.get(it)||0)>now;
-
      const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
      const isGun=isGunLikeWeapon(it.type);
 
-
-
-     if(dmgRatio<=0.01&&!isFlashing&&!isShoe&&!isGun)continue;
+     if(!isShoe&&!isGun)continue;
 
 
 
      const pos=computeExactWeaponTransformForFighter(f,it,cache,ctx.canvas);
 
-     const shake=(dmgRatio>=0.70)?((Math.random()-0.5)*2.6):0;
-
-
-
      ctx.save();
 
      if(rm){
 
-      ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e+shake,rm.f+shake);
+      ctx.setTransform(rm.a,rm.b,rm.c,rm.d,rm.e,rm.f);
 
      }else{
 
       ctx.setTransform(1,0,0,1,0,0);
 
-      ctx.translate(pos.spx+shake,pos.spy+shake);
+      ctx.translate(pos.spx,pos.spy);
 
-      ctx.scale(m.a*pos.bodyScale*(pos.flipped?-1:1),m.d*pos.bodyScale);
+      ctx.scale((cw/960)*pos.bodyScale*(pos.flipped?-1:1),(ch/440)*pos.bodyScale);
 
      }
-
-
 
      const drawItemSpec=rm
 
@@ -10061,51 +10045,7 @@ onlineUi();
 
       :{type:it.type,x:0,y:0,angle:pos.localAngle};
 
-
-
-     if(isShoe||isGun){
-
-      drawSingleWeaponVector(ctx,drawItemSpec,null);
-
-     }
-
-
-
-     if(dmgRatio>0.01||isFlashing){
-
-      const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
-
-      const gb=Math.round(180*(1-effRatio));
-
-      const fillAlpha=(0.30+effRatio*0.68).toFixed(2);
-
-      const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
-
-      if(effRatio>=0.50){
-
-       ctx.shadowColor='rgba(255, 24, 48, 0.90)';
-
-       ctx.shadowBlur=9;
-
-      }
-
-      drawSingleWeaponVector(
-
-       ctx,
-
-       drawItemSpec,
-
-       {
-
-        fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
-
-        stroke:`rgba(225, ${Math.round(28*(1-effRatio))}, ${Math.round(28*(1-effRatio))}, ${strokeAlpha})`
-
-       }
-
-      );
-
-     }
+     drawSingleWeaponVector(ctx,drawItemSpec,null);
 
      ctx.restore();
 
@@ -10142,6 +10082,8 @@ onlineUi();
    }
 
 
+
+   // 壊れた武器がその場からポロッと落ちて地面でバウンドする演出（960x440正規化スクリーン座標）
 
    const groundY=342;
 
@@ -10209,13 +10151,13 @@ onlineUi();
 
 
 
-    const spx=m.a*dw.x+m.e;
+    const spx=dw.x*(cw/960);
 
-    const spy=m.d*dw.y+m.f;
+    const spy=dw.y*(ch/440);
 
-    const sx=m.a*(dw.scale||0.55);
+    const sx=(cw/960)*(dw.scale||0.55);
 
-    const sy=m.d*(dw.scale||0.55);
+    const sy=(ch/440)*(dw.scale||0.55);
 
 
 
@@ -10235,7 +10177,7 @@ onlineUi();
 
      {type:dw.type,x:0,y:0,angle:dw.angle},
 
-     {fill:'rgba(255, 115, 125, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
+     {fill:'rgba(255, 105, 118, 0.92)',stroke:'rgba(165, 24, 36, 0.98)'}
 
     );
 
@@ -10246,6 +10188,8 @@ onlineUi();
    ctx.globalAlpha=1;
 
 
+
+   // 壊れる足場の亀裂・カウント・復活ゲージ描画
 
    for(const p of trackedStagePlatforms){
 
@@ -10471,10 +10415,6 @@ onlineUi();
 
    if(readyBannerUntil>now){
 
-    const cw=ctx.canvas.width||960;
-
-    const ch=ctx.canvas.height||440;
-
     const remainRatio=(readyBannerUntil-now)/950;
 
     ctx.save();
@@ -10577,6 +10517,14 @@ onlineUi();
 
 
 
+  // 現在フレームで描画中のキャラクター（1人目=player, 2人目=enemy）を厳密に追跡
+
+  let currentDrawingFighter=null;
+
+  let currentDrawingFighterMatrix=null;
+
+
+
   let equipEyeMatrix=null;
 
   let equipMicrotaskQueued=false;
@@ -10616,6 +10564,96 @@ onlineUi();
    }
 
    return false;
+
+  }
+
+
+
+  // 現在描画中のパス・矩形に対して、所有キャラのダメージ済み武器と一致する場合にそのまま赤く重ね塗りする
+
+  function findDamagedWeaponForCurrentDraw(ctx,localSampleX=0,localSampleY=0){
+
+   const f=currentDrawingFighter;
+
+   const rm=currentDrawingFighterMatrix;
+
+   if(!f||!rm||!Array.isArray(f.items)||Number(f.hp)<=0)return null;
+
+
+
+   const m=ctx.getTransform();
+
+   const sx=m.a*localSampleX+m.c*localSampleY+m.e;
+
+   const sy=m.b*localSampleX+m.d*localSampleY+m.f;
+
+
+
+   // キャラクター本体中心に近すぎる図形（体や目・口・装飾）は除外
+
+   const distFromBodyCenter=Math.hypot(sx-rm.e,sy-rm.f);
+
+   if(distFromBodyCenter<24)return null;
+
+
+
+   const now=performance.now();
+
+   const cache=new Map();
+
+   let bestMatch=null;
+
+   let bestDist=62;
+
+
+
+   for(const it of f.items){
+
+    if(!it||!it.type||Number(it.hp)<=0)continue;
+
+    const initHp=Math.max(1,getWeaponInitialHp(it));
+
+    const curHp=Math.max(0,Number(it.hp)??initHp);
+
+    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
+
+    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
+
+    if(dmgRatio<=0.01&&!isFlashing)continue;
+
+
+
+    let local=null;
+
+    if(typeof itemPos==='function'){
+
+     try{local=itemPos(it,f.items,cache);}catch(_){}
+
+    }
+
+    if(!local||!Number.isFinite(local.x)||!Number.isFinite(local.y)){
+
+     local=computeItemWorldPos(it,f.items,cache);
+
+    }
+
+    const wsx=rm.a*(Number(local.x)||0)+rm.c*(Number(local.y)||0)+rm.e;
+
+    const wsy=rm.b*(Number(local.x)||0)+rm.d*(Number(local.y)||0)+rm.f;
+
+    const d=Math.hypot(sx-wsx,sy-wsy);
+
+    if(d<bestDist){
+
+     bestDist=d;
+
+     bestMatch={dmgRatio:isFlashing?Math.max(dmgRatio,0.68):dmgRatio};
+
+    }
+
+   }
+
+   return bestMatch;
 
   }
 
@@ -10829,6 +10867,12 @@ onlineUi();
 
     frameEyes=[];
 
+    currentDrawingFighter=null;
+
+    currentDrawingFighterMatrix=null;
+
+
+
     if(!getEl('battle')?.classList.contains('on')){
 
      if(trackedStagePlatforms.length)resetBreakablePlatforms();
@@ -10889,73 +10933,21 @@ onlineUi();
 
 
 
-     if(eyeEntries.length){
+     // 1番目の目は必ずプレイヤー(battle.a)、2番目の目は必ず相手(battle.b)の行列として確定させる
 
-      if(playerScreenPt&&eyeEntries.length>=2){
+     if(eyeEntries.length>=1){
 
-       const d0=Math.hypot(eyeEntries[0].x-playerScreenPt.x,eyeEntries[0].y-playerScreenPt.y);
+      playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
 
-       const d1=Math.hypot(eyeEntries[1].x-playerScreenPt.x,eyeEntries[1].y-playerScreenPt.y);
+      if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
 
-       const pEntry=(d0<=d1)?eyeEntries[0]:eyeEntries[1];
+     }
 
-       const eEntry=(d0<=d1)?eyeEntries[1]:eyeEntries[0];
+     if(eyeEntries.length>=2){
 
-       playerScreenPt={x:pEntry.x,y:pEntry.y};
+      enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
 
-       enemyScreenPt={x:eEntry.x,y:eEntry.y};
-
-       if(pF)pF.__saRenderMatrix=pEntry.matrix;
-
-       if(eF)eF.__saRenderMatrix=eEntry.matrix;
-
-      }else if(eyeEntries.length===1){
-
-       const single=eyeEntries[0];
-
-       if(pF&&eF&&playerScreenPt&&enemyScreenPt){
-
-        const dp=Math.hypot(single.x-playerScreenPt.x,single.y-playerScreenPt.y);
-
-        const de=Math.hypot(single.x-enemyScreenPt.x,single.y-enemyScreenPt.y);
-
-        if(dp<=de){
-
-         playerScreenPt={x:single.x,y:single.y};
-
-         pF.__saRenderMatrix=single.matrix;
-
-        }else{
-
-         enemyScreenPt={x:single.x,y:single.y};
-
-         eF.__saRenderMatrix=single.matrix;
-
-        }
-
-       }else if(pF){
-
-        playerScreenPt={x:single.x,y:single.y};
-
-        pF.__saRenderMatrix=single.matrix;
-
-       }
-
-      }else if(!playerScreenPt){
-
-       playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
-
-       if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
-
-       if(eyeEntries.length>=2){
-
-        enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
-
-        if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
-
-       }
-
-      }
+      if(eF)eF.__saRenderMatrix=eyeEntries[1].matrix;
 
      }
 
@@ -11025,6 +11017,74 @@ onlineUi();
 
 
 
+  const origFill=proto.fill;
+
+  proto.fill=function(...args){
+
+   const res=origFill.apply(this,args);
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=(0.32+r*0.64).toFixed(2);
+
+     this.save();
+
+     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
+
+     origFill.apply(this,args);
+
+     this.restore();
+
+    }
+
+   }
+
+   return res;
+
+  };
+
+
+
+  const origStroke=proto.stroke;
+
+  proto.stroke=function(...args){
+
+   const res=origStroke.apply(this,args);
+
+   if(isBattleCanvasActive(this.canvas)){
+
+    const hit=findDamagedWeaponForCurrentDraw(this,12,0);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=(0.45+r*0.55).toFixed(2);
+
+     this.save();
+
+     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
+
+     origStroke.apply(this,args);
+
+     this.restore();
+
+    }
+
+   }
+
+   return res;
+
+  };
+
+
+
   const origFillRect=proto.fillRect;
 
   proto.fillRect=function(x,y,w,h){
@@ -11051,6 +11111,28 @@ onlineUi();
 
     }
 
+    const res=origFillRect.call(this,x,y,w,h);
+
+    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=(0.32+r*0.64).toFixed(2);
+
+     this.save();
+
+     this.fillStyle=`rgba(255, 28, 44, ${alpha})`;
+
+     origFillRect.call(this,x,y,w,h);
+
+     this.restore();
+
+    }
+
+    return res;
+
    }
 
    return origFillRect.call(this,x,y,w,h);
@@ -11072,6 +11154,28 @@ onlineUi();
      return;
 
     }
+
+    const res=origStrokeRect.call(this,x,y,w,h);
+
+    const hit=findDamagedWeaponForCurrentDraw(this,x+w*0.5,y+h*0.5);
+
+    if(hit){
+
+     const r=hit.dmgRatio;
+
+     const alpha=(0.45+r*0.55).toFixed(2);
+
+     this.save();
+
+     this.strokeStyle=`rgba(220, 18, 34, ${alpha})`;
+
+     origStrokeRect.call(this,x,y,w,h);
+
+     this.restore();
+
+    }
+
+    return res;
 
    }
 
@@ -11103,7 +11207,29 @@ onlineUi();
 
        if(!frameEyes.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
 
+        const eyeIdx=frameEyes.length;
+
         frameEyes.push({x:sx,y:sy,matrix:snapM});
+
+        const bObj=typeof battle!=='undefined'?battle:null;
+
+        if(eyeIdx===0){
+
+         currentDrawingFighter=bObj?.a||livePlayerFighter;
+
+         currentDrawingFighterMatrix=snapM;
+
+         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
+
+        }else if(eyeIdx===1){
+
+         currentDrawingFighter=bObj?.b||liveEnemyFighter;
+
+         currentDrawingFighterMatrix=snapM;
+
+         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
+
+        }
 
        }
 
@@ -12987,6 +13113,28 @@ onlineUi();
 
     -------------------------------------------------------------------------- */
 
+ function triggerNativeBattleStartFromStages(){
+
+  const stagesEl=getEl('stages');
+
+  if(!stagesEl)return;
+
+  const btns=Array.from(stagesEl.querySelectorAll('button, [role="button"], .btn, [onclick]'))
+
+   .filter(b=>!b.closest('#stageGrid')&&!b.classList.contains('sa-back-btn'));
+
+  const startBtn=btns.find(b=>/開始|スタート|決定|バトル|戦う|start|play|fight|go/i.test((b.id||'')+(b.className||'')+(b.textContent||'')));
+
+  if(startBtn){
+
+   fireNativeElement(startBtn);
+
+  }
+
+ }
+
+
+
  function launchAsyncRankedBattle(opp){
 
   syncSelectedBuildSlotToSave(selectedBuildSlot);
@@ -12996,8 +13144,6 @@ onlineUi();
   const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(i=>({...i}));
 
 
-
-  // ステージボタンが未生成の場合に備え、ネイティブのモード選択を一度裏で通してstageGridを生成させる
 
   if(!getEl('stageGrid')?.children?.length&&nativeRegistry.cpuModeBtn){
 
@@ -13069,8 +13215,6 @@ onlineUi();
 
 
 
-  // 元のゲームエンジンがローカルCPUバトルループを確実に実行するよう CPU モードに設定
-
   if(typeof gameMode!=='undefined'&&gameMode==='online'){
 
    gameMode='cpu';
@@ -13089,17 +13233,37 @@ onlineUi();
 
 
 
-  // 1) まず元のゲームのステージ選択ボタンをクリックして正規のバトル初期化を発火
-
   if(pickedStage.btn){
 
    fireNativeElement(pickedStage.btn);
 
+   if(!getEl('battle')?.classList.contains('on')){
+
+    triggerNativeBattleStartFromStages();
+
+   }
+
+  }else if(nativeRegistry.cpuModeBtn){
+
+   fireNativeElement(nativeRegistry.cpuModeBtn);
+
+   const retryStage=pickRandomStageFromGrid();
+
+   if(retryStage.btn){
+
+    fireNativeElement(retryStage.btn);
+
+    if(!getEl('battle')?.classList.contains('on')){
+
+     triggerNativeBattleStartFromStages();
+
+    }
+
+   }
+
   }
 
 
-
-  // 2) 万一ステージボタンクリックだけではバトル画面へ遷移しなかった場合の多段フォールバック
 
   if(!getEl('battle')?.classList.contains('on')){
 
@@ -13121,7 +13285,13 @@ onlineUi();
 
     typeof initBattle==='function'?initBattle:null,
 
-    typeof launchBattle==='function'?launchBattle:null
+    typeof launchBattle==='function'?launchBattle:null,
+
+    typeof startMatch==='function'?startMatch:null,
+
+    typeof startGame==='function'?startGame:null,
+
+    typeof setupBattle==='function'?setupBattle:null
 
    ].filter(Boolean);
 
