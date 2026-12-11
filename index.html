@@ -2626,6 +2626,7 @@ onlineUi();
  let pendingCustomMatch=null;
  let activeAsyncMatch=null;
  let lastMatchRateResult=null;
+ let lastMatchedOpponentUid='';
  let isDrawingOverlay=false;
 
  // 武器の初期耐久値記録・赤化・ポロポロ脱落パーツ管理
@@ -5511,10 +5512,16 @@ onlineUi();
    f.__saActiveShoes=activeShoes;
 
    if(activeShoes>0&&fHp>0&&typeof f.x==='number'&&typeof f.vx==='number'){
-    const speedBoost=activeShoes>=2?0.62:0.38;
+    const speedBoost=activeShoes>=2?0.68:0.42;
     if(Math.abs(f.vx)>6){
      f.x+=f.vx*speedBoost*dt;
      f.x=Math.max(64,Math.min(896,f.x));
+    }
+    if(typeof f.vy==='number'&&f.vy<-260&&!f.__saShoeJumpBoosted){
+     f.__saShoeJumpBoosted=true;
+     f.vy*=activeShoes>=2?1.12:1.07;
+    }else if(typeof f.vy==='number'&&f.vy>=-40){
+     f.__saShoeJumpBoosted=false;
     }
    }
   }
@@ -6321,19 +6328,21 @@ onlineUi();
 
      if(dmgRatio>0.02||isFlashing){
       const effRatio=isFlashing?Math.max(dmgRatio,0.68):dmgRatio;
-      const gb=Math.round(180*(1-effRatio));
-      const fillAlpha=(0.30+effRatio*0.68).toFixed(2);
-      const strokeAlpha=(0.55+effRatio*0.45).toFixed(2);
-      if(effRatio>=0.50){
-       ctx.shadowColor='rgba(255, 24, 48, 0.90)';
-       ctx.shadowBlur=9;
+      const isCritical=(effRatio>=0.75);
+      const pulse=isCritical?(0.78+0.22*Math.sin(now*0.028)):1;
+      const gb=Math.round(170*(1-effRatio));
+      const fillAlpha=((0.34+effRatio*0.64)*pulse).toFixed(2);
+      const strokeAlpha=(0.58+effRatio*0.42).toFixed(2);
+      if(effRatio>=0.45){
+       ctx.shadowColor=isCritical?'rgba(255, 16, 36, 0.98)':'rgba(255, 28, 48, 0.85)';
+       ctx.shadowBlur=isCritical?13:9;
       }
       drawSingleWeaponVector(
        ctx,
        drawItemSpec,
        {
         fill:`rgba(255, ${gb}, ${gb}, ${fillAlpha})`,
-        stroke:`rgba(225, ${Math.round(28*(1-effRatio))}, ${Math.round(28*(1-effRatio))}, ${strokeAlpha})`
+        stroke:`rgba(225, ${Math.round(24*(1-effRatio))}, ${Math.round(24*(1-effRatio))}, ${strokeAlpha})`
        }
       );
      }
@@ -7677,7 +7686,13 @@ onlineUi();
    // オンラインプレイヤーとCPUのマッチング比率を 70 : 30 に設定
    let opp=null;
    if(humans.length>0&&(Math.random()<0.70||cpus.length===0)){
-    opp=humans[Math.floor(Math.random()*humans.length)];
+    let humanCandidates=humans;
+    if(humans.length>1&&lastMatchedOpponentUid){
+     const filtered=humans.filter(h=>(h.deviceUid||h.uid)!==lastMatchedOpponentUid);
+     if(filtered.length)humanCandidates=filtered;
+    }
+    opp=humanCandidates[Math.floor(Math.random()*humanCandidates.length)];
+    lastMatchedOpponentUid=String(opp?.deviceUid||opp?.uid||'');
    }else{
     opp=cpus[Math.floor(Math.random()*cpus.length)]||buildNormalizedArchetype(CPU_ARCHETYPES[0],false);
    }
