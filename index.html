@@ -2908,8 +2908,8 @@ onlineUi();
     box.style.width='38px';
     box.style.height='38px';
     box.style.borderRadius='9px';
-    box.style.background='linear-gradient(180deg,#d8f1ff 0%,#a9dcff 100%)';
-    box.style.border='1.5px solid #334155';
+    box.style.background='linear-gradient(180deg,#f8fafc 0%,#e2e8f0 100%)';
+    box.style.border='1.5px solid #475569';
     box.style.boxSizing='border-box';
    }
   };
@@ -6808,12 +6808,14 @@ onlineUi();
   if(proto.__saBattleCanvasHooked)return;
   proto.__saBattleCanvasHooked=true;
 
+  let frameBodies=[];
   let frameEyes=[];
   let frameMicrotaskQueued=false;
 
   let currentDrawingFighter=null;
   let currentDrawingFighterMatrix=null;
 
+  let equipBodyMatrix=null;
   let equipEyeMatrix=null;
   let lastEquipBodyMatrix=null;
   let equipMicrotaskQueued=false;
@@ -6834,7 +6836,7 @@ onlineUi();
   function isNativeCustomWeaponDrawCall(ctx,bodyMat,itemList){
    if(!bodyMat||!Array.isArray(itemList)||!itemList.length)return false;
    const m=ctx.getTransform();
-   if(Math.hypot(m.e-bodyMat.e,m.f-bodyMat.f)<18)return false;
+   if(Math.hypot(m.e-bodyMat.e,m.f-bodyMat.f)<16)return false;
 
    const cache=new Map();
    for(const it of itemList){
@@ -6855,7 +6857,8 @@ onlineUi();
     const ly=Number(local.y)||0;
     const wsx=bodyMat.a*lx+bodyMat.c*ly+bodyMat.e;
     const wsy=bodyMat.b*lx+bodyMat.d*ly+bodyMat.f;
-    if(Math.hypot(m.e-wsx,m.f-wsy)<11){
+    // 武器の装着原点と一致する描画のみ抑制し、発射された弾丸はそのまま描画させる
+    if(Math.hypot(m.e-wsx,m.f-wsy)<9.5){
      return true;
     }
    }
@@ -6868,72 +6871,75 @@ onlineUi();
     const rm=currentDrawingFighterMatrix||f?.__saRenderMatrix;
     if(f&&rm&&isNativeCustomWeaponDrawCall(ctx,rm,f.items))return true;
    }else if(isEquipCanvasActive(ctx.canvas)){
-    const rm=equipEyeMatrix||lastEquipBodyMatrix;
+    const rm=equipBodyMatrix||equipEyeMatrix||lastEquipBodyMatrix;
     const arr=getActiveBuildArrayForEquip();
     if(rm&&arr&&isNativeCustomWeaponDrawCall(ctx,rm,arr))return true;
    }
    return false;
   }
 
-  function isEquipCanvasActive(canvas){
-   return !isDrawingOverlay&&canvas&&!!canvas.closest('#equip')&&!!getEl('equip')?.classList.contains('on');
-  }
-
   function isWeaponDurabilityGaugeRect(ctx,x,y,w,h){
-   if(h>=2&&h<=6&&w>=10&&w<=46){
-    const m=ctx.getTransform();
-    const sy=m.d*y+m.f;
-    if(sy>65){
-     return true;
+   if(!(w>4&&w<=68&&h>0.5&&h<=8&&w>h*1.8))return false;
+   const m=ctx.getTransform();
+   const spx=m.a*(x+w*0.5)+m.c*(y+h*0.5)+m.e;
+   const spy=m.b*(x+w*0.5)+m.d*(y+h*0.5)+m.f;
+   if(spy<42)return false;
+   const cam=getEffectiveWorldTransform(ctx.canvas);
+   const bObj=typeof battle!=='undefined'?battle:null;
+   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
+   for(const f of fighters){
+    if(!f||!Array.isArray(f.items))continue;
+    for(const it of f.items){
+     if(!it)continue;
+     const pos=weaponLastWorldPos.get(it);
+     if(!pos)continue;
+     const wsx=cam.a*pos.wx+cam.e;
+     const wsy=cam.d*pos.wy+cam.f;
+     if(Math.hypot(spx-wsx,spy-wsy)<72)return true;
     }
    }
    return false;
   }
 
-  function findDamagedWeaponForCurrentDraw(ctx,localSampleX=0,localSampleY=0){
-   const f=currentDrawingFighter;
-   const rm=currentDrawingFighterMatrix;
-   if(!f||!rm||!Array.isArray(f.items)||Number(f.hp)<=0)return null;
-
+  function findDamagedWeaponForCurrentDraw(ctx,localCx,localCy){
+   const bObj=typeof battle!=='undefined'?battle:null;
+   const fighters=[bObj?.a,bObj?.b,...capturedFighters].filter((f,idx,arr)=>f&&arr.indexOf(f)===idx);
+   if(!fighters.length)return null;
    const m=ctx.getTransform();
-   const sx=m.a*localSampleX+m.c*localSampleY+m.e;
-   const sy=m.b*localSampleX+m.d*localSampleY+m.f;
+   const spx=m.a*localCx+m.c*localCy+m.e;
+   const spy=m.b*localCx+m.d*localCy+m.f;
+   const cam=getEffectiveWorldTransform(ctx.canvas);
+   let best=null;
+   let bestDist=36;
 
-   const distFromBodyCenter=Math.hypot(sx-rm.e,sy-rm.f);
-   if(distFromBodyCenter<24)return null;
-
-   const now=performance.now();
-   const cache=new Map();
-   let bestMatch=null;
-   let bestDist=62;
-
-   for(const it of f.items){
-    if(!it||!it.type||Number(it.hp)<=0)continue;
-    const initHp=Math.max(1,getWeaponInitialHp(it));
-    const curHp=Math.max(0,Number(it.hp)??initHp);
-    const dmgRatio=Math.max(0,Math.min(1,1-(curHp/initHp)));
-    const isFlashing=(weaponFlashUntil.get(it)||0)>now;
-    if(dmgRatio<=0.01&&!isFlashing)continue;
-
-    let local=null;
-    if(typeof itemPos==='function'){
-     try{local=itemPos(it,f.items,cache);}catch(_){}
-    }
-    if(!local||!Number.isFinite(local.x)||!Number.isFinite(local.y)){
-     local=computeItemWorldPos(it,f.items,cache);
-    }
-    const wsx=rm.a*(Number(local.x)||0)+rm.c*(Number(local.y)||0)+rm.e;
-    const wsy=rm.b*(Number(local.x)||0)+rm.d*(Number(local.y)||0)+rm.f;
-    const d=Math.hypot(sx-wsx,sy-wsy);
-    if(d<bestDist){
-     bestDist=d;
-     bestMatch={dmgRatio:isFlashing?Math.max(dmgRatio,0.68):dmgRatio};
+   for(const f of fighters){
+    if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
+    for(const it of f.items){
+     if(!it||!it.type||Number(it.hp)<=0)continue;
+     const isShoe=String(it.type||'').toLowerCase().includes('shoe');
+     const isGun=isGunLikeWeapon(it.type);
+     if(isShoe||isGun)continue;
+     const initHp=getWeaponInitialHp(it);
+     const curHp=Number(it.hp);
+     if(!(curHp<initHp-0.1))continue;
+     const pos=weaponLastWorldPos.get(it);
+     if(!pos)continue;
+     const wsx=cam.a*pos.wx+cam.e;
+     const wsy=cam.d*pos.wy+cam.f;
+     const d=Math.hypot(spx-wsx,spy-wsy);
+     if(d<bestDist){
+      bestDist=d;
+      best={
+       item:it,
+       dmgRatio:Math.max(0,Math.min(1,1-curHp/Math.max(1,initHp)))
+      };
+     }
     }
    }
-   return bestMatch;
+   return best;
   }
 
-  function drawPlayerRedArrowIndicator(ctx,x,y,label){
+  function drawPlayerRedArrowIndicator(ctx,x,y,label,screenBodyScale=0.52){
    const text=String(label||'あなた').trim();
    const bob=Math.sin(performance.now()*0.008)*3.5;
    ctx.save();
@@ -6941,8 +6947,9 @@ onlineUi();
    const cw=ctx.canvas.width||960;
    const ch=ctx.canvas.height||440;
    const px=Math.max(48,Math.min(cw-48,x));
-   // 頭の飾り（月・星など）に被らないよう少し高めに配置し、画面上端でも顔に重なりにくくする
-   const tipY=Math.max(38,Math.min(ch-24,y-58+bob));
+   // 頭の飾り（月・星など）に重ならないようスケールに応じた高さを確保する
+   const headOffset=Math.max(54,Math.round(92*screenBodyScale));
+   const tipY=Math.max(38,Math.min(ch-24,y-headOffset+bob));
 
    ctx.save();
    ctx.shadowColor='rgba(0,0,0,0.6)';
@@ -6982,7 +6989,7 @@ onlineUi();
    ctx.restore();
   }
 
-  function drawEnemyBadge(ctx,x,y,label){
+  function drawEnemyBadge(ctx,x,y,label,screenBodyScale=0.52){
    const text=String(label||'').trim();
    if(!text)return;
    ctx.save();
@@ -6990,7 +6997,8 @@ onlineUi();
    const cw=ctx.canvas.width||960;
    const ch=ctx.canvas.height||440;
    const px=Math.max(55,Math.min(cw-55,x));
-   const py=Math.max(24,Math.min(ch-16,y-58));
+   const headOffset=Math.max(56,Math.round(96*screenBodyScale));
+   const py=Math.max(22,Math.min(ch-16,y-headOffset));
 
    ctx.font='bold 12px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
    const tw=ctx.measureText(text).width;
@@ -7017,7 +7025,8 @@ onlineUi();
    equipMicrotaskQueued=true;
    queueMicrotask(()=>{
     equipMicrotaskQueued=false;
-    const mat=equipEyeMatrix;
+    const mat=equipBodyMatrix||equipEyeMatrix||lastEquipBodyMatrix;
+    equipBodyMatrix=null;
     equipEyeMatrix=null;
     if(!mat||!getEl('equip')?.classList.contains('on'))return;
     const c=canvasRef.getContext('2d');
@@ -7036,7 +7045,9 @@ onlineUi();
    frameMicrotaskQueued=true;
    queueMicrotask(()=>{
     frameMicrotaskQueued=false;
+    const bodyEntries=frameBodies.slice();
     const eyeEntries=frameEyes.slice();
+    frameBodies=[];
     frameEyes=[];
     currentDrawingFighter=null;
     currentDrawingFighterMatrix=null;
@@ -7060,6 +7071,12 @@ onlineUi();
      const pF=bObj?.a||livePlayerFighter;
      const eF=bObj?.b||liveEnemyFighter;
 
+     if(bodyEntries.length>=1){
+      if(pF)pF.__saRenderMatrix=bodyEntries[0].matrix;
+     }
+     if(bodyEntries.length>=2){
+      if(eF)eF.__saRenderMatrix=bodyEntries[1].matrix;
+     }
      if(eyeEntries.length>=1){
       if(pF)pF.__saRenderMatrix=eyeEntries[0].matrix;
      }
@@ -7072,6 +7089,8 @@ onlineUi();
 
      let playerScreenPt=null;
      let enemyScreenPt=null;
+     let playerScreenScale=m.a*(Number(pF?.scale)||0.52);
+     let enemyScreenScale=m.a*(Number(eF?.scale)||0.52);
 
      if(pF&&typeof pF.x==='number'&&typeof pF.y==='number'){
       playerScreenPt={x:m.a*pF.x+m.e,y:m.d*pF.y+m.f};
@@ -7082,9 +7101,17 @@ onlineUi();
 
      if(eyeEntries.length>=1){
       playerScreenPt={x:eyeEntries[0].x,y:eyeEntries[0].y};
+      playerScreenScale=Math.hypot(eyeEntries[0].matrix.a,eyeEntries[0].matrix.b);
+     }else if(bodyEntries.length>=1){
+      playerScreenPt={x:bodyEntries[0].x,y:bodyEntries[0].y};
+      playerScreenScale=Math.hypot(bodyEntries[0].matrix.a,bodyEntries[0].matrix.b);
      }
      if(eyeEntries.length>=2){
       enemyScreenPt={x:eyeEntries[1].x,y:eyeEntries[1].y};
+      enemyScreenScale=Math.hypot(eyeEntries[1].matrix.a,eyeEntries[1].matrix.b);
+     }else if(bodyEntries.length>=2){
+      enemyScreenPt={x:bodyEntries[1].x,y:bodyEntries[1].y};
+      enemyScreenScale=Math.hypot(bodyEntries[1].matrix.a,bodyEntries[1].matrix.b);
      }
 
      stepWeaponsDamageAndDetachPhysics(dt,canvasRef);
@@ -7102,10 +7129,10 @@ onlineUi();
       const oppName=currentOpponentProfile?.name||pickRandomSleepName();
 
       if(playerScreenPt){
-       drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel);
+       drawPlayerRedArrowIndicator(c,playerScreenPt.x,playerScreenPt.y,myLabel,playerScreenScale);
       }
       if(enemyScreenPt){
-       drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName);
+       drawEnemyBadge(c,enemyScreenPt.x,enemyScreenPt.y,oppName,enemyScreenScale);
       }
 
       drawBattleOutcomeFxOverlay(c,dt);
@@ -7118,6 +7145,47 @@ onlineUi();
     }
    });
   }
+
+  // 体の輪郭描画開始（moveTo(-53, 34)）をフックし、武器描画の直前にキャラクター行列を確定させる
+  const origMoveTo=proto.moveTo;
+  proto.moveTo=function(x,y,...rest){
+   if(Math.abs(x-(-53))<1.8&&Math.abs(y-34)<1.8){
+    if(isBattleCanvasActive(this.canvas)){
+     scheduleEndOfFrameRender(this.canvas);
+     try{
+      const m=this.getTransform();
+      const sx=m.e,sy=m.f;
+      if(Number.isFinite(sx)&&Number.isFinite(sy)){
+       const snapM={a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f};
+       if(!frameBodies.some(pt=>Math.hypot(pt.x-sx,pt.y-sy)<24)){
+        const bodyIdx=frameBodies.length;
+        frameBodies.push({x:sx,y:sy,matrix:snapM});
+        const bObj=typeof battle!=='undefined'?battle:null;
+        if(bodyIdx===0){
+         currentDrawingFighter=bObj?.a||livePlayerFighter;
+         currentDrawingFighterMatrix=snapM;
+         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
+        }else if(bodyIdx===1){
+         currentDrawingFighter=bObj?.b||liveEnemyFighter;
+         currentDrawingFighterMatrix=snapM;
+         if(currentDrawingFighter)currentDrawingFighter.__saRenderMatrix=snapM;
+        }
+       }
+      }
+     }catch(_){}
+    }else if(isEquipCanvasActive(this.canvas)){
+     try{
+      const m=this.getTransform();
+      if(Number.isFinite(m.e)&&Number.isFinite(m.f)){
+       equipBodyMatrix={a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f};
+       lastEquipBodyMatrix=equipBodyMatrix;
+       scheduleEquipCanvasOverlay(this.canvas);
+      }
+     }catch(_){}
+    }
+   }
+   return origMoveTo.call(this,x,y,...rest);
+  };
 
   const origFill=proto.fill;
   proto.fill=function(...args){
