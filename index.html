@@ -2569,7 +2569,7 @@ onlineUi();
 
 
 
-   SLEEP ARENA × クリーンUI統一 × 段階マッチング演出 × 武器赤化＆カメラ連動転がり × 公平バトル
+   SLEEP ARENA × クリーンUI統一 × 段階マッチング演出 × 武器赤化＆地面貫通落下 × 公平バトル
 
 
 
@@ -2581,11 +2581,11 @@ onlineUi();
 
 
 
- if(window.__saFullPatchV44Applied)return;
+ if(window.__saFullPatchV45Applied)return;
 
 
 
- window.__saFullPatchV44Applied=true;
+ window.__saFullPatchV45Applied=true;
 
 
 
@@ -2837,7 +2837,7 @@ onlineUi();
 
 
 
- // 武器の初期耐久値記録・赤化・カメラ連動ワールド落下転がり管理
+ // 武器の初期耐久値記録・赤化・地面貫通落下管理
 
 
 
@@ -3185,7 +3185,7 @@ onlineUi();
 
 
 
-    1. 新装備「シューズ」定義＆選択・設置完全対応＆新しい図形描画
+    1. 新装備「シューズ」定義＆選択・設置完全対応（剣に戻らない・リセット完全同期）
 
 
 
@@ -3201,51 +3201,215 @@ onlineUi();
 
 
 
- let suppressEquipReset=false;
-
-
-
  let equipHoverPointer=null;
 
 
 
+ let latestCapturedBuilds=null;
+
+
+
+ let captureShoesPushActive=false;
 
 
 
 
- function isGunLikeWeapon(type){
 
 
 
-  const t=String(type||'').toLowerCase();
+ // localStorage.setItem を監視して常に最新のビルド配列を把握する
 
 
 
-  if(/gun|blaster|cannon|bow|rifle|shotgun|sniper|laser|staff|wand|launcher|turret|arrow|bullet|銃|砲|弓/.test(t))return true;
+ (function hookLocalStorageSync(){
 
 
 
-  const d=(typeof defs==='object'&&defs)?defs[type]:null;
+  try{
 
 
 
-  if(d&&typeof d==='object'){
+   const origSetItem=Storage.prototype.setItem;
 
 
 
-   if(d.bullet||d.proj||d.projectile||d.shoot||d.range>120||d.reload)return true;
+   if(origSetItem.__saHooked)return;
 
 
 
-  }
+   Storage.prototype.setItem=function(k,v){
 
 
 
-  return false;
+    const res=origSetItem.apply(this,arguments);
 
 
 
- }
+    try{
+
+
+
+     if(typeof v==='string'&&v[0]==='{'&&k!=='sa_arena_rank_profile_v1'&&k!=='sa_arena_async_ghosts_v1'&&k!=='sa_arena_cloud_players_cache_v1'){
+
+
+
+      const parsed=JSON.parse(v);
+
+
+
+      if(parsed&&Array.isArray(parsed.builds)){
+
+
+
+       latestCapturedBuilds=parsed.builds.map(b=>Array.isArray(b)?b:[]);
+
+
+
+      }else if(parsed&&Array.isArray(parsed.items)){
+
+
+
+       latestCapturedBuilds=[parsed.items,[],[]];
+
+
+
+      }
+
+
+
+     }
+
+
+
+    }catch(_){}
+
+
+
+    return res;
+
+
+
+   };
+
+
+
+   Storage.prototype.setItem.__saHooked=true;
+
+
+
+  }catch(_){}
+
+
+
+ })();
+
+
+
+
+
+
+
+ // Array.prototype.push をフックし、シューズ配置時のみ追加されたパーツオブジェクトの type を確実に 'shoes' にする
+
+
+
+ (function hookArrayPushForShoes(){
+
+
+
+  const origPush=Array.prototype.push;
+
+
+
+  if(origPush.__saShoesPushHooked)return;
+
+
+
+  Array.prototype.push=function(...args){
+
+
+
+   if(captureShoesPushActive&&window.__saForcedEquipType==='shoes'){
+
+
+
+    for(const item of args){
+
+
+
+     if(item&&typeof item==='object'&&!Array.isArray(item)&&typeof item.x==='number'&&typeof item.y==='number'&&('type' in item||'parent' in item)){
+
+
+
+      item.type='shoes';
+
+
+
+      item.hp=SHOES_MAX_HP;
+
+
+
+      item.maxHp=SHOES_MAX_HP;
+
+
+
+      latestCapturedBuilds=latestCapturedBuilds||[[],[],[]];
+
+
+
+      const slot=detectCurrentEquipSlot();
+
+
+
+      if(Array.isArray(latestCapturedBuilds[slot])&&!latestCapturedBuilds[slot].includes(item)){
+
+
+
+       // push後の配列自体を記憶する
+
+
+
+       queueMicrotask(()=>{
+
+
+
+        if(Array.isArray(this))latestCapturedBuilds[slot]=this;
+
+
+
+       });
+
+
+
+      }
+
+
+
+     }
+
+
+
+    }
+
+
+
+   }
+
+
+
+   return origPush.apply(this,args);
+
+
+
+  };
+
+
+
+  Array.prototype.push.__saShoesPushHooked=true;
+
+
+
+ })();
 
 
 
@@ -3417,7 +3581,59 @@ onlineUi();
 
 
 
- function getActiveBuildArrayForEquip(){
+ function detectCurrentEquipSlot(){
+
+
+
+  const equipEl=getEl('equip');
+
+
+
+  if(equipEl){
+
+
+
+   const tabBtns=Array.from(equipEl.querySelectorAll('button, [data-build], [data-slot]'))
+
+
+
+    .filter(el=>/build\s*[123]|ビルド\s*[123]|^[123]$/i.test((el.textContent||'').trim()));
+
+
+
+   for(let i=0;i<tabBtns.length;i++){
+
+
+
+    const b=tabBtns[i];
+
+
+
+    if(b.classList.contains('on')||b.classList.contains('active')||b.classList.contains('selected')){
+
+
+
+     const m=(b.textContent||'').match(/[123]/);
+
+
+
+     if(m)return Math.max(0,Math.min(2,Number(m[0])-1));
+
+
+
+     return Math.max(0,Math.min(2,i));
+
+
+
+    }
+
+
+
+   }
+
+
+
+  }
 
 
 
@@ -3425,15 +3641,111 @@ onlineUi();
 
 
 
-   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+   if(typeof buildIndex==='number'&&buildIndex>=0&&buildIndex<=2)return buildIndex;
 
 
 
-    const idx=(typeof buildIndex==='number'&&builds[buildIndex])?buildIndex:0;
+  }catch(_){}
 
 
 
-    if(Array.isArray(builds[idx]))return builds[idx];
+  return Math.max(0,Math.min(2,selectedBuildSlot));
+
+
+
+ }
+
+
+
+
+
+
+
+ function getActiveBuildArrayForEquip(){
+
+
+
+  const slot=detectCurrentEquipSlot();
+
+
+
+  try{
+
+
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)&&Array.isArray(builds[slot])){
+
+
+
+    return builds[slot];
+
+
+
+   }
+
+
+
+  }catch(_){}
+
+
+
+  if(Array.isArray(latestCapturedBuilds)&&Array.isArray(latestCapturedBuilds[slot])){
+
+
+
+   return latestCapturedBuilds[slot];
+
+
+
+  }
+
+
+
+  const data=readPlayerSaveData();
+
+
+
+  return data.builds[slot]||[];
+
+
+
+ }
+
+
+
+
+
+
+
+ function clearEquipCacheOnReset(){
+
+
+
+  const slot=detectCurrentEquipSlot();
+
+
+
+  if(Array.isArray(latestCapturedBuilds)){
+
+
+
+   latestCapturedBuilds[slot]=[];
+
+
+
+  }
+
+
+
+  try{
+
+
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)&&Array.isArray(builds[slot])){
+
+
+
+    builds[slot].length=0;
 
 
 
@@ -3449,7 +3761,47 @@ onlineUi();
 
 
 
-  return data.builds[data.buildIndex||0]||null;
+  if(data.storageKey&&data.storageObj){
+
+
+
+   try{
+
+
+
+    if(Array.isArray(data.storageObj.builds)){
+
+
+
+     data.storageObj.builds[slot]=[];
+
+
+
+    }
+
+
+
+    if(Array.isArray(data.storageObj.items)){
+
+
+
+     data.storageObj.items=[];
+
+
+
+    }
+
+
+
+    localStorage.setItem(data.storageKey,JSON.stringify(data.storageObj));
+
+
+
+   }catch(_){}
+
+
+
+  }
 
 
 
@@ -3461,31 +3813,59 @@ onlineUi();
 
 
 
- function convertNewItemsToShoesInActiveBuild(beforeSnapshot){
+ function setNativeSelectedWeaponVars(typeName){
 
 
 
-  if(window.__saForcedEquipType!=='shoes')return false;
+  try{if(typeof curType!=='undefined')curType=typeName;}catch(_){}
 
 
 
-  const arr=getActiveBuildArrayForEquip();
+  try{if(typeof selType!=='undefined')selType=typeName;}catch(_){}
 
 
 
-  if(!arr||!arr.length)return false;
+  try{if(typeof selectedType!=='undefined')selectedType=typeName;}catch(_){}
 
 
 
-  let converted=false;
+  try{if(typeof partType!=='undefined')partType=typeName;}catch(_){}
 
 
 
-  const prevIds=beforeSnapshot?.ids||new Set();
+  try{if(typeof itemType!=='undefined')itemType=typeName;}catch(_){}
 
 
 
-  const prevLen=beforeSnapshot?.len??-1;
+  try{if(typeof equipType!=='undefined')equipType=typeName;}catch(_){}
+
+
+
+  try{if(typeof curPart!=='undefined')curPart=typeName;}catch(_){}
+
+
+
+  try{if(typeof selPart!=='undefined')selPart=typeName;}catch(_){}
+
+
+
+  try{if(typeof curItem!=='undefined')curItem=typeName;}catch(_){}
+
+
+
+  try{if(typeof activeType!=='undefined')activeType=typeName;}catch(_){}
+
+
+
+  try{if(typeof tool!=='undefined'&&typeof tool==='string')tool=typeName;}catch(_){}
+
+
+
+  try{if(typeof curTool!=='undefined')curTool=typeName;}catch(_){}
+
+
+
+ }
 
 
 
@@ -3493,39 +3873,35 @@ onlineUi();
 
 
 
-  for(let i=arr.length-1;i>=0;i--){
+ function updateEquipSelectionLabelText(equipEl,labelText){
 
 
 
-   const it=arr[i];
+  if(!equipEl)return;
 
 
 
-   if(!it)continue;
+  const candidates=Array.from(equipEl.querySelectorAll('div, span, p, b, strong, small'));
 
 
 
-   const isNew=!prevIds.has(it)&&(prevLen<0||i>=prevLen-1);
+  for(const el of candidates){
 
 
 
-   if(isNew&&it.type!=='shoes'){
+   if(el.children.length>0)continue;
 
 
 
-    it.type='shoes';
+   const txt=(el.textContent||'').trim();
 
 
 
-    it.hp=SHOES_MAX_HP;
+   if(/^選択中\s*[:：]/.test(txt)){
 
 
 
-    it.maxHp=SHOES_MAX_HP;
-
-
-
-    converted=true;
+    el.textContent=`選択中: ${labelText}`;
 
 
 
@@ -3534,190 +3910,6 @@ onlineUi();
 
 
   }
-
-
-
-  if(!converted&&prevLen>=0&&arr.length>prevLen){
-
-
-
-   const last=arr[arr.length-1];
-
-
-
-   if(last&&last.type!=='shoes'){
-
-
-
-    last.type='shoes';
-
-
-
-    last.hp=SHOES_MAX_HP;
-
-
-
-    last.maxHp=SHOES_MAX_HP;
-
-
-
-    converted=true;
-
-
-
-   }
-
-
-
-  }
-
-
-
-  if(converted){
-
-
-
-   if(typeof save==='function'){try{save();}catch(_){}}
-
-
-
-   if(typeof renderEquip==='function'){try{renderEquip();}catch(_){}}
-
-
-
-  }
-
-
-
-  return converted;
-
-
-
- }
-
-
-
-
-
-
-
- function setNativeSelectedWeaponToShoes(){
-
-
-
-  registerShoesWeaponDef();
-
-
-
-  window.__saForcedEquipType='shoes';
-
-
-
-  try{if(typeof curType!=='undefined')curType='shoes';}catch(_){}
-
-
-
-  try{if(typeof selType!=='undefined')selType='shoes';}catch(_){}
-
-
-
-  try{if(typeof selectedType!=='undefined')selectedType='shoes';}catch(_){}
-
-
-
-  try{if(typeof partType!=='undefined')partType='shoes';}catch(_){}
-
-
-
-  try{if(typeof itemType!=='undefined')itemType='shoes';}catch(_){}
-
-
-
-  try{if(typeof equipType!=='undefined')equipType='shoes';}catch(_){}
-
-
-
-  try{if(typeof curPart!=='undefined')curPart='shoes';}catch(_){}
-
-
-
-  try{if(typeof selPart!=='undefined')selPart='shoes';}catch(_){}
-
-
-
-  try{if(typeof curItem!=='undefined')curItem='shoes';}catch(_){}
-
-
-
-  try{if(typeof activeType!=='undefined')activeType='shoes';}catch(_){}
-
-
-
-  try{if(typeof tool!=='undefined'&&typeof tool==='string')tool='shoes';}catch(_){}
-
-
-
-  try{if(typeof curTool!=='undefined')curTool='shoes';}catch(_){}
-
-
-
- }
-
-
-
-
-
-
-
- function setNativeSelectedWeaponToSwordTemporarily(){
-
-
-
-  try{if(typeof curType!=='undefined')curType='sword';}catch(_){}
-
-
-
-  try{if(typeof selType!=='undefined')selType='sword';}catch(_){}
-
-
-
-  try{if(typeof selectedType!=='undefined')selectedType='sword';}catch(_){}
-
-
-
-  try{if(typeof partType!=='undefined')partType='sword';}catch(_){}
-
-
-
-  try{if(typeof itemType!=='undefined')itemType='sword';}catch(_){}
-
-
-
-  try{if(typeof equipType!=='undefined')equipType='sword';}catch(_){}
-
-
-
-  try{if(typeof curPart!=='undefined')curPart='sword';}catch(_){}
-
-
-
-  try{if(typeof selPart!=='undefined')selPart='sword';}catch(_){}
-
-
-
-  try{if(typeof curItem!=='undefined')curItem='sword';}catch(_){}
-
-
-
-  try{if(typeof activeType!=='undefined')activeType='sword';}catch(_){}
-
-
-
-  try{if(typeof tool!=='undefined'&&typeof tool==='string')tool='sword';}catch(_){}
-
-
-
-  try{if(typeof curTool!=='undefined')curTool='sword';}catch(_){}
 
 
 
@@ -3761,7 +3953,15 @@ onlineUi();
 
 
 
-     if(b!==shoeBtn)b.classList.remove('on','active','selected');
+     if(b!==shoeBtn){
+
+
+
+      b.classList.remove('on','active','selected');
+
+
+
+     }
 
 
 
@@ -3774,6 +3974,10 @@ onlineUi();
 
 
    shoeBtn.classList.add('on','active','selected');
+
+
+
+   updateEquipSelectionLabelText(equipEl,'シューズ');
 
 
 
@@ -4057,10 +4261,6 @@ onlineUi();
 
 
 
-    if(suppressEquipReset)return;
-
-
-
     const clickedBtn=e.target?.closest('button, [data-type], [data-part], [data-item]');
 
 
@@ -4085,7 +4285,19 @@ onlineUi();
 
 
 
-    if(/sword|blade|hammer|shield|gun|weight|connector|spear|delete|remove|erase|clear|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍|オモリ|接続|削除|消去|全消/.test(sig)){
+    if(/リセット|全消|クリア|reset|clear/.test(sig)){
+
+
+
+     clearEquipCacheOnReset();
+
+
+
+    }
+
+
+
+    if(/sword|blade|hammer|shield|gun|weight|connector|spear|delete|remove|erase|clear|reset|剣|ブレード|ハンマー|盾|銃|重り|ジョイント|槍|オモリ|接続|削除|消去|全消|リセット/.test(sig)){
 
 
 
@@ -4106,106 +4318,6 @@ onlineUi();
 
 
    },true);
-
-
-
-
-
-
-
-   let pendingPlaceSnapshot=null;
-
-
-
-   const captureBeforePlace=()=>{
-
-
-
-    if(window.__saForcedEquipType!=='shoes')return;
-
-
-
-    const arr=getActiveBuildArrayForEquip();
-
-
-
-    pendingPlaceSnapshot=arr?{ids:new Set(arr),len:arr.length}:null;
-
-
-
-    // 元のゲームエンジンが未知のパーツ名だと設置処理をスキップする場合に備え、設置瞬間のみswordにして直後にshoesへ変換する
-
-
-
-    setNativeSelectedWeaponToSwordTemporarily();
-
-
-
-   };
-
-
-
-   const finalizeAfterPlace=()=>{
-
-
-
-    if(window.__saForcedEquipType!=='shoes')return;
-
-
-
-    const snap=pendingPlaceSnapshot;
-
-
-
-    convertNewItemsToShoesInActiveBuild(snap);
-
-
-
-    setNativeSelectedWeaponToShoes();
-
-
-
-    setTimeout(()=>{
-
-
-
-     convertNewItemsToShoesInActiveBuild(snap);
-
-
-
-     setNativeSelectedWeaponToShoes();
-
-
-
-     syncShoesButtonHighlight(equipEl);
-
-
-
-    },0);
-
-
-
-    setTimeout(()=>{
-
-
-
-     convertNewItemsToShoesInActiveBuild(snap);
-
-
-
-     setNativeSelectedWeaponToShoes();
-
-
-
-     syncShoesButtonHighlight(equipEl);
-
-
-
-    },24);
-
-
-
-   };
 
 
 
@@ -4289,99 +4401,91 @@ onlineUi();
 
 
 
-   equipEl.addEventListener('pointerdown',e=>{
+   // キャンバスへ設置する瞬間だけ push フックを有効化し、配置されたパーツを確実に shoes に変換する
 
 
 
-    if(e.target?.tagName==='CANVAS'&&window.__saForcedEquipType==='shoes'){
+   const beginCanvasShoePlace=e=>{
 
 
 
-     captureBeforePlace();
+    if(e.target?.tagName!=='CANVAS'||window.__saForcedEquipType!=='shoes')return;
 
 
 
-    }
+    registerShoesWeaponDef();
 
 
 
-   },true);
+    captureShoesPushActive=true;
 
 
 
+    setNativeSelectedWeaponVars('sword');
 
 
 
+   };
 
-   equipEl.addEventListener('mousedown',e=>{
 
 
+   const endCanvasShoePlace=e=>{
 
-    if(e.target?.tagName==='CANVAS'&&window.__saForcedEquipType==='shoes'&&!pendingPlaceSnapshot){
 
 
+    if(e.target?.tagName!=='CANVAS'||window.__saForcedEquipType!=='shoes')return;
 
-     captureBeforePlace();
 
 
+    setNativeSelectedWeaponVars('shoes');
 
-    }
 
 
+    syncShoesButtonHighlight(equipEl);
 
-   },true);
 
 
+    setTimeout(()=>{
 
 
 
+     captureShoesPushActive=false;
 
 
-   equipEl.addEventListener('pointerup',e=>{
 
+     setNativeSelectedWeaponVars('shoes');
 
 
-    if(e.target?.tagName==='CANVAS'&&window.__saForcedEquipType==='shoes'){
 
+     syncShoesButtonHighlight(equipEl);
 
 
-     finalizeAfterPlace();
 
+    },30);
 
 
-    }
 
+   };
 
 
-   },true);
 
 
 
 
 
+   equipEl.addEventListener('pointerdown',beginCanvasShoePlace,true);
 
 
-   equipEl.addEventListener('click',e=>{
 
+   equipEl.addEventListener('mousedown',beginCanvasShoePlace,true);
 
 
-    if(e.target?.tagName==='CANVAS'&&window.__saForcedEquipType==='shoes'){
 
+   equipEl.addEventListener('pointerup',endCanvasShoePlace,true);
 
 
-     finalizeAfterPlace();
 
-
-
-     pendingPlaceSnapshot=null;
-
-
-
-    }
-
-
-
-   },true);
+   equipEl.addEventListener('click',endCanvasShoePlace,true);
 
 
 
@@ -4513,35 +4617,11 @@ onlineUi();
 
 
 
-    const swordSample=equipEl.querySelector('[data-type="sword"], [data-part="sword"], [data-item="sword"]')||sampleBtn;
+    window.__saForcedEquipType='shoes';
 
 
 
-    if(swordSample&&swordSample!==btn){
-
-
-
-     suppressEquipReset=true;
-
-
-
-     try{swordSample.click();}catch(_){}
-
-
-
-     suppressEquipReset=false;
-
-
-
-    }
-
-
-
-
-
-
-
-    setNativeSelectedWeaponToShoes();
+    setNativeSelectedWeaponVars('shoes');
 
 
 
@@ -4566,6 +4646,10 @@ onlineUi();
 
 
     try{if(typeof renderEquip==='function')renderEquip();}catch(_){}
+
+
+
+    setTimeout(()=>syncShoesButtonHighlight(equipEl),0);
 
 
 
@@ -6597,7 +6681,7 @@ onlineUi();
 
 
 
-    3. クリーン＆統一スタイル定義（00:00〜00:17 参考準拠のダークグレー＋キャラシルエット背景）
+    3. クリーン＆統一スタイル定義
 
 
 
@@ -6642,10 +6726,6 @@ onlineUi();
 
 
 
-
-
-
-  /* 全画面共通：ダークチャコール背景＋うっすらキャラクター頭シルエットタイルパターン */
 
 
 
@@ -6738,10 +6818,6 @@ onlineUi();
 
 
 
-
-
-
-  /* タイトル画面（00:00 参考） */
 
 
 
@@ -7161,10 +7237,6 @@ onlineUi();
 
 
 
-  /* 右上共通「戻る」ボタン */
-
-
-
   .sa-back-btn{
 
 
@@ -7238,10 +7310,6 @@ onlineUi();
 
 
 
-
-
-
-  /* ホーム画面・オーバーレイ共通配置 */
 
 
 
@@ -7406,10 +7474,6 @@ onlineUi();
 
 
 
-
-
-
-  /* 3タイルメニュー（00:01 - 00:05 参考） */
 
 
 
@@ -7582,10 +7646,6 @@ onlineUi();
 
 
 
-
-
-
-  /* バトルハブ上部ステータス＆名前入力（00:03 - 00:05 参考） */
 
 
 
@@ -7769,10 +7829,6 @@ onlineUi();
 
 
 
-  /* ビルド選択カード3枚（00:03 - 00:05 参考） */
-
-
-
   .sa-build-row{
 
 
@@ -7902,10 +7958,6 @@ onlineUi();
 
 
 
-
-
-
-  /* マッチング画面（00:06 検索中 → 00:08 VS対決 参考） */
 
 
 
@@ -8177,10 +8229,6 @@ onlineUi();
 
 
 
-  /* 暗転フェードカーテン（00:07 参考） */
-
-
-
   .sa-fade-curtain{
 
 
@@ -8222,10 +8270,6 @@ onlineUi();
 
 
 
-
-
-
-  /* ランキング画面 */
 
 
 
@@ -8393,10 +8437,6 @@ onlineUi();
 
 
 
-  /* リザルト画面「次へ」ボタン */
-
-
-
   #result.on .result button:not(#saResultNextBtn),
 
 
@@ -8486,10 +8526,6 @@ onlineUi();
 
 
 
-
-
-
-  /* レート変動演出カード */
 
 
 
@@ -8737,10 +8773,6 @@ onlineUi();
 
 
 
-  /* レート確定後の選択モーダル */
-
-
-
   .sa-mini-modal-backdrop{
 
 
@@ -8949,10 +8981,6 @@ onlineUi();
 
 
 
-  /* サブ画面・バトル画面のクリーン統一（00:10 - 00:17 参考） */
-
-
-
   #modes .titlebar,#stages .titlebar,#equip .titlebar,#options .titlebar,#battle .titlebar,#replay .titlebar{
 
 
@@ -9078,10 +9106,6 @@ onlineUi();
 
 
   }
-
-
-
-  /* 00:12 参考：下部ダークティール帯のギブアップボタン */
 
 
 
@@ -9485,7 +9509,7 @@ onlineUi();
 
 
 
-    5. キャラクター ＋ 武器＆シューズパーツ描画（新しいシューズ図形）
+    5. キャラクター ＋ 武器＆シューズパーツ描画
 
 
 
@@ -9914,10 +9938,6 @@ onlineUi();
 
 
   if(t.includes('shoe')||t.includes('boot')||t.includes('シューズ')){
-
-
-
-   // 新しいシューズ図形（スピードウイング＋稲妻ライン付きスニーカー）
 
 
 
@@ -11081,7 +11101,7 @@ onlineUi();
 
 
 
-  let liveBuilds=(typeof builds!=='undefined'&&Array.isArray(builds))?builds:null;
+  let liveBuilds=(typeof builds!=='undefined'&&Array.isArray(builds))?builds:latestCapturedBuilds;
 
 
 
@@ -13201,7 +13221,7 @@ onlineUi();
 
 
 
-    8. オンラインHP100固定 ＋ 装備すり替わり防止ロック ＋ カメラ連動ワールド転がり ＋ 公平バトル
+    8. オンラインHP100固定 ＋ 装備すり替わり防止ロック ＋ 地面貫通落下 ＋ 公平バトル
 
 
 
@@ -13241,11 +13261,11 @@ onlineUi();
 
 
 
-   let rawMaxHp=Number(fighter.maxHp)||100;
+   let rawMaxHp=Number.isFinite(Number(fighter.maxHp))&&Number(fighter.maxHp)>0?Number(fighter.maxHp):100;
 
 
 
-   let rawHp=Number.isFinite(Number(fighter.hp))?Number(fighter.hp):100;
+   let rawHp=Number.isFinite(Number(fighter.hp))&&Number(fighter.hp)>0?Number(fighter.hp):100;
 
 
 
@@ -13285,7 +13305,7 @@ onlineUi();
 
 
 
-     if(Number.isFinite(num))rawMaxHp=num;
+     if(Number.isFinite(num)&&num>0)rawMaxHp=num;
 
 
 
@@ -13578,10 +13598,6 @@ onlineUi();
 
 
 
-
-
-
- // バトル開始直後に元のエンジンが自分や相手の装備を別のCPU装備へ上書きしてしまった場合に即座に復元する
 
 
 
@@ -13973,110 +13989,6 @@ onlineUi();
 
 
 
- // ステージの地面のワールドY座標を取得する（カメラの位置やズームが変わっても地面位置を正確に合わせる）
-
-
-
- function getStageGroundWorldY(){
-
-
-
-  const stageObj=(typeof stages==='object'&&stages&&!(stages instanceof Element))?stages:null;
-
-
-
-  if(stageObj){
-
-
-
-   const curKey=(typeof stageKey==='string'&&stageObj[stageKey])?stageKey:Object.keys(stageObj)[0];
-
-
-
-   const st=stageObj[curKey];
-
-
-
-   if(st&&typeof st==='object'){
-
-
-
-    let bestFloorY=null;
-
-
-
-    for(const val of Object.values(st)){
-
-
-
-     if(!Array.isArray(val))continue;
-
-
-
-     for(const item of val){
-
-
-
-      if(item&&typeof item==='object'&&typeof item.y==='number'&&typeof item.w==='number'){
-
-
-
-       const origY=Number.isFinite(item.__saOrigY)?item.__saOrigY:item.y;
-
-
-
-       if(origY>=300&&item.w>=450){
-
-
-
-        if(bestFloorY===null||origY<bestFloorY)bestFloorY=origY;
-
-
-
-       }
-
-
-
-      }
-
-
-
-     }
-
-
-
-    }
-
-
-
-    if(Number.isFinite(bestFloorY))return bestFloorY;
-
-
-
-   }
-
-
-
-  }
-
-
-
-  return 356;
-
-
-
- }
-
-
-
-
-
-
-
- // 武器のワールド座標およびスクリーン座標をカメラ行列と同期して計算する
-
-
-
  function computeExactWeaponTransformForFighter(f,it,cache,canvas){
 
 
@@ -14146,10 +14058,6 @@ onlineUi();
 
 
    const rawSpy=rm.b*lx+rm.d*ly+rm.f;
-
-
-
-   // スクリーン座標を現在のカメラ変換の逆行列でワールド座標へ戻す
 
 
 
@@ -14353,7 +14261,7 @@ onlineUi();
 
 
 
- // ワールド座標空間で武器をポロッと落下させ、カメラの動きに完全追従して地面に転がす
+ // 壊れた武器をその姿勢のまま生成し、地面を貫通して画面外へ落下させる
 
 
 
@@ -14369,19 +14277,11 @@ onlineUi();
 
 
 
-  const groundY=getStageGroundWorldY();
+  const safeX=Number.isFinite(worldX)?worldX:480;
 
 
 
-  const safeX=Number.isFinite(worldX)?Math.max(40,Math.min(920,worldX)):480;
-
-
-
-  const safeY=Number.isFinite(worldY)?Math.max(30,Math.min(groundY-8,worldY)):(groundY-60);
-
-
-
-  const vx=dir*(42+Math.random()*75);
+  const safeY=Number.isFinite(worldY)?worldY:260;
 
 
 
@@ -14409,19 +14309,15 @@ onlineUi();
 
 
 
-   vx,
+   vx:dir*(14+Math.random()*22),
 
 
 
-   vy:-(45+Math.random()*72),
+   vy:15+Math.random()*25,
 
 
 
-   vAngle:dir*(150+Math.random()*190),
-
-
-
-   lifeMs:5200,
+   vAngle:dir*(28+Math.random()*36),
 
 
 
@@ -14438,10 +14334,6 @@ onlineUi();
 
 
 
-
-
-
- // 武器のダメージが「足場に触れただけ」のものか「相手との交戦」によるものかを判定する
 
 
 
@@ -14701,10 +14593,6 @@ onlineUi();
 
 
 
-    // 足場や床に武器が擦れただけのダメージを無効化する
-
-
-
     if(prev&&Number(it.hp)<prev.hp-0.01&&!isShoe){
 
 
@@ -14730,10 +14618,6 @@ onlineUi();
 
 
 
-
-
-
-    // シューズのみ移動強化の代償として時間経過で消耗する（銃・物理武器は全く同じ耐久ルール）
 
 
 
@@ -14998,10 +14882,6 @@ onlineUi();
 
 
 
-
-
-
- // 銃を付けていても物理武器を付けていても完全に同じ公平AIで動くように統一
 
 
 
@@ -17433,7 +17313,7 @@ onlineUi();
 
 
 
-   // シューズ・銃のカスタムグラフィックおよびスピード風エフェクトを描画
+   // バトル画面でのシューズ専用グラフィックおよびスピード風エフェクトを描画
 
 
 
@@ -17469,11 +17349,7 @@ onlineUi();
 
 
 
-     const isGun=isGunLikeWeapon(it.type);
-
-
-
-     if(!isShoe&&!isGun)continue;
+     if(!isShoe)continue;
 
 
 
@@ -17605,11 +17481,7 @@ onlineUi();
 
 
 
-   // 壊れた武器がワールド座標系で重力落下し、カメラの動きに合わせてステージの地面上を転がる演出
-
-
-
-   const groundWorldY=getStageGroundWorldY();
+   // 壊れた武器はそのまま地面を貫通して落下し、画面外へ消える
 
 
 
@@ -17625,22 +17497,6 @@ onlineUi();
 
 
 
-    if(age>=dw.lifeMs){
-
-
-
-     detachedFallingWeapons.splice(i,1);
-
-
-
-     continue;
-
-
-
-    }
-
-
-
 
 
 
@@ -17653,7 +17509,7 @@ onlineUi();
 
 
 
-    dw.vy+=560*dt;
+    dw.vy+=680*dt;
 
 
 
@@ -17662,102 +17518,6 @@ onlineUi();
 
 
 
-
-
-
-    if(dw.x<28){dw.x=28;dw.vx=Math.abs(dw.vx)*0.55;}
-
-
-
-    if(dw.x>932){dw.x=932;dw.vx=-Math.abs(dw.vx)*0.55;}
-
-
-
-
-
-
-
-    const floorContactY=groundWorldY-6*(dw.scale||0.55);
-
-
-
-    if(dw.y>=floorContactY){
-
-
-
-     dw.y=floorContactY;
-
-
-
-     if(Math.abs(dw.vy)>45){
-
-
-
-      dw.vy=-dw.vy*0.38;
-
-
-
-     }else{
-
-
-
-      dw.vy=0;
-
-
-
-     }
-
-
-
-     // 地面を転がりながら徐々に減速する
-
-
-
-     dw.vx*=Math.pow(0.14,dt);
-
-
-
-     dw.vAngle=dw.vx*3.2;
-
-
-
-     if(Math.abs(dw.vx)<2.5){
-
-
-
-      dw.vx=0;
-
-
-
-      dw.vAngle=0;
-
-
-
-     }
-
-
-
-    }
-
-
-
-
-
-
-
-    const remainMs=dw.lifeMs-age;
-
-
-
-    const alpha=remainMs<900?Math.max(0,remainMs/900):0.92;
-
-
-
-
-
-
-
-    // 現在のカメラ変換行列 m を使ってスクリーン座標に変換する（カメラ位置・ズームに完全追従）
 
 
 
@@ -17781,6 +17541,26 @@ onlineUi();
 
 
 
+    if(spy>ch+120||dw.y>720||age>=4000){
+
+
+
+     detachedFallingWeapons.splice(i,1);
+
+
+
+     continue;
+
+
+
+    }
+
+
+
+
+
+
+
     ctx.save();
 
 
@@ -17789,7 +17569,7 @@ onlineUi();
 
 
 
-    ctx.globalAlpha=alpha;
+    ctx.globalAlpha=0.92;
 
 
 
@@ -17813,7 +17593,7 @@ onlineUi();
 
 
 
-     {fill:'rgba(195, 200, 208, 0.72)',stroke:'rgba(95, 102, 112, 0.92)'}
+     {fill:'rgba(195, 200, 208, 0.78)',stroke:'rgba(95, 102, 112, 0.95)'}
 
 
 
@@ -18285,10 +18065,6 @@ onlineUi();
 
 
 
-   // 00:10 - 00:11 参考：特大 READY 表示
-
-
-
    if(readyBannerUntil>now){
 
 
@@ -18353,6 +18129,10 @@ onlineUi();
 
 
 
+ // 装備画面では新装備「シューズ」のみ描画し、通常武器（銃等）の二重描画・残像を防止する
+
+
+
  function drawEquipScreenCustomWeapons(ctx,equipMatrix){
 
 
@@ -18365,7 +18145,7 @@ onlineUi();
 
 
 
-  if(!arr)return;
+  if(!Array.isArray(arr)||!arr.length)return;
 
 
 
@@ -18401,11 +18181,7 @@ onlineUi();
 
 
 
-    const isGun=isGunLikeWeapon(it.type);
-
-
-
-    if(!isShoe&&!isGun)continue;
+    if(!isShoe)continue;
 
 
 
@@ -19674,10 +19450,6 @@ onlineUi();
 
 
     scheduleEndOfFrameRender(this.canvas);
-
-
-
-    // ステージ床の描画変換行列を記録してカメラ座標と同期する
 
 
 
@@ -22945,6 +22717,218 @@ onlineUi();
 
 
 
+ // ランクマッチのバトル起動（CPUバトルと同じ正規ルート＋キャンバス初期化保証）
+
+
+
+ function launchBattleScreenSafely(pickedStage){
+
+
+
+  hideAllCustomOverlays();
+
+
+
+  isMatchmakingActive=false;
+
+
+
+
+
+
+
+  // 他の全画面から .on を外してクリーンな遷移状態を作る
+
+
+
+  document.querySelectorAll('main > .screen, .screen[id]').forEach(sec=>{
+
+
+
+   sec.classList.remove('on');
+
+
+
+  });
+
+
+
+
+
+
+
+  let launched=false;
+
+
+
+  if(pickedStage&&pickedStage.btn){
+
+
+
+   try{
+
+
+
+    fireNativeElement(nativeRegistry.battleBtn);
+
+
+
+    fireNativeElement(nativeRegistry.cpuModeBtn);
+
+
+
+    fireNativeElement(pickedStage.btn);
+
+
+
+    launched=!!getEl('battle')?.classList.contains('on');
+
+
+
+   }catch(_){}
+
+
+
+  }
+
+
+
+
+
+
+
+  if(!launched&&typeof startBattle==='function'){
+
+
+
+   try{startBattle('cpu');launched=true;}catch(_){}
+
+
+
+   if(!launched){try{startBattle();launched=true;}catch(_){}}
+
+
+
+  }
+
+
+
+
+
+
+
+  // 確実に #battle だけを表示する
+
+
+
+  document.querySelectorAll('main > .screen, .screen[id]').forEach(sec=>{
+
+
+
+   sec.classList.toggle('on',sec.id==='battle');
+
+
+
+  });
+
+
+
+  try{if(typeof screen!=='undefined')screen='battle';}catch(_){}
+
+
+
+
+
+
+
+  const arenaCv=getEl('arena');
+
+
+
+  if(arenaCv){
+
+
+
+   arenaCv.style.display='block';
+
+
+
+   arenaCv.style.visibility='visible';
+
+
+
+   arenaCv.style.opacity='1';
+
+
+
+   if(!arenaCv.width||arenaCv.width<10)arenaCv.width=960;
+
+
+
+   if(!arenaCv.height||arenaCv.height<10)arenaCv.height=440;
+
+
+
+  }
+
+
+
+
+
+
+
+  lastPhysicsStepAt=0;
+
+
+
+  resetBreakablePlatforms();
+
+
+
+  battleStartedAt=performance.now();
+
+
+
+  readyBannerUntil=battleStartedAt+1050;
+
+
+
+  ensureBattleGiveupBar();
+
+
+
+  if(isMobile())enterBattleFullscreen();
+
+
+
+
+
+
+
+  flushPendingCustomMatch();
+
+
+
+  setTimeout(flushPendingCustomMatch,50);
+
+
+
+  setTimeout(flushPendingCustomMatch,150);
+
+
+
+  setTimeout(flushPendingCustomMatch,320);
+
+
+
+ }
+
+
+
+
+
+
+
  function startAsyncMatchmakingFlow(){
 
 
@@ -23089,10 +23073,6 @@ onlineUi();
 
 
 
-   // 00:07 参考：対戦相手が見つかったら一度画面全体が黒暗転フェードアウトし、暗転明けにVS画面を表示
-
-
-
    triggerFadeTransition(()=>{
 
 
@@ -23194,10 +23174,6 @@ onlineUi();
 
 
 
-
-
-
-   // 00:08 - 00:09 VS画面を見せたあと、00:10 ステージ突入＋特大READY演出へ
 
 
 
@@ -23401,95 +23377,7 @@ onlineUi();
 
 
 
-     hideAllCustomOverlays();
-
-
-
-     let launched=false;
-
-
-
-     if(typeof startBattle==='function'){
-
-
-
-      try{startBattle('cpu');launched=true;}catch(_){}
-
-
-
-      if(!launched){try{startBattle();launched=true;}catch(_){}}
-
-
-
-     }
-
-
-
-     if(!launched&&pickedStage.btn){
-
-
-
-      fireNativeElement(nativeRegistry.battleBtn);
-
-
-
-      fireNativeElement(nativeRegistry.cpuModeBtn);
-
-
-
-      fireNativeElement(pickedStage.btn);
-
-
-
-     }
-
-
-
-     if(!getEl('battle')?.classList.contains('on')){
-
-
-
-      forceSwitchScreen('battle');
-
-
-
-     }
-
-
-
-     lastPhysicsStepAt=0;
-
-
-
-     resetBreakablePlatforms();
-
-
-
-     battleStartedAt=performance.now();
-
-
-
-     readyBannerUntil=battleStartedAt+1050;
-
-
-
-     ensureBattleGiveupBar();
-
-
-
-     if(isMobile())enterBattleFullscreen();
-
-
-
-     flushPendingCustomMatch();
-
-
-
-     setTimeout(flushPendingCustomMatch,60);
-
-
-
-     setTimeout(flushPendingCustomMatch,200);
+     launchBattleScreenSafely(pickedStage);
 
 
 
@@ -23725,7 +23613,7 @@ onlineUi();
 
 
 
-    12. バトル下部ギブアップバー（00:12 参考）＆ モバイル全画面
+    12. バトル下部ギブアップバー ＆ モバイル全画面
 
 
 
@@ -23870,6 +23758,10 @@ onlineUi();
 
 
   if(getEl('home')?.classList.contains('on'))renderHomeMenuScreen();
+
+
+
+  if(getEl('equip')?.classList.contains('on'))syncShoesButtonHighlight(getEl('equip'));
 
 
 
