@@ -3008,7 +3008,7 @@ function drawItem(c,it,x,y,sel=false){c.save();c.translate(x,y);c.rotate(it.angl
 function canvasSetup(canvas){let r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);let w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}let c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w:r.width,h:r.height}}
 let editorZoom=1;function renderEditor(){let {c,w,h}=canvasSetup($('editor'));c.clearRect(0,0,w,h);let cx=w/2,cy=h/2+5,scale=Math.min(w/410,h/320,1.2)*editorZoom;c.save();c.translate(cx,cy);c.scale(scale,scale);sprite(c,0,0,135,color,orn);let arr=builds[buildIndex],cache=new Map();for(let it of arr){let p=itemPos(it,arr,cache),parent=arr.find(e=>e.id===it.parent);let base=parent?itemPos(parent,arr,cache):{x:0,y:0};c.strokeStyle='#b9c8d2';c.lineWidth=3;c.beginPath();c.moveTo(base.x,base.y);c.lineTo(p.x,p.y);c.stroke()}for(let it of arr){let p=itemPos(it,arr,cache);drawItem(c,it,p.x,p.y,it.id===selected);c.fillStyle='#172e40';c.fillRect(p.x-16,p.y+25,32,4);c.fillStyle=it.hp<it.maxHp*.4?'#f2736b':'#74d99c';c.fillRect(p.x-16,p.y+25,32*Math.max(0,it.hp/it.maxHp),4)}c.restore()}
 function editorCoords(e){let r=$('editor').getBoundingClientRect(),scale=Math.min(r.width/410,r.height/320,1.2)*editorZoom;return{x:(e.clientX-r.left-r.width/2)/scale,y:(e.clientY-r.top-r.height/2-5)/scale}}
-function cost(arr){return arr.reduce((s,e)=>s+defs[e.type].cost,0)}
+function cost(arr){return (Array.isArray(arr)?arr:[]).reduce((sum,it)=>sum+(Number(defs[it?.type]?.cost)||0),0)}
 function nearestAnchor(p,arr,exclude=null){let anchors=[];let a=Math.atan2(p.y,p.x),r=65;anchors.push({parent:'body',x:Math.cos(a)*r,y:Math.sin(a)*r,d:Math.abs(Math.hypot(p.x,p.y)-r)});let cache=new Map();for(let it of arr)if(it.type==='connector'&&it.id!==exclude&&!descendants(exclude,arr).has(it.id)){let q=itemPos(it,arr,cache);let z={x:q.x+Math.cos(it.angle*Math.PI/180)*42,y:q.y+Math.sin(it.angle*Math.PI/180)*42};anchors.push({parent:it.id,...z,d:Math.hypot(p.x-z.x,p.y-z.y)})}anchors.sort((a,b)=>a.d-b.d);return anchors[0]}
 function addAt(p){let arr=builds[buildIndex],def=defs[tool];if(cost(arr)+def.cost>50){$('selinfo').textContent='コスト上限（50）です';return}let a=nearestAnchor(p,arr);if(a.d>46){$('selinfo').textContent='本体の輪郭か接続パーツの先端をクリックしてください';return}let angle=Math.round(Math.atan2(a.y,a.x)*180/Math.PI/5)*5;let it={id:nextId++,type:tool,parent:a.parent,x:a.x,y:a.y,angle,hp:def.hp,maxHp:def.hp};arr.push(it);selected=it.id;save();renderEquip();sfx('attach')}
 function renderEquip(){let arr=builds[buildIndex];$('cost').textContent=`コスト: ${cost(arr)} / 50`;$('buildtitle').textContent=`BUILD ${buildIndex+1}`;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('sel',x.dataset.type===tool));$('builds').innerHTML=[0,1,2].map(i=>`<button class="build ${i===buildIndex?'sel':''}" data-build="${i}">BUILD ${i+1}<br><small>${builds[i].length} パーツ</small></button>`).join('');document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{buildIndex=+b.dataset.build;selected=null;if(typeof disarmReset==='function')disarmReset();renderEquip()});let it=arr.find(e=>e.id===selected);$('selinfo').textContent=it?`${defs[it.type].name} 耐久 ${it.hp}/${it.maxHp}`:'武器を選んで配置してください';$('angle').disabled=!it;$('remove').disabled=!it;$('parent').disabled=!it;$('angle').value=it?.angle||0;$('angleval').textContent=`${it?.angle||0}°`;let options=['<option value="body">本体</option>'];for(let e of arr)if(e.type==='connector'&&(!it||!descendants(it.id,arr).has(e.id)))options.push(`<option value="${e.id}">接続パーツ #${e.id}</option>`);$('parent').innerHTML=options.join('');if(it)$('parent').value=it.parent;renderEditor()}
@@ -4451,7 +4451,7 @@ function buildStrongOnlineCpuItems(){
  const player=builds[buildIndex]||[];
  const playerCount=player.length;
  const targetCount=Math.min(7,Math.max(5,playerCount+2));
- const pool=['blade','hammer','sword','gun','shield','blade','hammer','gun'];
+ const pool=['blade','hammer','sword','gun','shield','grenade','blade','hammer','gun'];
  const selected=[];
  let usedCost=0;
  for(let i=0;i<targetCount*2&&selected.length<targetCount;i++){
@@ -4463,8 +4463,11 @@ function buildStrongOnlineCpuItems(){
   }
  }
  while(selected.length<4){
-  selected.push('sword');
+  const swordCost=Number(defs.sword?.cost)||1;
+  if(usedCost+swordCost>50)break;
+  selected.push('sword');usedCost+=swordCost;
  }
+ if(!selected.length)selected.push('sword');
  return selected.map((type,i)=>{
   const theta=(Math.PI*2*i/selected.length)+(Math.random()-.5)*0.18;
   const x=Math.round(Math.cos(theta)*66);
@@ -7642,6 +7645,8 @@ onlineUi();
 
   if(t.includes('weight')||t.includes('ball'))return {minX:-14,maxX:50,minY:-22,maxY:22};
 
+  if(t.includes('grenade'))return {minX:-25,maxX:28,minY:-30,maxY:25};
+
   if(t.includes('connector'))return {minX:-12,maxX:46,minY:-10,maxY:10};
 
   return {minX:-14,maxX:68,minY:-16,maxY:16};
@@ -7779,6 +7784,16 @@ onlineUi();
     c.beginPath();c.moveTo(54,-1.5);c.lineTo(46,-6.5);c.lineTo(46,3.5);c.closePath();c.fill();c.stroke();
 
    }
+
+  }else if(t.includes('grenade')){
+
+   applyTint('#4d7657','#243b2b',2.8);
+   c.beginPath();c.arc(5,0,17,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle=customTint?customTint.fill:'#9ab77b';
+   c.beginPath();c.arc(0,-5,5,0,Math.PI*2);c.fill();
+   c.fillStyle=customTint?customTint.fill:'#c5cbd0';
+   c.fillRect(-1,-22,12,7);c.strokeRect(-1,-22,12,7);
+   if(!customTint){c.strokeStyle='#e7c66c';c.lineWidth=2.2;c.beginPath();c.moveTo(8,-19);c.lineTo(18,-28);c.stroke();}
 
   }else if(t.includes('weight')||t.includes('ball')){
 
@@ -8132,7 +8147,10 @@ onlineUi();
 
   const p=String(preferred).toLowerCase();
 
-  return keys.find(k=>k.toLowerCase().includes(p))||keys[0];
+  // 未知タイプを先頭の定義（剣）へ置き換えると、オンライン同期時に
+  // グレネード等が剣へ化けるため、元のタイプ名を保持する。
+  const matched=keys.find(k=>k.toLowerCase()===p)||keys.find(k=>k.toLowerCase().includes(p));
+  return matched||String(preferred||'sword');
 
  }
 
@@ -11827,6 +11845,12 @@ onlineUi();
    resCard.appendChild(nextBtn);
 
   }
+  nextBtn.style.setProperty('display','inline-flex','important');
+  nextBtn.style.setProperty('visibility','visible','important');
+  nextBtn.style.setProperty('opacity','1','important');
+  nextBtn.style.setProperty('pointer-events','auto','important');
+  nextBtn.style.setProperty('position','relative','important');
+  nextBtn.style.setProperty('z-index','30','important');
 
  }
 
@@ -12166,7 +12190,7 @@ onlineUi();
 
    if(targetId==='title')renderTitleScreen();
 
-   if(targetId==='home'){saveMyBuildToAsyncPool();renderHomeMenuScreen();}
+   if(targetId==='home'){saveMyBuildToAsyncPool();renderHomeMenuScreen();installHelpUi();}
 
    if(targetId==='result'){finalizeMatchRateOnce();prepareResultSingleNextButton();}
 
@@ -12258,6 +12282,7 @@ onlineUi();
 
    layout.innerHTML=`
 
+    <div class="sa-title-ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></div>
     <div class="sa-title-left">
 
      <h1 class="sa-title-heading">SLEEP ARENA</h1>
@@ -13195,7 +13220,27 @@ onlineUi();
   const home=getEl('home'),wrap=getEl('saHomeMenuWrap');
   if(!home||!wrap||getEl('saHelpOpenBtn'))return;
   const style=document.createElement('style');
-  style.textContent=`#saHelpOpenBtn{position:absolute;right:4px;top:-44px;min-height:32px;padding:5px 12px;font-size:12px;border-radius:20px;z-index:5;background:linear-gradient(135deg,#174c70,#0a2b49)}#saHelpOverlay{position:fixed;inset:0;z-index:10050;background:#020b18eF;display:none;align-items:center;justify-content:center;padding:14px}#saHelpPanel{width:min(900px,100%);max-height:min(88dvh,850px);overflow:auto;background:linear-gradient(145deg,#0e3150,#07182b);border:1px solid #39b9ef;border-radius:16px;padding:16px;box-shadow:0 18px 55px #000b}#saHelpPanel h2{margin:0;font-size:22px}#saHelpTabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}#saHelpTabs button{flex:1;min-width:100px;padding:9px 7px}#saHelpTabs button.active{background:#1678a8;border-color:#b2edff}#saHelpContent{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}#saHelpContent article{background:#09243c;border:1px solid #28658b;border-radius:10px;padding:11px;line-height:1.6}#saHelpContent h3{margin:0 0 5px;font-size:15px;color:#9fe2ff}#saHelpContent p{margin:0;font-size:12px;color:#e0eff8}#saHelpClose{float:right;padding:6px 12px;min-height:32px}@media(max-width:520px){#saHelpPanel{padding:11px}#saHelpContent{grid-template-columns:1fr}}`;
+  style.textContent=`
+  #title.sa-ui-screen{position:relative!important;overflow:hidden!important;background:radial-gradient(ellipse at 72% 42%,#164b79 0%,#092342 42%,#030d20 100%)!important;}
+  #title.sa-ui-screen:before{content:'';position:absolute;inset:-20%;pointer-events:none;background:repeating-linear-gradient(115deg,transparent 0 90px,#49bfff0a 92px 94px,transparent 96px 180px),radial-gradient(circle at 20% 30%,#26baff22,transparent 30%),radial-gradient(circle at 80% 70%,#a855f722,transparent 28%);animation:saTitleSkyDrift 24s linear infinite;}
+  #title.sa-ui-screen:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,#02081799 100%);}
+  .sa-title-layout{position:relative;z-index:1;}
+  .sa-title-ambient{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;}
+  .sa-title-ambient i{position:absolute;width:5px;height:5px;border-radius:50%;background:#b9edff;box-shadow:0 0 14px 4px #39bfff88;animation:saTitleStarFloat 8s ease-in-out infinite;}
+  .sa-title-ambient i:nth-child(1){left:14%;top:22%;animation-delay:-2s}.sa-title-ambient i:nth-child(2){left:42%;top:72%;animation-delay:-5s}.sa-title-ambient i:nth-child(3){left:73%;top:16%;animation-delay:-1s}.sa-title-ambient i:nth-child(4){left:88%;top:62%;animation-delay:-4s}.sa-title-ambient i:nth-child(5){left:58%;top:42%;animation-delay:-6s}
+  .sa-title-ambient b{position:absolute;width:260px;height:260px;right:5%;top:10%;border:1px solid #55c9ff35;border-radius:50%;box-shadow:0 0 50px #28aaff18,inset 0 0 50px #28aaff12;animation:saTitleOrbit 18s linear infinite;}
+  #saTitleBigChar{animation:saTitleHeroFloat 3.8s ease-in-out infinite;filter:drop-shadow(0 15px 18px #0008);transform-origin:50% 80%;}
+  #saTitleStartBtn,#saTitleCreditBtn{position:relative;z-index:3;transition:transform .18s,filter .18s,box-shadow .18s;}
+  #saTitleStartBtn:hover,#saTitleCreditBtn:hover{transform:translateY(-3px);filter:brightness(1.18);box-shadow:0 0 24px #36baff55;}
+  @keyframes saTitleSkyDrift{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(2%,2%,0)}}
+  @keyframes saTitleStarFloat{0%,100%{transform:translate3d(0,0,0);opacity:.35}50%{transform:translate3d(18px,-24px,0);opacity:1}}
+  @keyframes saTitleOrbit{to{transform:rotate(360deg)}}
+  @keyframes saTitleHeroFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-13px) rotate(1deg)}}
+  @media(max-width:820px){.sa-title-ambient b{width:170px;height:170px;right:-8%;top:28%}#saHelpOpenBtn{right:10px;top:10px}}
+  #equip.screen.on,#options.screen.on{position:relative;overflow-x:hidden;isolation:isolate;}
+  #equip.screen.on>.build-layout{position:relative;z-index:1;}
+  #options.screen.on>.options{position:relative;z-index:1;}
+  #saHelpOpenBtn{position:fixed;right:14px;top:14px;min-height:38px;padding:5px 12px;font-size:12px;border-radius:20px;z-index:10040;background:linear-gradient(135deg,#174c70,#0a2b49);box-shadow:0 4px 18px #0009}#saHelpOverlay{position:fixed;inset:0;z-index:10050;background:#020b18eF;display:none;align-items:center;justify-content:center;padding:14px}#saHelpPanel{width:min(900px,100%);max-height:min(88dvh,850px);overflow:auto;background:linear-gradient(145deg,#0e3150,#07182b);border:1px solid #39b9ef;border-radius:16px;padding:16px;box-shadow:0 18px 55px #000b}#saHelpPanel h2{margin:0;font-size:22px}#saHelpTabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}#saHelpTabs button{flex:1;min-width:100px;padding:9px 7px}#saHelpTabs button.active{background:#1678a8;border-color:#b2edff}#saHelpContent{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}#saHelpContent article{background:#09243c;border:1px solid #28658b;border-radius:10px;padding:11px;line-height:1.6}#saHelpContent h3{margin:0 0 5px;font-size:15px;color:#9fe2ff}#saHelpContent p{margin:0;font-size:12px;color:#e0eff8}#saHelpClose{float:right;padding:6px 12px;min-height:32px}@media(max-width:520px){#saHelpPanel{padding:11px}#saHelpContent{grid-template-columns:1fr}}`;
   document.head.appendChild(style);
   const open=document.createElement('button');open.id='saHelpOpenBtn';open.type='button';open.textContent='？ HELP';wrap.appendChild(open);
   const overlay=document.createElement('div');overlay.id='saHelpOverlay';overlay.innerHTML=`<section id="saHelpPanel"><button id="saHelpClose" type="button">閉じる ✕</button><h2>ARENA GUIDE</h2><p style="color:#b8d8eb;font-size:12px;margin:5px 0">武器・防具・ステージ・天気の特徴を確認できます。</p><nav id="saHelpTabs"><button type="button" data-help="weapons" class="active">武器</button><button type="button" data-help="armor">防具・補助</button><button type="button" data-help="stages">ステージ</button><button type="button" data-help="weather">天気</button></nav><div id="saHelpContent"></div></section>`;
@@ -13234,6 +13279,18 @@ onlineUi();
   overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.style.display='none';const b=e.target.closest('[data-help]');if(b)render(b.dataset.help);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.style.display='none';});
  }
+
+  // 結果画面が別処理で再描画されても「次へ」を復旧する。
+  const resultRepairObserver=new MutationObserver(()=>{
+   const resultEl=getEl('result');
+   if(resultEl?.classList.contains('on')){
+    const btn=getEl('saResultNextBtn');
+    if(!btn||!btn.isConnected||btn.parentElement!==resultEl.querySelector('.result'))prepareResultSingleNextButton();
+    const live=getEl('saResultNextBtn');
+    if(live){live.style.setProperty('display','inline-flex','important');live.style.setProperty('visibility','visible','important');}
+   }
+  });
+  if(document.body)resultRepairObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 
  const initialSave=readPlayerSaveData();
 
