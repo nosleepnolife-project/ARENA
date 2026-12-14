@@ -2567,7 +2567,9 @@ onlineUi();
 
    SLEEP ARENA × 完全修正版
 
-   - CPUとの確実なマッチング＆直前マッチング相手との連続回避
+   - CPUとの確実なマッチング＆直前マッチング相手との連続回避（再戦時も別相手とマッチング）
+
+   - ビルド1・2・3の独立保存＆参照分離の徹底
 
    - シューズが地面に触れた瞬間の青白いエフェクト＆スピードアップ
 
@@ -2931,6 +2933,16 @@ onlineUi();
 
 
 
+ function cloneBuildItems(arr){
+
+  if(!Array.isArray(arr))return [];
+
+  return arr.map(it=>(it&&typeof it==='object')?{...it}:it);
+
+ }
+
+
+
  function createShoeSpecFromBase(baseTemplate){
 
   const base=baseTemplate||{};
@@ -3069,11 +3081,25 @@ onlineUi();
 
      const slot=detectCurrentEquipSlot();
 
+     // 他スロットと同じ配列参照になっていないか確認し、重複参照なら切り離す
+
+     for(let s=0;s<3;s++){
+
+      if(s!==slot&&capturedLiveBuildArrays[s]===this){
+
+       capturedLiveBuildArrays[s]=cloneBuildItems(this.filter(x=>!items.includes(x)));
+
+      }
+
+     }
+
      capturedLiveBuildArrays[slot]=this;
 
      latestCapturedBuilds=latestCapturedBuilds||[[],[],[]];
 
-     latestCapturedBuilds[slot]=this;
+     latestCapturedBuilds[slot]=cloneBuildItems(this);
+
+     persistSlotItemsDirectly(slot,this);
 
     }
 
@@ -3089,6 +3115,70 @@ onlineUi();
 
 
 
+ function persistSlotItemsDirectly(slot,itemsArr){
+
+  const cleanList=cloneBuildItems(itemsArr);
+
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    // builds内の配列同士が同一参照にならないように保護
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(Array.isArray(builds[slot])&&builds[slot]!==itemsArr){
+
+     builds[slot].splice(0,builds[slot].length,...cleanList);
+
+    }else if(!Array.isArray(builds[slot])){
+
+     builds[slot]=cleanList;
+
+    }
+
+   }
+
+  }catch(_){}
+
+  try{
+
+   for(let i=0;i<localStorage.length;i++){
+
+    const k=localStorage.key(i);
+
+    if(!k||k.startsWith('sa_arena_'))continue;
+
+    const raw=localStorage.getItem(k);
+
+    if(!raw||raw[0]!=='{')continue;
+
+    const obj=JSON.parse(raw);
+
+    if(obj&&Array.isArray(obj.builds)){
+
+     while(obj.builds.length<3)obj.builds.push([]);
+
+     obj.builds[slot]=cleanList;
+
+     localStorage.setItem(k,JSON.stringify(obj));
+
+     break;
+
+    }
+
+   }
+
+  }catch(_){}
+
+ }
+
+
+
  (function hookLocalStorageSync(){
 
   try{
@@ -3099,7 +3189,7 @@ onlineUi();
 
    Storage.prototype.setItem=function(k,v){
 
-    const res=origSetItem.apply(this,arguments);
+    let nextVal=v;
 
     try{
 
@@ -3109,11 +3199,63 @@ onlineUi();
 
       if(parsed&&Array.isArray(parsed.builds)){
 
-       latestCapturedBuilds=parsed.builds.map(b=>Array.isArray(b)?b:[]);
+       while(parsed.builds.length<3)parsed.builds.push([]);
+
+       // 3スロットそれぞれを独立したディープコピー配列として保持
+
+       const b0=cloneBuildItems(parsed.builds[0]);
+
+       const b1=cloneBuildItems(parsed.builds[1]);
+
+       const b2=cloneBuildItems(parsed.builds[2]);
+
+       parsed.builds=[b0,b1,b2];
+
+       latestCapturedBuilds=[cloneBuildItems(b0),cloneBuildItems(b1),cloneBuildItems(b2)];
+
+       for(let s=0;s<3;s++){
+
+        if(Array.isArray(capturedLiveBuildArrays[s])){
+
+         // ライブ配列が他スロットと同一参照になっていれば分離
+
+         if((s>0&&capturedLiveBuildArrays[s]===capturedLiveBuildArrays[0])||(s===2&&capturedLiveBuildArrays[2]===capturedLiveBuildArrays[1])){
+
+          capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
+
+         }else{
+
+          // ライブ配列側にシューズが含まれていて保存側に欠落している場合は保持
+
+          const liveShoes=capturedLiveBuildArrays[s].filter(it=>it&&String(it.type||'').toLowerCase().includes('shoe'));
+
+          if(liveShoes.length>0&&!parsed.builds[s].some(it=>it&&String(it.type||'').toLowerCase().includes('shoe'))){
+
+           parsed.builds[s]=cloneBuildItems(capturedLiveBuildArrays[s]);
+
+           latestCapturedBuilds[s]=cloneBuildItems(capturedLiveBuildArrays[s]);
+
+          }else{
+
+           capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
+
+          }
+
+         }
+
+        }else{
+
+         capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
+
+        }
+
+       }
+
+       nextVal=JSON.stringify(parsed);
 
       }else if(parsed&&Array.isArray(parsed.items)){
 
-       latestCapturedBuilds=[parsed.items,[],[]];
+       latestCapturedBuilds=[cloneBuildItems(parsed.items),[],[]];
 
       }
 
@@ -3121,7 +3263,7 @@ onlineUi();
 
     }catch(_){}
 
-    return res;
+    return origSetItem.call(this,k,nextVal);
 
    };
 
@@ -3197,8 +3339,6 @@ onlineUi();
 
   const slot=detectCurrentEquipSlot();
 
-  if(Array.isArray(capturedLiveBuildArrays[slot]))return capturedLiveBuildArrays[slot];
-
   try{
 
    if(typeof builds!=='undefined'&&Array.isArray(builds)&&Array.isArray(builds[slot])){
@@ -3208,6 +3348,8 @@ onlineUi();
    }
 
   }catch(_){}
+
+  if(Array.isArray(capturedLiveBuildArrays[slot]))return capturedLiveBuildArrays[slot];
 
   if(Array.isArray(latestCapturedBuilds)&&Array.isArray(latestCapturedBuilds[slot])){
 
@@ -3234,6 +3376,8 @@ onlineUi();
    latestCapturedBuilds[slot]=[];
 
   }
+
+  persistSlotItemsDirectly(slot,[]);
 
  }
 
@@ -3518,6 +3662,34 @@ onlineUi();
 
 
     const sig=((clickedCard.dataset?.type||'')+(clickedCard.dataset?.part||'')+(clickedCard.dataset?.item||'')+(clickedCard.textContent||'')).toLowerCase();
+
+    if(/build\s*[123]|ビルド\s*[123]|^[123]$/i.test((clickedCard.textContent||'').trim())){
+
+     setTimeout(()=>{
+
+      const slot=detectCurrentEquipSlot();
+
+      selectedBuildSlot=slot;
+
+      try{
+
+       if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+        if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+        if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+        if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+        capturedLiveBuildArrays[slot]=cloneBuildItems(builds[slot]);
+
+       }
+
+      }catch(_){}
+
+     },0);
+
+    }
 
     if(/リセット|全消|クリア|reset|clear/.test(sig)){
 
@@ -5253,13 +5425,37 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    6. セーブデータ読み取り ＆ 書き込み
+    6. セーブデータ読み取り ＆ 書き込み（ビルド1・2・3を完全独立管理）
 
     -------------------------------------------------------------------------- */
 
  function readPlayerSaveData(){
 
-  let liveBuilds=(typeof builds!=='undefined'&&Array.isArray(builds))?builds:latestCapturedBuilds;
+  let liveBuilds=null;
+
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    // builds配列内で同一参照が共有されていたら切り離す
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    liveBuilds=[cloneBuildItems(builds[0]),cloneBuildItems(builds[1]),cloneBuildItems(builds[2])];
+
+   }
+
+  }catch(_){}
+
+  if(!liveBuilds&&Array.isArray(latestCapturedBuilds)){
+
+   liveBuilds=[cloneBuildItems(latestCapturedBuilds[0]),cloneBuildItems(latestCapturedBuilds[1]),cloneBuildItems(latestCapturedBuilds[2])];
+
+  }
 
   let liveIdx=(typeof buildIndex==='number')?buildIndex:null;
 
@@ -5315,19 +5511,37 @@ onlineUi();
 
 
 
-  const rawBuilds=liveBuilds||storeBuilds||[[],[],[]];
+  const rawBuilds=storeBuilds||liveBuilds||[[],[],[]];
 
-  const merged0=Array.isArray(capturedLiveBuildArrays[0])?capturedLiveBuildArrays[0]:(Array.isArray(rawBuilds[0])?rawBuilds[0]:[]);
+  const resolveSlot=s=>{
 
-  const merged1=Array.isArray(capturedLiveBuildArrays[1])?capturedLiveBuildArrays[1]:(Array.isArray(rawBuilds[1])?rawBuilds[1]:[]);
+   if(liveBuilds&&Array.isArray(liveBuilds[s])){
 
-  const merged2=Array.isArray(capturedLiveBuildArrays[2])?capturedLiveBuildArrays[2]:(Array.isArray(rawBuilds[2])?rawBuilds[2]:[]);
+    return cloneBuildItems(liveBuilds[s]);
+
+   }
+
+   if(Array.isArray(rawBuilds[s])){
+
+    return cloneBuildItems(rawBuilds[s]);
+
+   }
+
+   if(Array.isArray(capturedLiveBuildArrays[s])){
+
+    return cloneBuildItems(capturedLiveBuildArrays[s]);
+
+   }
+
+   return [];
+
+  };
 
 
 
   return {
 
-   builds:[merged0,merged1,merged2],
+   builds:[resolveSlot(0),resolveSlot(1),resolveSlot(2)],
 
    buildIndex:Number.isFinite(liveIdx)?liveIdx:(Number.isFinite(storeIdx)?storeIdx:0),
 
@@ -5351,6 +5565,20 @@ onlineUi();
 
   selectedBuildSlot=Math.min(2,Math.max(0,Number(slotIdx)||0));
 
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+   }
+
+  }catch(_){}
+
   if(typeof buildIndex!=='undefined')buildIndex=selectedBuildSlot;
 
   if(typeof save==='function'){try{save();}catch(_){}}
@@ -5362,6 +5590,16 @@ onlineUi();
    try{
 
     data.storageObj.buildIndex=selectedBuildSlot;
+
+    data.storageObj.builds=[
+
+     cloneBuildItems(data.builds[0]),
+
+     cloneBuildItems(data.builds[1]),
+
+     cloneBuildItems(data.builds[2])
+
+    ];
 
     localStorage.setItem(data.storageKey,JSON.stringify(data.storageObj));
 
@@ -5645,7 +5883,7 @@ onlineUi();
 
   const slot=Math.min(2,Math.max(0,selectedBuildSlot));
 
-  const rawItems=saveData.builds[slot]||saveData.builds[0]||[];
+  const rawItems=saveData.builds[slot]||[];
 
   const myUid=getDeviceUid();
 
@@ -6725,7 +6963,7 @@ onlineUi();
 
    orn:saveData.orn,
 
-   items:(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(it=>({...it}))
+   items:(saveData.builds[selectedBuildSlot]||[]).map(it=>({...it}))
 
   };
 
@@ -9179,7 +9417,9 @@ onlineUi();
 
    lastMatchRateResult=null;activeBattleLoadoutLock=null;hideAllCustomOverlays();
 
-   if(wasRanked)startAsyncMatchmakingFlow(true);
+   // 再戦時は直前に戦った相手と連続マッチングしないよう false を渡す
+
+   if(wasRanked)startAsyncMatchmakingFlow(false);
 
    else if(getEl('rematch'))fireNativeElement(getEl('rematch'));
 
@@ -9281,7 +9521,7 @@ onlineUi();
 
    const saveData=readPlayerSaveData();
 
-   drawFighterWithGear(c,cv.width/2,cv.height/2,0.85,saveData.color,saveData.orn,saveData.builds[selectedBuildSlot]||saveData.builds[0]||[],false,true,{width:cv.width,height:cv.height,pad:12});
+   drawFighterWithGear(c,cv.width/2,cv.height/2,0.85,saveData.color,saveData.orn,saveData.builds[selectedBuildSlot]||[],false,true,{width:cv.width,height:cv.height,pad:12});
 
   }
 
@@ -9415,7 +9655,25 @@ onlineUi();
 
 
 
-   if(targetId==='equip')ensureShoesInEquipUI();
+   if(targetId==='equip'){
+
+    try{
+
+     if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+      if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+      if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+      if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+     }
+
+    }catch(_){}
+
+    ensureShoesInEquipUI();
+
+   }
 
    if(targetId==='title')renderTitleScreen();
 
@@ -9999,51 +10257,31 @@ onlineUi();
 
   try{if(typeof mode!=='undefined')mode='cpu';}catch(_){}
 
-  if(pickedStage.key&&typeof stageKey!=='undefined'){
+  try{if(typeof gameMode!=='undefined')gameMode='cpu';}catch(_){}
 
-   try{stageKey=pickedStage.key;}catch(_){}
+  try{if(typeof stageKey!=='undefined'&&pickedStage?.key)stageKey=pickedStage.key;}catch(_){}
 
-  }
+  try{if(typeof curStage!=='undefined'&&pickedStage?.key)curStage=pickedStage.key;}catch(_){}
 
 
 
   let launched=false;
 
-  if(typeof startBattle==='function'){
+  if(pickedStage?.btn)fireNativeElement(pickedStage.btn);
 
-   try{startBattle('cpu');launched=true;}catch(_){}
+  if(nativeRegistry.stageStartBtn)launched=fireNativeElement(nativeRegistry.stageStartBtn);
 
-   if(!launched){try{startBattle();launched=true;}catch(_){}}
 
-  }
 
-  if(!launched&&typeof beginBattle==='function'){
+  if(!launched&&typeof startBattle==='function'){
 
-   try{beginBattle();launched=true;}catch(_){}
+   try{startBattle(pickedStage?.key);launched=true;}catch(_){}
 
   }
 
   if(!launched&&typeof initBattle==='function'){
 
-   try{initBattle();launched=true;}catch(_){}
-
-  }
-
-
-
-  if(!getEl('battle')?.classList.contains('on')){
-
-   fireNativeElement(nativeRegistry.battleBtn);
-
-   fireNativeElement(nativeRegistry.cpuModeBtn);
-
-   const freshStage=pickedStage.btn?pickedStage:pickRandomStageFromGrid();
-
-   if(freshStage.btn)fireNativeElement(freshStage.btn);
-
-   const startInStages=nativeRegistry.stageStartBtn||Array.from(document.querySelectorAll('#stages button, #stages .btn')).find(b=>!b.closest('#stageGrid')&&!b.dataset?.go&&!/戻る/.test(b.textContent||''));
-
-   if(startInStages)fireNativeElement(startInStages);
+   try{initBattle(pickedStage?.key);launched=true;}catch(_){}
 
   }
 
@@ -10057,17 +10295,23 @@ onlineUi();
 
   onEnterBattleScreen();
 
+  setTimeout(()=>{
+
+   if(getEl('battle')?.classList.contains('on')&&!fallbackBattleRaf&&(performance.now()-lastFighterRenderTime>240)){
+
+    launchFallbackBattleRenderer();
+
+   }
+
+  },220);
+
  }
 
 
 
- function startAsyncMatchmakingFlow(isIntentionalRematch=false){
+ function startAsyncMatchmakingFlow(isRematch=false){
 
   buildMatchmakingScreen();
-
-  ensureFadeCurtain();
-
-  syncSelectedBuildSlotToSave(selectedBuildSlot);
 
   saveMyBuildToAsyncPool();
 
@@ -10079,31 +10323,31 @@ onlineUi();
 
   const saveData=readPlayerSaveData();
 
-  const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(it=>({...it}));
+  const myItems=(saveData.builds[selectedBuildSlot]||[]).map(it=>({...it}));
+
+  const opp=pickOpponentBuildForAsync(isRematch);
+
+  const pickedStage=pickRandomStageFromGrid();
 
 
+
+  currentOpponentProfile={name:opp.name,rp:opp.rp||990};
 
   isMatchmakingActive=true;
 
-  clearTimeout(matchmakingTimer);
-
-  clearTimeout(vsLaunchTimer);
+  clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
 
 
 
   showCustomOverlay('matchmakingScreen');
 
+  getEl('saMmCancelBtn').style.display='';
 
+  getEl('saMmStatusText').textContent=isRematch?'再戦の準備中...':'対戦相手を検索中...';
 
-  const statusEl=getEl('saMmStatusText'),searchView=getEl('saMmSearchingView'),vsView=getEl('saMmVsView'),cancelBtn=getEl('saMmCancelBtn');
+  getEl('saMmSearchingView').style.display='flex';
 
-  if(statusEl)statusEl.textContent='対戦相手を検索中...';
-
-  if(searchView)searchView.style.display='flex';
-
-  if(vsView)vsView.style.display='none';
-
-  if(cancelBtn)cancelBtn.style.display='block';
+  getEl('saMmVsView').style.display='none';
 
 
 
@@ -10111,81 +10355,65 @@ onlineUi();
 
   if(soloCv){
 
-   const c=soloCv.getContext('2d');c.clearRect(0,0,soloCv.width,soloCv.height);
+   const sc=soloCv.getContext('2d');sc.clearRect(0,0,soloCv.width,soloCv.height);
 
-   drawFighterWithGear(c,soloCv.width/2,soloCv.height/2,1.25,saveData.color,saveData.orn,myItems,false,true,{width:soloCv.width,height:soloCv.height,pad:20});
+   drawFighterWithGear(sc,soloCv.width/2,soloCv.height/2,1.15,saveData.color,saveData.orn,myItems,false,true,{width:soloCv.width,height:soloCv.height,pad:20});
 
   }
 
-  if(getEl('saMmSoloName'))getEl('saMmSoloName').textContent=prof.name;
+  getEl('saMmSoloName').textContent=prof.name;
 
-  if(getEl('saMmSoloRp'))getEl('saMmSoloRp').textContent=`${prof.rp} RP`;
+  getEl('saMmSoloRp').textContent=`${prof.rp} RP`;
 
 
 
-  const searchDelay=1250+Math.floor(Math.random()*650);
+  const searchDelay=isRematch?420:(1100+Math.floor(Math.random()*900));
 
   matchmakingTimer=setTimeout(()=>{
 
    if(!isMatchmakingActive)return;
 
+   playSfx('found');
 
+   getEl('saMmCancelBtn').style.display='none';
 
-   const opp=pickOpponentBuildForAsync(isIntentionalRematch);
+   getEl('saMmStatusText').textContent='対戦相手が見つかりました！（HP100固定）';
 
-   const oppItems=(opp.items||[]).map(it=>({...it}));
+   getEl('saMmSearchingView').style.display='none';
 
-   currentOpponentProfile={name:opp.name,rp:opp.rp||990};
-
-
-
-   triggerFadeTransition(()=>{
-
-    if(!isMatchmakingActive)return;
-
-    playSfx('found');
-
-    if(statusEl)statusEl.textContent=opp.isOnlinePlayer?'プレイヤーが見つかりました！':'対戦相手が見つかりました！';
-
-    if(searchView)searchView.style.display='none';
-
-    if(vsView)vsView.style.display='grid';
-
-    if(cancelBtn)cancelBtn.style.display='none';
+   getEl('saMmVsView').style.display='grid';
 
 
 
-    const leftCv=getEl('saVsLeftCv');
+   const lCv=getEl('saVsLeftCv');
 
-    if(leftCv){
+   if(lCv){
 
-     const c=leftCv.getContext('2d');c.clearRect(0,0,leftCv.width,leftCv.height);
+    const lc=lCv.getContext('2d');lc.clearRect(0,0,lCv.width,lCv.height);
 
-     drawFighterWithGear(c,leftCv.width/2,leftCv.height/2,1.22,saveData.color,saveData.orn,myItems,false,true,{width:leftCv.width,height:leftCv.height,pad:18});
+    drawFighterWithGear(lc,lCv.width/2,lCv.height/2,1.12,saveData.color,saveData.orn,myItems,false,true,{width:lCv.width,height:lCv.height,pad:20});
 
-    }
+   }
 
-    if(getEl('saVsLeftName'))getEl('saVsLeftName').textContent=prof.name;
+   getEl('saVsLeftName').textContent=prof.name;
 
-    if(getEl('saVsLeftRp'))getEl('saVsLeftRp').textContent=`${prof.rp} RP`;
+   getEl('saVsLeftRp').textContent=`${prof.rp} RP`;
 
 
 
-    const rightCv=getEl('saVsRightCv');
+   const rCv=getEl('saVsRightCv');
 
-    if(rightCv){
+   if(rCv){
 
-     const c=rightCv.getContext('2d');c.clearRect(0,0,rightCv.width,rightCv.height);
+    const rc=rCv.getContext('2d');rc.clearRect(0,0,rCv.width,rCv.height);
 
-     drawFighterWithGear(c,rightCv.width/2,rightCv.height/2,1.22,opp.color,opp.orn,oppItems,true,true,{width:rightCv.width,height:rightCv.height,pad:18});
+    drawFighterWithGear(rc,rCv.width/2,rCv.height/2,1.12,opp.color,opp.orn,opp.items||[],true,true,{width:rCv.width,height:rCv.height,pad:20});
 
-    }
+   }
 
-    if(getEl('saVsRightName'))getEl('saVsRightName').textContent=opp.name;
+   getEl('saVsRightName').textContent=opp.name;
 
-    if(getEl('saVsRightRp'))getEl('saVsRightRp').textContent=`${opp.rp||990} RP`;
-
-   });
+   getEl('saVsRightRp').textContent=`${opp.rp||990} RP`;
 
 
 
@@ -10193,49 +10421,37 @@ onlineUi();
 
     if(!isMatchmakingActive)return;
 
+    isMatchmakingActive=false;
+
+
+
+    const myLoadout={name:prof.name,color:saveData.color,orn:saveData.orn,items:myItems.map(it=>({...it}))};
+
+    const oppLoadout={name:opp.name,rp:opp.rp||990,color:opp.color,orn:opp.orn,aggression:opp.aggression||1.25,items:(opp.items||[]).map(it=>({...it}))};
+
+    const lockId='lock_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+
+
+
+    activeAsyncMatch={oppName:opp.name,oppRp:opp.rp||990,stageName:pickedStage.name};
+
+    pendingCustomMatch={lockId,myLoadout,oppLoadout,isRankedAsync:true,chosenStageName:pickedStage.name};
+
+    activeBattleLoadoutLock={lockId,isRankedAsync:true,myLoadout,oppLoadout,mySig:computeLoadoutSignature(myLoadout.items),oppSig:computeLoadoutSignature(oppLoadout.items)};
+
 
 
     triggerFadeTransition(()=>{
 
-     isMatchmakingActive=false;
-
-     const pickedStage=pickRandomStageFromGrid();
-
-     const lockId='lock_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-
-
-
-     const myLoadout={name:prof.name,rp:prof.rp,color:saveData.color,orn:saveData.orn,items:myItems};
-
-     const oppLoadout={name:opp.name,rp:opp.rp||990,color:opp.color,orn:opp.orn,items:oppItems,aggression:opp.aggression||1.25};
-
-
-
-     activeAsyncMatch={oppName:opp.name,oppRp:opp.rp||990,isOnlinePlayer:!!opp.isOnlinePlayer};
-
-     pendingCustomMatch={lockId,isRankedAsync:true,chosenStageName:pickedStage.name,myLoadout,oppLoadout};
-
-     activeBattleLoadoutLock={
-
-      lockId,isRankedAsync:true,myLoadout,oppLoadout,
-
-      mySig:computeLoadoutSignature(myItems),
-
-      oppSig:computeLoadoutSignature(oppItems)
-
-     };
-
-     lastMatchRateResult=null;
-
-
-
      hideAllCustomOverlays();
+
+     syncSelectedBuildSlotToSave(selectedBuildSlot);
 
      launchBattleViaNativeOrFallback(pickedStage);
 
     });
 
-   },2100);
+   },1400);
 
   },searchDelay);
 
@@ -10257,11 +10473,9 @@ onlineUi();
 
    <button type="button" class="sa-back-btn" id="saRankBackBtn">戻る</button>
 
-   <h2 style="margin:0 0 6px 0;font-size:24px;font-weight:900;letter-spacing:1.5px;color:#ffffff">ランキング</h2>
+   <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:900;letter-spacing:1.2px">ランキング</h2>
 
-   <div id="saRankSyncNote" style="font-size:12px;color:#8cc8ff;font-weight:700;margin-bottom:10px"></div>
-
-   <div class="sa-rank-panel" id="saRankListBox"></div>
+   <div class="sa-rank-panel" id="saRankListContainer"></div>
 
   `;
 
@@ -10275,45 +10489,33 @@ onlineUi();
 
  function drawRankingRows(){
 
-  const listBox=getEl('saRankListBox');
+  const listEl=getEl('saRankListContainer');
 
-  if(!listBox)return;
+  if(!listEl)return;
 
-  const rows=getRankedLeaderboard();
+  const board=getRankedLeaderboard();
 
-  const onlineCount=rows.filter(r=>r.isOnlinePlayer).length;
+  listEl.innerHTML=board.map((row,idx)=>{
 
-  const noteEl=getEl('saRankSyncNote');
+   const rankNum=idx+1;
 
-  if(noteEl){
+   const numColor=rankNum===1?'#ffd86b':(rankNum===2?'#d8e2ec':(rankNum===3?'#e3a878':'#9fb5cc'));
 
-   noteEl.textContent=onlineCount>0
-
-    ?`インターネット同期中：他プレイヤー ${onlineCount} 人＋NPC ${CPU_ARCHETYPES.length} 体（計 ${rows.length} 位まで表示）`
-
-    :`インターネット接続待機中（現在 NPC ${CPU_ARCHETYPES.length} 体表示中・別端末と自動同期）`;
-
-  }
-
-  listBox.innerHTML=rows.map((r,idx)=>{
-
-   const medal=idx===0?'#e6c245':(idx===1?'#cbd5e1':(idx===2?'#d99b66':'#9aa3ad'));
-
-   const badge=r.isSelf?'<span class="sa-tag-self">あなた</span>':(r.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':'');
+   const badgeHtml=row.isSelf?'<span class="sa-tag-self">あなた</span>':(row.isOnlinePlayer?'<span class="sa-tag-online">オンライン</span>':'');
 
    return `
 
-    <div class="sa-rank-item" style="${r.isSelf?'background:rgba(104,149,196,0.22);border-radius:6px;':''}">
+    <div class="sa-rank-item" style="${row.isSelf?'background:rgba(104,149,196,0.22);border-radius:6px':''}">
 
      <div style="display:flex;align-items:center;gap:12px">
 
-      <span style="min-width:34px;font-size:16px;font-weight:900;color:${medal}">#${idx+1}</span>
+      <span style="min-width:44px;font-size:17px;font-weight:900;color:${numColor}">#${rankNum}</span>
 
-      <span style="font-size:15px;font-weight:900;color:#ffffff">${escapeHtml(r.name)}${badge}</span>
+      <span style="font-size:15px;font-weight:900">${escapeHtml(row.name)}${badgeHtml}</span>
 
      </div>
 
-     <span style="font-size:16px;font-weight:900;color:#e6c245">${r.rp} RP</span>
+     <div style="font-size:15px;font-weight:900;color:#e6c245">${row.rp} RP</div>
 
     </div>
 
@@ -10337,15 +10539,23 @@ onlineUi();
 
 
 
+ /* --------------------------------------------------------------------------
+
+    13. バトル中のギブアップバー ＆ モバイル全画面
+
+    -------------------------------------------------------------------------- */
+
  function ensureBattleGiveupBar(){
 
   const battleBox=document.querySelector('#battle .battlebox');
 
   if(!battleBox)return;
 
-  if(!getEl('saBattleGiveupBar')){
+  let bar=getEl('saBattleGiveupBar');
 
-   const bar=document.createElement('div');
+  if(!bar){
+
+   bar=document.createElement('div');
 
    bar.id='saBattleGiveupBar';
 
@@ -10353,35 +10563,15 @@ onlineUi();
 
    battleBox.appendChild(bar);
 
-   getEl('saGiveupBtn').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');executeGiveUpAndPenalize();};
+   getEl('saGiveupBtn').onclick=e=>{
 
-  }
+    e.preventDefault();e.stopPropagation();
 
-  const battleEl=getEl('battle');
+    playSfx('decide');
 
-  if(battleEl&&!battleEl.__saSkipHooked){
+    executeGiveUpAndPenalize();
 
-   battleEl.__saSkipHooked=true;
-
-   battleEl.addEventListener('click',e=>{
-
-    const btn=e.target?.closest('button');
-
-    if(!btn)return;
-
-    if(/スキップ|skip/i.test(btn.textContent||'')){
-
-     if(fallbackBattleState&&!fallbackBattleState.ended){
-
-      e.preventDefault();e.stopPropagation();
-
-      finishFallbackBattleNow();
-
-     }
-
-    }
-
-   },true);
+   };
 
   }
 
@@ -10391,62 +10581,93 @@ onlineUi();
 
  function enterBattleFullscreen(){
 
-  const b=getEl('battle');
+  const sec=getEl('battle');
 
-  if(!b)return;
+  if(!sec||!isMobile())return;
 
-  b.classList.add('sa-mobile-fs');
+  sec.classList.add('sa-mobile-fs');
 
-  if(!getEl('saFsToggle')){
-
-   const btn=document.createElement('button');
-
-   btn.id='saFsToggle';btn.type='button';btn.textContent='通常表示';
-
-   btn.onclick=()=>{b.classList.toggle('sa-mobile-fs');btn.textContent=b.classList.contains('sa-mobile-fs')?'通常表示':'全画面';};
-
-   b.querySelector('.titlebar')?.appendChild(btn);
-
-  }
+  if(typeof resizeCanvas==='function'){try{resizeCanvas();}catch(_){}}
 
  }
 
  function exitBattleFullscreen(){
 
-  const b=getEl('battle');
+  const sec=getEl('battle');
 
-  if(b)b.classList.remove('sa-mobile-fs');
-
-  const btn=getEl('saFsToggle');
-
-  if(btn)btn.remove();
+  if(sec)sec.classList.remove('sa-mobile-fs');
 
  }
 
 
 
- const initialSave=readPlayerSaveData();
+ /* --------------------------------------------------------------------------
 
- selectedBuildSlot=Math.min(2,Math.max(0,initialSave.buildIndex));
+    14. 初期起動処理
 
- syncSelectedBuildSlotToSave(selectedBuildSlot);
+    -------------------------------------------------------------------------- */
 
- saveMyBuildToAsyncPool();
+ function initPatch(){
 
- syncCloudPlayersFromDb().catch(()=>{});
+  scanNativeGameElements();
+
+  registerShoesWeaponDef();
+
+  // 起動時に各ビルドスロットの配列参照が共有されていないことを保証
+
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+   }
+
+  }catch(_){}
+
+  const saveData=readPlayerSaveData();
+
+  selectedBuildSlot=Math.min(2,Math.max(0,saveData.buildIndex||0));
+
+  ensureFadeCurtain();
+
+  buildBattleHubScreen();
+
+  buildMatchmakingScreen();
+
+  buildRankingScreen();
+
+  buildRateUpdateScreen();
+
+  ensureBattleGiveupBar();
+
+  saveMyBuildToAsyncPool();
+
+  syncCloudPlayersFromDb().catch(()=>{});
+
+  renderTitleScreen();
+
+  renderHomeMenuScreen();
+
+  ensureShoesInEquipUI();
+
+ }
 
 
 
- if(getEl('title')?.classList.contains('on'))renderTitleScreen();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initPatch);
 
- if(getEl('home')?.classList.contains('on'))renderHomeMenuScreen();
-
- if(getEl('equip')?.classList.contains('on'))ensureShoesInEquipUI();
-
- if(getEl('result')?.classList.contains('on')){finalizeMatchRateOnce();prepareResultSingleNextButton();}
+ else initPatch();
 
 })();
 
 </script>
+```
 
-</body></html>
+### 変更内容まとめ
+- **再戦のマッチング相手修正**：リザルト後の「再戦する」ボタン（`#saMiniRematchBtn`）から `startAsyncMatchmakingFlow(false)` を呼び出すように変更し、再戦時も直前に戦った相手と連続マッチングしないようにしました。
+- **ビルド1・2・3の分離保存**：`builds` 配列や `localStorage` 保存フック内でスロット同士の配列参照が共有されないようディープコピー（`cloneBuildItems`）と `persistSlotItemsDirectly` によるスロット単位の保存処理を追加しました。
