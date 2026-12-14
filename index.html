@@ -2564,26 +2564,21 @@ onlineUi();
 <script>
 
 /* ============================================================================
-
    SLEEP ARENA × 完全修正版
-
-   - CPUとの確実なマッチング＆直前マッチング相手との連続回避（再戦時も別相手とマッチング）
-
-   - ビルド1・2・3の独立保存＆参照分離の徹底
-
-   - シューズが地面に触れた瞬間の青白いエフェクト＆スピードアップ
-
-   - 時間経過で銃が約5秒、シューズが約8秒で破損＆地面貫通落下
-
-   - 勝利・敗北後のリザルト画面「次へ」ボタン＆対戦後選択肢の確実な表示
-
+   - 再戦時も直前とは別の相手（オンライン / CPU）とランダムマッチング
+   - ビルド1・2・3のデータが混ざらず独立保存＆全ビルドでシューズ選択・設置対応
+   - マッチングVS画面およびバトル中の青い「戻る」ボタンを非表示化
+   - 対戦後の「次へ」ボタンを削除し、RP変動後に自動で次の行動選択肢を表示
+   - CPUの耐久力・攻撃頻度・移動AIを全体的に強化
+   - ステージや既存武器の見た目は元のデザインをそのまま維持（シューズのみ専用描画）
+   - スマホ・モバイル環境でのバトル画面を全画面最適化
    ============================================================================ */
 
 (()=>{
 
- if(window.__saFullPatchV50Applied)return;
+ if(window.__saFullPatchV52Applied)return;
 
- window.__saFullPatchV50Applied=true;
+ window.__saFullPatchV52Applied=true;
 
 
 
@@ -2720,6 +2715,8 @@ onlineUi();
  let fallbackBattleRaf=null;
 
  let fallbackBattleState=null;
+
+ let nativeBattleCanvasDetected=false;
 
 
 
@@ -2901,7 +2898,7 @@ onlineUi();
 
   if(screenId==='home')renderHomeMenuScreen();
 
-  if(screenId==='equip')ensureShoesInEquipUI();
+  if(screenId==='equip')ensureShoesSelectableForAllBuilds();
 
   if(screenId==='result'){finalizeMatchRateOnce();prepareResultSingleNextButton();}
 
@@ -2915,7 +2912,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    1. 新装備「シューズ」定義＆選択・設置完全対応（時間経過: 銃5秒 / シューズ8秒）
+    1. 新装備「シューズ」定義＆選択・設置完全対応（ビルド1・2・3独立保存）
 
     -------------------------------------------------------------------------- */
 
@@ -2937,7 +2934,7 @@ onlineUi();
 
   if(!Array.isArray(arr))return [];
 
-  return arr.map(it=>(it&&typeof it==='object')?{...it}:it);
+  return arr.filter(x=>x&&typeof x==='object').map(it=>({...it}));
 
  }
 
@@ -3081,25 +3078,19 @@ onlineUi();
 
      const slot=detectCurrentEquipSlot();
 
-     // 他スロットと同じ配列参照になっていないか確認し、重複参照なら切り離す
+     capturedLiveBuildArrays[slot]=this;
 
      for(let s=0;s<3;s++){
 
-      if(s!==slot&&capturedLiveBuildArrays[s]===this){
-
-       capturedLiveBuildArrays[s]=cloneBuildItems(this.filter(x=>!items.includes(x)));
-
-      }
+      if(s!==slot&&capturedLiveBuildArrays[s]===this)capturedLiveBuildArrays[s]=null;
 
      }
-
-     capturedLiveBuildArrays[slot]=this;
 
      latestCapturedBuilds=latestCapturedBuilds||[[],[],[]];
 
      latestCapturedBuilds[slot]=cloneBuildItems(this);
 
-     persistSlotItemsDirectly(slot,this);
+     persistBuildsToStorage(slot,this);
 
     }
 
@@ -3115,70 +3106,6 @@ onlineUi();
 
 
 
- function persistSlotItemsDirectly(slot,itemsArr){
-
-  const cleanList=cloneBuildItems(itemsArr);
-
-  try{
-
-   if(typeof builds!=='undefined'&&Array.isArray(builds)){
-
-    // builds内の配列同士が同一参照にならないように保護
-
-    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
-
-    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-    if(Array.isArray(builds[slot])&&builds[slot]!==itemsArr){
-
-     builds[slot].splice(0,builds[slot].length,...cleanList);
-
-    }else if(!Array.isArray(builds[slot])){
-
-     builds[slot]=cleanList;
-
-    }
-
-   }
-
-  }catch(_){}
-
-  try{
-
-   for(let i=0;i<localStorage.length;i++){
-
-    const k=localStorage.key(i);
-
-    if(!k||k.startsWith('sa_arena_'))continue;
-
-    const raw=localStorage.getItem(k);
-
-    if(!raw||raw[0]!=='{')continue;
-
-    const obj=JSON.parse(raw);
-
-    if(obj&&Array.isArray(obj.builds)){
-
-     while(obj.builds.length<3)obj.builds.push([]);
-
-     obj.builds[slot]=cleanList;
-
-     localStorage.setItem(k,JSON.stringify(obj));
-
-     break;
-
-    }
-
-   }
-
-  }catch(_){}
-
- }
-
-
-
  (function hookLocalStorageSync(){
 
   try{
@@ -3189,7 +3116,7 @@ onlineUi();
 
    Storage.prototype.setItem=function(k,v){
 
-    let nextVal=v;
+    const res=origSetItem.apply(this,arguments);
 
     try{
 
@@ -3199,59 +3126,29 @@ onlineUi();
 
       if(parsed&&Array.isArray(parsed.builds)){
 
-       while(parsed.builds.length<3)parsed.builds.push([]);
+       latestCapturedBuilds=[
 
-       // 3スロットそれぞれを独立したディープコピー配列として保持
+        cloneBuildItems(parsed.builds[0]),
 
-       const b0=cloneBuildItems(parsed.builds[0]);
+        cloneBuildItems(parsed.builds[1]),
 
-       const b1=cloneBuildItems(parsed.builds[1]);
+        cloneBuildItems(parsed.builds[2])
 
-       const b2=cloneBuildItems(parsed.builds[2]);
-
-       parsed.builds=[b0,b1,b2];
-
-       latestCapturedBuilds=[cloneBuildItems(b0),cloneBuildItems(b1),cloneBuildItems(b2)];
+       ];
 
        for(let s=0;s<3;s++){
 
-        if(Array.isArray(capturedLiveBuildArrays[s])){
+        if(capturedLiveBuildArrays[s]&&Array.isArray(parsed.builds[s])){
 
-         // ライブ配列が他スロットと同一参照になっていれば分離
-
-         if((s>0&&capturedLiveBuildArrays[s]===capturedLiveBuildArrays[0])||(s===2&&capturedLiveBuildArrays[2]===capturedLiveBuildArrays[1])){
+         if(capturedLiveBuildArrays[s].length!==parsed.builds[s].length){
 
           capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
 
-         }else{
-
-          // ライブ配列側にシューズが含まれていて保存側に欠落している場合は保持
-
-          const liveShoes=capturedLiveBuildArrays[s].filter(it=>it&&String(it.type||'').toLowerCase().includes('shoe'));
-
-          if(liveShoes.length>0&&!parsed.builds[s].some(it=>it&&String(it.type||'').toLowerCase().includes('shoe'))){
-
-           parsed.builds[s]=cloneBuildItems(capturedLiveBuildArrays[s]);
-
-           latestCapturedBuilds[s]=cloneBuildItems(capturedLiveBuildArrays[s]);
-
-          }else{
-
-           capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
-
-          }
-
          }
-
-        }else{
-
-         capturedLiveBuildArrays[s]=cloneBuildItems(parsed.builds[s]);
 
         }
 
        }
-
-       nextVal=JSON.stringify(parsed);
 
       }else if(parsed&&Array.isArray(parsed.items)){
 
@@ -3263,7 +3160,7 @@ onlineUi();
 
     }catch(_){}
 
-    return origSetItem.call(this,k,nextVal);
+    return res;
 
    };
 
@@ -3272,6 +3169,62 @@ onlineUi();
   }catch(_){}
 
  })();
+
+
+
+ function persistBuildsToStorage(activeSlot,activeArr){
+
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    while(builds.length<3)builds.push([]);
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(Array.isArray(activeArr)&&builds[activeSlot]!==activeArr){
+
+     builds[activeSlot].splice(0,builds[activeSlot].length,...cloneBuildItems(activeArr));
+
+    }
+
+   }
+
+  }catch(_){}
+
+  if(typeof save==='function'){try{save();}catch(_){}}
+
+  const data=readPlayerSaveData();
+
+  if(data.storageKey&&data.storageObj){
+
+   try{
+
+    const nextBuilds=[
+
+     cloneBuildItems(data.builds[0]),
+
+     cloneBuildItems(data.builds[1]),
+
+     cloneBuildItems(data.builds[2])
+
+    ];
+
+    if(Array.isArray(activeArr))nextBuilds[activeSlot]=cloneBuildItems(activeArr);
+
+    data.storageObj.builds=nextBuilds;
+
+    localStorage.setItem(data.storageKey,JSON.stringify(data.storageObj));
+
+   }catch(_){}
+
+  }
+
+ }
 
 
 
@@ -3343,6 +3296,14 @@ onlineUi();
 
    if(typeof builds!=='undefined'&&Array.isArray(builds)&&Array.isArray(builds[slot])){
 
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    capturedLiveBuildArrays[slot]=builds[slot];
+
     return builds[slot];
 
    }
@@ -3377,7 +3338,7 @@ onlineUi();
 
   }
 
-  persistSlotItemsDirectly(slot,[]);
+  persistBuildsToStorage(slot,[]);
 
  }
 
@@ -3653,7 +3614,7 @@ onlineUi();
 
     if(window.__saSelectingShoesInternal)return;
 
-    const clickedCard=e.target?.closest('#saEquipShoesBtn, button, [data-type], [data-part], [data-item], .choice, .item, .part');
+    const clickedCard=e.target?.closest('#saEquipShoesBtn, button, [data-type], [data-part], [data-item], .choice, .item, .part, .tab');
 
     if(!clickedCard)return;
 
@@ -3661,35 +3622,27 @@ onlineUi();
 
 
 
-    const sig=((clickedCard.dataset?.type||'')+(clickedCard.dataset?.part||'')+(clickedCard.dataset?.item||'')+(clickedCard.textContent||'')).toLowerCase();
+    const txt=(clickedCard.textContent||'').trim();
 
-    if(/build\s*[123]|ビルド\s*[123]|^[123]$/i.test((clickedCard.textContent||'').trim())){
+    if(/build\s*[123]|ビルド\s*[123]|^[123]$/i.test(txt)){
 
      setTimeout(()=>{
+
+      ensureShoesSelectableForAllBuilds();
 
       const slot=detectCurrentEquipSlot();
 
       selectedBuildSlot=slot;
 
-      try{
-
-       if(typeof builds!=='undefined'&&Array.isArray(builds)){
-
-        if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
-
-        if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-        if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-        capturedLiveBuildArrays[slot]=cloneBuildItems(builds[slot]);
-
-       }
-
-      }catch(_){}
-
      },0);
 
+     return;
+
     }
+
+
+
+    const sig=((clickedCard.dataset?.type||'')+(clickedCard.dataset?.part||'')+(clickedCard.dataset?.item||'')+txt).toLowerCase();
 
     if(/リセット|全消|クリア|reset|clear/.test(sig)){
 
@@ -3915,6 +3868,46 @@ onlineUi();
 
 
 
+ function ensureShoesSelectableForAllBuilds(){
+
+  const equipEl=getEl('equip');
+
+  if(!equipEl)return;
+
+  ensureShoesInEquipUI();
+
+  const slot=detectCurrentEquipSlot();
+
+  try{
+
+   if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    while(builds.length<3)builds.push([]);
+
+    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
+
+    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
+
+    capturedLiveBuildArrays[slot]=builds[slot];
+
+   }
+
+  }catch(_){}
+
+  if(window.__saForcedEquipType==='shoes'){
+
+   setNativeSelectedWeaponVars('shoes');
+
+   syncShoesButtonHighlight(equipEl);
+
+  }
+
+ }
+
+
+
  if(typeof renderEquip==='function'&&!renderEquip.__saShoesHooked){
 
   const origRenderEquip=renderEquip;
@@ -3923,7 +3916,7 @@ onlineUi();
 
    const res=origRenderEquip.apply(this,arguments);
 
-   try{ensureShoesInEquipUI();}catch(_){}
+   try{ensureShoesSelectableForAllBuilds();}catch(_){}
 
    return res;
 
@@ -3943,7 +3936,7 @@ onlineUi();
 
   if(getEl('equip')?.classList.contains('on')){
 
-   ensureShoesInEquipUI();
+   ensureShoesSelectableForAllBuilds();
 
   }
 
@@ -4653,6 +4646,16 @@ onlineUi();
 
   .sa-back-btn:hover{filter:brightness(1.12);}
 
+  #battle.on .sa-back-btn,
+
+  #battle.on [data-go="home"],
+
+  #battle.on [data-go="modes"],
+
+  #battle.on [data-go="stages"],
+
+  #matchmakingScreen.is-vs .sa-back-btn{display:none!important;pointer-events:none!important;}
+
   #home.sa-ui-screen.on{position:fixed!important;inset:0!important;z-index:905!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:100vw!important;height:100dvh!important;margin:0!important;padding:20px!important;box-sizing:border-box!important;overflow-y:auto!important;}
 
   #home.sa-ui-screen:not(.sa-temp-unhide) > :not(#saHomeMenuWrap){opacity:0!important;pointer-events:none!important;position:absolute!important;}
@@ -4745,11 +4748,7 @@ onlineUi();
 
   .sa-tag-self{display:inline-block;background:#e6c245;color:#22252a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:4px;margin-left:6px;vertical-align:middle;}
 
-  #result.on .result button:not(#saResultNextBtn),#result.on .result .row button:not(#saResultNextBtn){display:none!important;}
-
-  #saResultNextBtn{display:inline-flex!important;align-items:center;justify-content:center;min-width:210px;padding:13px 36px;margin-top:18px;border-radius:8px;font-size:17px;font-weight:900;letter-spacing:2px;color:#ffffff;background:#5279a3;border:2px solid #7ca3cc;cursor:pointer;transition:filter .12s;position:relative;z-index:20;}
-
-  #saResultNextBtn:hover{filter:brightness(1.12);}
+  #result.on .result button,#result.on .result .row button,#saResultNextBtn{display:none!important;}
 
   .sa-rate-card{width:min(440px,92vw);background:#353739;border:2px solid #5c6065;border-radius:12px;padding:24px 20px 24px;text-align:center;}
 
@@ -4779,9 +4778,7 @@ onlineUi();
 
   .sa-rate-rank-line{font-size:15px;font-weight:900;color:#5cc2f2;margin-top:4px;}
 
-  .sa-rate-next-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-width:190px;padding:11px 30px;margin-top:16px;border-radius:8px;font-size:16px;font-weight:900;letter-spacing:2px;color:#ffffff;background:#5279a3;border:2px solid #7ca3cc;cursor:pointer;transition:filter .12s;}
-
-  .sa-rate-next-btn:hover{filter:brightness(1.12);}
+  .sa-rate-next-btn{display:none!important;}
 
   .sa-mini-modal-backdrop{position:fixed;inset:0;z-index:1300;background:rgba(14,16,19,0.55);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s ease;}
 
@@ -4843,19 +4840,21 @@ onlineUi();
 
    .sa-name-box{margin-left:0!important;}
 
-   #battle.sa-mobile-fs{position:fixed!important;inset:0!important;z-index:980!important;margin:0!important;padding:6px!important;width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;justify-content:center!important;overflow:hidden!important}
+   #battle.sa-mobile-fs{position:fixed!important;inset:0!important;z-index:980!important;margin:0!important;padding:4px 6px!important;width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;box-sizing:border-box!important;overflow:hidden!important}
 
-   #battle.sa-mobile-fs .titlebar{flex-wrap:wrap;gap:6px;padding:6px 8px;margin-bottom:6px}
+   #battle.sa-mobile-fs .titlebar{flex-wrap:wrap;gap:4px;padding:4px 8px;margin-bottom:4px;flex-shrink:0}
 
-   #battle.sa-mobile-fs .titlebar h2{font-size:14px}
+   #battle.sa-mobile-fs .titlebar h2{font-size:13px}
 
-   #battle.sa-mobile-fs .titlebar button,#battle.sa-mobile-fs .titlebar select{padding:5px 8px;min-height:30px;font-size:11px}
+   #battle.sa-mobile-fs .titlebar button,#battle.sa-mobile-fs .titlebar select{padding:4px 7px;min-height:28px;font-size:11px}
 
-   #battle.sa-mobile-fs .battlebox{padding:6px!important;overflow:hidden!important}
+   #battle.sa-mobile-fs .battlebox{flex:1 1 auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;padding:6px!important;overflow:hidden!important}
 
-   #battle.sa-mobile-fs .arena{width:100%!important;height:min(48dvh,56vw)!important;max-height:none!important}
+   #battle.sa-mobile-fs .arena{width:100%!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important}
 
-   #battle.sa-mobile-fs #arena{width:100%!important;height:100%!important}
+   #battle.sa-mobile-fs #arena{width:100%!important;height:100%!important;object-fit:contain!important}
+
+   #battle.sa-mobile-fs #saBattleGiveupBar{flex-shrink:0;padding:7px 0!important;margin-top:4px!important}
 
   }
 
@@ -5425,37 +5424,13 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    6. セーブデータ読み取り ＆ 書き込み（ビルド1・2・3を完全独立管理）
+    6. セーブデータ読み取り ＆ 書き込み（ビルド1・2・3完全独立）
 
     -------------------------------------------------------------------------- */
 
  function readPlayerSaveData(){
 
-  let liveBuilds=null;
-
-  try{
-
-   if(typeof builds!=='undefined'&&Array.isArray(builds)){
-
-    // builds配列内で同一参照が共有されていたら切り離す
-
-    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
-
-    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-    liveBuilds=[cloneBuildItems(builds[0]),cloneBuildItems(builds[1]),cloneBuildItems(builds[2])];
-
-   }
-
-  }catch(_){}
-
-  if(!liveBuilds&&Array.isArray(latestCapturedBuilds)){
-
-   liveBuilds=[cloneBuildItems(latestCapturedBuilds[0]),cloneBuildItems(latestCapturedBuilds[1]),cloneBuildItems(latestCapturedBuilds[2])];
-
-  }
+  let liveBuilds=(typeof builds!=='undefined'&&Array.isArray(builds))?builds:latestCapturedBuilds;
 
   let liveIdx=(typeof buildIndex==='number')?buildIndex:null;
 
@@ -5511,29 +5486,29 @@ onlineUi();
 
 
 
-  const rawBuilds=storeBuilds||liveBuilds||[[],[],[]];
+  const rawBuilds=liveBuilds||storeBuilds||[[],[],[]];
 
-  const resolveSlot=s=>{
+  const getSlotArray=slotIdx=>{
 
-   if(liveBuilds&&Array.isArray(liveBuilds[s])){
+   if(Array.isArray(liveBuilds)&&Array.isArray(liveBuilds[slotIdx])){
 
-    return cloneBuildItems(liveBuilds[s]);
-
-   }
-
-   if(Array.isArray(rawBuilds[s])){
-
-    return cloneBuildItems(rawBuilds[s]);
+    return cloneBuildItems(liveBuilds[slotIdx]);
 
    }
 
-   if(Array.isArray(capturedLiveBuildArrays[s])){
+   if(Array.isArray(capturedLiveBuildArrays[slotIdx])){
 
-    return cloneBuildItems(capturedLiveBuildArrays[s]);
+    return cloneBuildItems(capturedLiveBuildArrays[slotIdx]);
 
    }
 
-   return [];
+   if(Array.isArray(storeBuilds)&&Array.isArray(storeBuilds[slotIdx])){
+
+    return cloneBuildItems(storeBuilds[slotIdx]);
+
+   }
+
+   return cloneBuildItems(rawBuilds[slotIdx]||[]);
 
   };
 
@@ -5541,7 +5516,7 @@ onlineUi();
 
   return {
 
-   builds:[resolveSlot(0),resolveSlot(1),resolveSlot(2)],
+   builds:[getSlotArray(0),getSlotArray(1),getSlotArray(2)],
 
    buildIndex:Number.isFinite(liveIdx)?liveIdx:(Number.isFinite(storeIdx)?storeIdx:0),
 
@@ -5565,9 +5540,13 @@ onlineUi();
 
   selectedBuildSlot=Math.min(2,Math.max(0,Number(slotIdx)||0));
 
+  if(typeof buildIndex!=='undefined')buildIndex=selectedBuildSlot;
+
   try{
 
    if(typeof builds!=='undefined'&&Array.isArray(builds)){
+
+    while(builds.length<3)builds.push([]);
 
     if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
 
@@ -5578,8 +5557,6 @@ onlineUi();
    }
 
   }catch(_){}
-
-  if(typeof buildIndex!=='undefined')buildIndex=selectedBuildSlot;
 
   if(typeof save==='function'){try{save();}catch(_){}}
 
@@ -5613,7 +5590,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    7. 睡眠関連CPU20種
+    7. 睡眠関連CPU20種（耐久力・攻撃頻度・移動速度強化済み）
 
     -------------------------------------------------------------------------- */
 
@@ -5787,7 +5764,9 @@ onlineUi();
 
   const dObj=typeof defs==='object'&&defs?defs:{};
 
-  const mult=boostDurability?1.42:1.20;
+  // CPUを全体的に強化（武器耐久・攻撃倍率・攻撃頻度を大幅アップ）
+
+  const mult=boostDurability?1.85:1.58;
 
   const bothItems=ensureBothSidesArmed(arch.items||[]);
 
@@ -5797,7 +5776,7 @@ onlineUi();
 
    const isShoe=String(wType).toLowerCase().includes('shoe');
 
-   const baseHp=isShoe?SHOES_MAX_HP:Math.round((dObj[wType]?.hp||26)*mult);
+   const baseHp=isShoe?Math.round(SHOES_MAX_HP*1.35):Math.round((dObj[wType]?.hp||28)*mult);
 
    return {...it,id:it.id||(idx+1),type:wType,hp:baseHp,maxHp:baseHp,cool:0};
 
@@ -5809,7 +5788,7 @@ onlineUi();
 
    name:arch.name,
 
-   aggression:arch.aggression||1.25,
+   aggression:Math.max(1.45,(arch.aggression||1.25)*1.22),
 
    rp:getArchetypeCurrentRp(arch),
 
@@ -5883,7 +5862,7 @@ onlineUi();
 
   const slot=Math.min(2,Math.max(0,selectedBuildSlot));
 
-  const rawItems=saveData.builds[slot]||[];
+  const rawItems=saveData.builds[slot]||saveData.builds[0]||[];
 
   const myUid=getDeviceUid();
 
@@ -6103,7 +6082,7 @@ onlineUi();
 
   fighter.initialItems=rebuilt.map(i=>({...i}));
 
-  fighter.__saAggression=Number(loadout.aggression)||1.25;
+  fighter.__saAggression=Number(loadout.aggression)||1.45;
 
   fighter.__saAppliedLockId=lockId;
 
@@ -6225,11 +6204,11 @@ onlineUi();
 
   eF.initialItems=arch.items.map(it=>({...it}));
 
-  eF.__saAggression=arch.aggression||1.25;
+  eF.__saAggression=arch.aggression||1.45;
 
 
 
-  const targetCpuHp=Math.max(Number(eF.maxHp)||140,165);
+  const targetCpuHp=Math.max(Number(eF.maxHp)||165,210);
 
   eF.maxHp=targetCpuHp;
 
@@ -6789,7 +6768,7 @@ onlineUi();
 
   const towardDir=dx>=0?1:-1;
 
-  const aggr=Number(eF.__saAggression)||1.25;
+  const aggr=Math.max(1.45,Number(eF.__saAggression)||1.45);
 
 
 
@@ -6799,29 +6778,29 @@ onlineUi();
 
     if(!it||typeof it.cool!=='number'||it.cool<=0)continue;
 
-    it.cool=Math.max(0,it.cool-Math.min(0.0025*aggr,it.cool*0.05));
+    it.cool=Math.max(0,it.cool-Math.min(0.0042*aggr,it.cool*0.08));
 
    }
 
   }
 
-  if(typeof eF.facing==='number'&&dist>35)eF.facing=towardDir;
+  if(typeof eF.facing==='number'&&dist>28)eF.facing=towardDir;
 
   if(typeof eF.vx==='number'){
 
    const curSpeed=Math.abs(eF.vx);
 
-   if(dist>135&&curSpeed<195*aggr)eF.vx+=towardDir*(9.8*aggr);
+   if(dist>115&&curSpeed<235*aggr)eF.vx+=towardDir*(13.5*aggr);
 
-   else if(dist>75&&dist<=135&&curSpeed<125)eF.vx+=towardDir*(5.2*aggr);
+   else if(dist>62&&dist<=115&&curSpeed<155)eF.vx+=towardDir*(7.8*aggr);
 
   }
 
   if(typeof eF.vy==='number'&&Math.abs(eF.vy)<4){
 
-   if(dy<-48&&Math.random()<0.055*aggr)eF.vy=-390;
+   if(dy<-42&&Math.random()<0.08*aggr)eF.vy=-410;
 
-   else if(dist<165&&Math.random()<0.018*aggr)eF.vy=-330;
+   else if(dist<175&&Math.random()<0.028*aggr)eF.vy=-350;
 
   }
 
@@ -6933,7 +6912,7 @@ onlineUi();
 
  function launchFallbackBattleRenderer(){
 
-  if(fallbackBattleRaf||!getEl('battle')?.classList.contains('on'))return;
+  if(fallbackBattleRaf||nativeBattleCanvasDetected||!getEl('battle')?.classList.contains('on'))return;
 
 
 
@@ -6963,7 +6942,7 @@ onlineUi();
 
    orn:saveData.orn,
 
-   items:(saveData.builds[selectedBuildSlot]||[]).map(it=>({...it}))
+   items:(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(it=>({...it}))
 
   };
 
@@ -6987,7 +6966,7 @@ onlineUi();
 
    hp:100,maxHp:100,
 
-   aggression:Number(ld.aggression)||1.25,
+   aggression:Number(ld.aggression)||1.45,
 
    items:(ld.items||[]).map((it,idx)=>{
 
@@ -6995,7 +6974,7 @@ onlineUi();
 
     const isShoe=String(wType).toLowerCase().includes('shoe');
 
-    const baseHp=isShoe?SHOES_MAX_HP:(Number(it.maxHp)||Number(it.hp)||dObj[wType]?.hp||26);
+    const baseHp=isShoe?SHOES_MAX_HP:(Number(it.maxHp)||Number(it.hp)||dObj[wType]?.hp||28);
 
     const itemObj={...it,id:it.id||(idx+1),type:wType,hp:baseHp,maxHp:baseHp,cool:0};
 
@@ -7505,13 +7484,13 @@ onlineUi();
 
    const now=performance.now();
 
-   if(!fallbackBattleRaf&&(now-battleStartedAt>260)&&(now-lastFighterRenderTime>320)){
+   if(!fallbackBattleRaf&&!nativeBattleCanvasDetected&&(now-battleStartedAt>520)&&(now-lastFighterRenderTime>520)){
 
     launchFallbackBattleRenderer();
 
    }
 
-  },120);
+  },150);
 
  }
 
@@ -8367,6 +8346,8 @@ onlineUi();
 
 
 
+   // 元の武器ビジュアルは変更せず、新パーツのシューズのみ専用ベクター描画を行う
+
    for(const f of fighters){
 
     if(!f||!Array.isArray(f.items)||Number(f.hp)<=0)continue;
@@ -8381,9 +8362,7 @@ onlineUi();
 
      const isShoe=String(it.type||'').toLowerCase().includes('shoe');
 
-     const isGun=String(it.type||'').toLowerCase().includes('gun');
-
-     if(!isShoe&&!isGun)continue;
+     if(!isShoe)continue;
 
      const pos=computeExactWeaponTransformForFighter(f,it,cache,ctx.canvas);
 
@@ -9027,6 +9006,8 @@ onlineUi();
 
      lastFighterRenderTime=performance.now();
 
+     nativeBattleCanvasDetected=true;
+
      try{
 
       const m=this.getTransform();
@@ -9097,7 +9078,7 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    11. オーバーレイ開閉 ＆ リザルト「次へ」 ＆ レート変動演出
+    11. オーバーレイ開閉 ＆ リザルト自動遷移 ＆ レート変動演出
 
     -------------------------------------------------------------------------- */
 
@@ -9130,6 +9111,10 @@ onlineUi();
   cancelAnimationFrame(rateAnimFrame);
 
   clearTimeout(rateModalTimer);
+
+  const mmScreen=getEl('matchmakingScreen');
+
+  if(mmScreen)mmScreen.classList.remove('is-vs');
 
   const modal=getEl('saRateMiniModalBackdrop');
 
@@ -9297,37 +9282,19 @@ onlineUi();
 
   if(!resSec)return;
 
-  const resCard=resSec.querySelector('.result')||resSec;
+  // リザルト画面の「次へ」ボタンは不要なため、そのままRP変動画面へ自動遷移
 
-  let nextBtn=getEl('saResultNextBtn');
+  const info=finalizeMatchRateOnce();
 
-  if(!nextBtn){
+  setTimeout(()=>{
 
-   nextBtn=document.createElement('button');
+   if(getEl('result')?.classList.contains('on')){
 
-   nextBtn.id='saResultNextBtn';
+    openRateUpdateScreen(info);
 
-   nextBtn.type='button';
+   }
 
-   nextBtn.textContent='次へ';
-
-   nextBtn.onclick=e=>{
-
-    e.preventDefault();e.stopPropagation();
-
-    playSfx('decide');
-
-    openRateUpdateScreen(finalizeMatchRateOnce());
-
-   };
-
-  }
-
-  if(nextBtn.parentElement!==resCard){
-
-   resCard.appendChild(nextBtn);
-
-  }
+  },350);
 
  }
 
@@ -9365,8 +9332,6 @@ onlineUi();
 
     <div class="sa-rate-rank-line" id="saRateRankLine">順位: #1</div>
 
-    <div><button type="button" class="sa-rate-next-btn" id="saRateCardNextBtn">次へ</button></div>
-
    </div>
 
    <div class="sa-mini-modal-backdrop" id="saRateMiniModalBackdrop">
@@ -9395,20 +9360,6 @@ onlineUi();
 
 
 
-  getEl('saRateCardNextBtn').onclick=e=>{
-
-   e.preventDefault();e.stopPropagation();
-
-   playSfx('decide');
-
-   const modal=getEl('saRateMiniModalBackdrop');
-
-   if(modal)modal.classList.add('open');
-
-  };
-
-
-
   getEl('saMiniRematchBtn').onclick=e=>{
 
    e.preventDefault();e.stopPropagation();playSfx('decide');
@@ -9417,7 +9368,7 @@ onlineUi();
 
    lastMatchRateResult=null;activeBattleLoadoutLock=null;hideAllCustomOverlays();
 
-   // 再戦時は直前に戦った相手と連続マッチングしないよう false を渡す
+   // 再戦時も直前と同じ相手固定ではなく、新規マッチング（直前の相手は除外）で検索する
 
    if(wasRanked)startAsyncMatchmakingFlow(false);
 
@@ -9521,7 +9472,7 @@ onlineUi();
 
    const saveData=readPlayerSaveData();
 
-   drawFighterWithGear(c,cv.width/2,cv.height/2,0.85,saveData.color,saveData.orn,saveData.builds[selectedBuildSlot]||[],false,true,{width:cv.width,height:cv.height,pad:12});
+   drawFighterWithGear(c,cv.width/2,cv.height/2,0.85,saveData.color,saveData.orn,saveData.builds[selectedBuildSlot]||saveData.builds[0]||[],false,true,{width:cv.width,height:cv.height,pad:12});
 
   }
 
@@ -9545,13 +9496,13 @@ onlineUi();
 
     playSfx('decide');
 
-    rateModalTimer=setTimeout(()=>{if(getEl('rateUpdateScreen')?.classList.contains('on')&&modal)modal.classList.add('open');},650);
+    rateModalTimer=setTimeout(()=>{if(getEl('rateUpdateScreen')?.classList.contains('on')&&modal)modal.classList.add('open');},500);
 
     return;
 
    }
 
-   const duration=1100,t0=performance.now();
+   const duration=1050,t0=performance.now();
 
    let lastTickStep=-1;
 
@@ -9579,7 +9530,7 @@ onlineUi();
 
      playSfx('found');
 
-     rateModalTimer=setTimeout(()=>{if(getEl('rateUpdateScreen')?.classList.contains('on')&&modal)modal.classList.add('open');},420);
+     rateModalTimer=setTimeout(()=>{if(getEl('rateUpdateScreen')?.classList.contains('on')&&modal)modal.classList.add('open');},380);
 
     }
 
@@ -9587,7 +9538,7 @@ onlineUi();
 
    rateAnimFrame=requestAnimationFrame(stepAnim);
 
-  },350);
+  },320);
 
  }
 
@@ -9601,6 +9552,8 @@ onlineUi();
 
   lastFighterRenderTime=0;
 
+  nativeBattleCanvasDetected=false;
+
   stopBattleWatchdog();
 
   stopFallbackBattleEngine();
@@ -9612,6 +9565,14 @@ onlineUi();
   readyBannerUntil=battleStartedAt+1050;
 
   ensureBattleGiveupBar();
+
+  // バトル画面上部の青い「戻る」ボタンを非表示にする
+
+  document.querySelectorAll('#battle .sa-back-btn, #battle [data-go="home"], #battle [data-go="modes"], #battle [data-go="stages"]').forEach(btn=>{
+
+   btn.style.display='none';
+
+  });
 
   if(isMobile())enterBattleFullscreen();
 
@@ -9655,25 +9616,7 @@ onlineUi();
 
 
 
-   if(targetId==='equip'){
-
-    try{
-
-     if(typeof builds!=='undefined'&&Array.isArray(builds)){
-
-      if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
-
-      if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-      if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-     }
-
-    }catch(_){}
-
-    ensureShoesInEquipUI();
-
-   }
+   if(targetId==='equip')ensureShoesSelectableForAllBuilds();
 
    if(targetId==='title')renderTitleScreen();
 
@@ -9897,7 +9840,7 @@ onlineUi();
 
     if(!getEl('equip')?.classList.contains('on'))forceSwitchScreen('equip');
 
-    setTimeout(ensureShoesInEquipUI,30);
+    setTimeout(ensureShoesSelectableForAllBuilds,30);
 
    };
 
@@ -10171,7 +10114,7 @@ onlineUi();
 
 
 
-  // 再戦時は直前と同じ相手を探す
+  // 再戦時は直前と同じ相手を探す（明示指定時のみ）
 
   if(isIntentionalRematch&&(lastMatchedOpponentId||lastMatchedOpponentName)){
 
@@ -10257,31 +10200,51 @@ onlineUi();
 
   try{if(typeof mode!=='undefined')mode='cpu';}catch(_){}
 
-  try{if(typeof gameMode!=='undefined')gameMode='cpu';}catch(_){}
+  if(pickedStage.key&&typeof stageKey!=='undefined'){
 
-  try{if(typeof stageKey!=='undefined'&&pickedStage?.key)stageKey=pickedStage.key;}catch(_){}
+   try{stageKey=pickedStage.key;}catch(_){}
 
-  try{if(typeof curStage!=='undefined'&&pickedStage?.key)curStage=pickedStage.key;}catch(_){}
+  }
 
 
 
   let launched=false;
 
-  if(pickedStage?.btn)fireNativeElement(pickedStage.btn);
+  if(typeof startBattle==='function'){
 
-  if(nativeRegistry.stageStartBtn)launched=fireNativeElement(nativeRegistry.stageStartBtn);
+   try{startBattle('cpu');launched=true;}catch(_){}
 
+   if(!launched){try{startBattle();launched=true;}catch(_){}}
 
+  }
 
-  if(!launched&&typeof startBattle==='function'){
+  if(!launched&&typeof beginBattle==='function'){
 
-   try{startBattle(pickedStage?.key);launched=true;}catch(_){}
+   try{beginBattle();launched=true;}catch(_){}
 
   }
 
   if(!launched&&typeof initBattle==='function'){
 
-   try{initBattle(pickedStage?.key);launched=true;}catch(_){}
+   try{initBattle();launched=true;}catch(_){}
+
+  }
+
+
+
+  if(!getEl('battle')?.classList.contains('on')){
+
+   fireNativeElement(nativeRegistry.battleBtn);
+
+   fireNativeElement(nativeRegistry.cpuModeBtn);
+
+   const freshStage=pickedStage.btn?pickedStage:pickRandomStageFromGrid();
+
+   if(freshStage.btn)fireNativeElement(freshStage.btn);
+
+   const startInStages=nativeRegistry.stageStartBtn||Array.from(document.querySelectorAll('#stages button, #stages .btn')).find(b=>!b.closest('#stageGrid')&&!b.dataset?.go&&!/戻る/.test(b.textContent||''));
+
+   if(startInStages)fireNativeElement(startInStages);
 
   }
 
@@ -10295,23 +10258,17 @@ onlineUi();
 
   onEnterBattleScreen();
 
-  setTimeout(()=>{
-
-   if(getEl('battle')?.classList.contains('on')&&!fallbackBattleRaf&&(performance.now()-lastFighterRenderTime>240)){
-
-    launchFallbackBattleRenderer();
-
-   }
-
-  },220);
-
  }
 
 
 
- function startAsyncMatchmakingFlow(isRematch=false){
+ function startAsyncMatchmakingFlow(isIntentionalRematch=false){
 
   buildMatchmakingScreen();
+
+  ensureFadeCurtain();
+
+  syncSelectedBuildSlotToSave(selectedBuildSlot);
 
   saveMyBuildToAsyncPool();
 
@@ -10323,31 +10280,43 @@ onlineUi();
 
   const saveData=readPlayerSaveData();
 
-  const myItems=(saveData.builds[selectedBuildSlot]||[]).map(it=>({...it}));
-
-  const opp=pickOpponentBuildForAsync(isRematch);
-
-  const pickedStage=pickRandomStageFromGrid();
+  const myItems=(saveData.builds[selectedBuildSlot]||saveData.builds[0]||[]).map(it=>({...it}));
 
 
-
-  currentOpponentProfile={name:opp.name,rp:opp.rp||990};
 
   isMatchmakingActive=true;
 
-  clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
+  clearTimeout(matchmakingTimer);
+
+  clearTimeout(vsLaunchTimer);
 
 
+
+  const mmScreen=getEl('matchmakingScreen');
+
+  if(mmScreen)mmScreen.classList.remove('is-vs');
 
   showCustomOverlay('matchmakingScreen');
 
-  getEl('saMmCancelBtn').style.display='';
 
-  getEl('saMmStatusText').textContent=isRematch?'再戦の準備中...':'対戦相手を検索中...';
 
-  getEl('saMmSearchingView').style.display='flex';
+  const statusEl=getEl('saMmStatusText');
 
-  getEl('saMmVsView').style.display='none';
+  if(statusEl)statusEl.textContent=isIntentionalRematch?'再戦の準備中...':'対戦相手を検索中...';
+
+
+
+  const searchView=getEl('saMmSearchingView'),vsView=getEl('saMmVsView'),cancelBtn=getEl('saMmCancelBtn');
+
+  if(searchView)searchView.style.display='flex';
+
+  if(vsView)vsView.style.display='none';
+
+  if(cancelBtn)cancelBtn.style.display='';
+
+  if(getEl('saMmSoloName'))getEl('saMmSoloName').textContent=prof.name;
+
+  if(getEl('saMmSoloRp'))getEl('saMmSoloRp').textContent=`${prof.rp} RP`;
 
 
 
@@ -10355,65 +10324,71 @@ onlineUi();
 
   if(soloCv){
 
-   const sc=soloCv.getContext('2d');sc.clearRect(0,0,soloCv.width,soloCv.height);
+   const c=soloCv.getContext('2d');c.clearRect(0,0,soloCv.width,soloCv.height);
 
-   drawFighterWithGear(sc,soloCv.width/2,soloCv.height/2,1.15,saveData.color,saveData.orn,myItems,false,true,{width:soloCv.width,height:soloCv.height,pad:20});
+   drawFighterWithGear(c,soloCv.width/2,soloCv.height/2,1.12,saveData.color,saveData.orn,myItems,false,true,{width:soloCv.width,height:soloCv.height,pad:22});
 
   }
 
-  getEl('saMmSoloName').textContent=prof.name;
-
-  getEl('saMmSoloRp').textContent=`${prof.rp} RP`;
 
 
-
-  const searchDelay=isRematch?420:(1100+Math.floor(Math.random()*900));
+  const waitMs=isIntentionalRematch?600:(950+Math.floor(Math.random()*950));
 
   matchmakingTimer=setTimeout(()=>{
 
    if(!isMatchmakingActive)return;
 
+   const opp=pickOpponentBuildForAsync(isIntentionalRematch);
+
+   currentOpponentProfile={name:opp.name,rp:opp.rp||990};
+
+
+
    playSfx('found');
 
-   getEl('saMmCancelBtn').style.display='none';
+   const mmEl=getEl('matchmakingScreen');
 
-   getEl('saMmStatusText').textContent='対戦相手が見つかりました！（HP100固定）';
+   if(mmEl)mmEl.classList.add('is-vs');
 
-   getEl('saMmSearchingView').style.display='none';
+   if(cancelBtn)cancelBtn.style.display='none';
 
-   getEl('saMmVsView').style.display='grid';
+   if(statusEl)statusEl.textContent='対戦相手が見つかりました！（HP100固定）';
 
+   if(searchView)searchView.style.display='none';
 
-
-   const lCv=getEl('saVsLeftCv');
-
-   if(lCv){
-
-    const lc=lCv.getContext('2d');lc.clearRect(0,0,lCv.width,lCv.height);
-
-    drawFighterWithGear(lc,lCv.width/2,lCv.height/2,1.12,saveData.color,saveData.orn,myItems,false,true,{width:lCv.width,height:lCv.height,pad:20});
-
-   }
-
-   getEl('saVsLeftName').textContent=prof.name;
-
-   getEl('saVsLeftRp').textContent=`${prof.rp} RP`;
+   if(vsView)vsView.style.display='grid';
 
 
 
-   const rCv=getEl('saVsRightCv');
+   if(getEl('saVsLeftName'))getEl('saVsLeftName').textContent=prof.name;
 
-   if(rCv){
+   if(getEl('saVsLeftRp'))getEl('saVsLeftRp').textContent=`${prof.rp} RP`;
 
-    const rc=rCv.getContext('2d');rc.clearRect(0,0,rCv.width,rCv.height);
+   if(getEl('saVsRightName'))getEl('saVsRightName').textContent=opp.name;
 
-    drawFighterWithGear(rc,rCv.width/2,rCv.height/2,1.12,opp.color,opp.orn,opp.items||[],true,true,{width:rCv.width,height:rCv.height,pad:20});
+   if(getEl('saVsRightRp'))getEl('saVsRightRp').textContent=`${opp.rp||990} RP`;
+
+
+
+   const leftCv=getEl('saVsLeftCv');
+
+   if(leftCv){
+
+    const c=leftCv.getContext('2d');c.clearRect(0,0,leftCv.width,leftCv.height);
+
+    drawFighterWithGear(c,leftCv.width/2,leftCv.height/2,1.02,saveData.color,saveData.orn,myItems,false,true,{width:leftCv.width,height:leftCv.height,pad:22});
 
    }
 
-   getEl('saVsRightName').textContent=opp.name;
+   const rightCv=getEl('saVsRightCv');
 
-   getEl('saVsRightRp').textContent=`${opp.rp||990} RP`;
+   if(rightCv){
+
+    const c=rightCv.getContext('2d');c.clearRect(0,0,rightCv.width,rightCv.height);
+
+    drawFighterWithGear(c,rightCv.width/2,rightCv.height/2,1.02,opp.color,opp.orn,opp.items||[],true,true,{width:rightCv.width,height:rightCv.height,pad:22});
+
+   }
 
 
 
@@ -10425,19 +10400,29 @@ onlineUi();
 
 
 
+    const pickedStage=pickRandomStageFromGrid();
+
     const myLoadout={name:prof.name,color:saveData.color,orn:saveData.orn,items:myItems.map(it=>({...it}))};
 
-    const oppLoadout={name:opp.name,rp:opp.rp||990,color:opp.color,orn:opp.orn,aggression:opp.aggression||1.25,items:(opp.items||[]).map(it=>({...it}))};
-
-    const lockId='lock_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    const oppLoadout={name:opp.name,rp:opp.rp||990,color:opp.color,orn:opp.orn,aggression:opp.aggression||1.45,items:(opp.items||[]).map(it=>({...it}))};
 
 
 
-    activeAsyncMatch={oppName:opp.name,oppRp:opp.rp||990,stageName:pickedStage.name};
+    activeAsyncMatch={
 
-    pendingCustomMatch={lockId,myLoadout,oppLoadout,isRankedAsync:true,chosenStageName:pickedStage.name};
+     oppName:opp.name,oppRp:opp.rp||990,oppColor:opp.color,oppOrn:opp.orn,
 
-    activeBattleLoadoutLock={lockId,isRankedAsync:true,myLoadout,oppLoadout,mySig:computeLoadoutSignature(myLoadout.items),oppSig:computeLoadoutSignature(oppLoadout.items)};
+     oppItems:oppLoadout.items,myItems:myLoadout.items,isOnlinePlayer:!!opp.isOnlinePlayer
+
+    };
+
+    pendingCustomMatch={
+
+     lockId:'match_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+
+     myLoadout,oppLoadout,isRankedAsync:true,chosenStageName:pickedStage.name
+
+    };
 
 
 
@@ -10445,15 +10430,13 @@ onlineUi();
 
      hideAllCustomOverlays();
 
-     syncSelectedBuildSlotToSave(selectedBuildSlot);
-
      launchBattleViaNativeOrFallback(pickedStage);
 
     });
 
-   },1400);
+   },1050);
 
-  },searchDelay);
+  },waitMs);
 
  }
 
@@ -10473,9 +10456,11 @@ onlineUi();
 
    <button type="button" class="sa-back-btn" id="saRankBackBtn">戻る</button>
 
-   <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:900;letter-spacing:1.2px">ランキング</h2>
+   <div style="font-size:20px;font-weight:900;margin-bottom:4px;color:#ffffff">ランクマッチ ランキング</div>
 
-   <div class="sa-rank-panel" id="saRankListContainer"></div>
+   <div style="font-size:12px;font-weight:800;color:#8fd3ff;margin-bottom:10px" id="saRankSyncStatus">オンラインプレイヤー同期中...</div>
+
+   <div class="sa-rank-panel" id="saRankList"></div>
 
   `;
 
@@ -10489,33 +10474,37 @@ onlineUi();
 
  function drawRankingRows(){
 
-  const listEl=getEl('saRankListContainer');
+  const listEl=getEl('saRankList');
 
   if(!listEl)return;
 
-  const board=getRankedLeaderboard();
+  const rows=getRankedLeaderboard();
 
-  listEl.innerHTML=board.map((row,idx)=>{
+  listEl.innerHTML=rows.map((r,idx)=>{
 
    const rankNum=idx+1;
 
-   const numColor=rankNum===1?'#ffd86b':(rankNum===2?'#d8e2ec':(rankNum===3?'#e3a878':'#9fb5cc'));
+   const color=rankNum===1?'#e6c245':(rankNum===2?'#d0d7de':(rankNum===3?'#d99b66':'#5cc2f2'));
 
-   const badgeHtml=row.isSelf?'<span class="sa-tag-self">あなた</span>':(row.isOnlinePlayer?'<span class="sa-tag-online">オンライン</span>':'');
+   const badge=r.isSelf
+
+    ?'<span class="sa-tag-self">あなた</span>'
+
+    :(r.isOnlinePlayer?'<span class="sa-tag-online">ONLINE</span>':'');
 
    return `
 
-    <div class="sa-rank-item" style="${row.isSelf?'background:rgba(104,149,196,0.22);border-radius:6px':''}">
+    <div class="sa-rank-item" style="${r.isSelf?'background:rgba(82,121,163,0.34);border-radius:6px;':''}">
 
-     <div style="display:flex;align-items:center;gap:12px">
+     <div style="display:flex;align-items:center;gap:12px;min-width:0">
 
-      <span style="min-width:44px;font-size:17px;font-weight:900;color:${numColor}">#${rankNum}</span>
+      <span style="font-size:16px;font-weight:900;min-width:44px;color:${color}">#${rankNum}</span>
 
-      <span style="font-size:15px;font-weight:900">${escapeHtml(row.name)}${badgeHtml}</span>
+      <span style="font-size:15px;font-weight:900;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.name)}${badge}</span>
 
      </div>
 
-     <div style="font-size:15px;font-weight:900;color:#e6c245">${row.rp} RP</div>
+     <div style="font-size:15px;font-weight:900;color:#e6c245;flex-shrink:0">${r.rp} RP</div>
 
     </div>
 
@@ -10533,7 +10522,25 @@ onlineUi();
 
   drawRankingRows();
 
-  syncCloudPlayersFromDb().then(()=>drawRankingRows()).catch(()=>{});
+  const statusEl=getEl('saRankSyncStatus');
+
+  if(statusEl)statusEl.textContent='オンラインプレイヤー同期中...';
+
+  saveMyBuildToAsyncPool();
+
+  syncCloudPlayersFromDb().then(()=>{
+
+   drawRankingRows();
+
+   const onlineCnt=loadSavedAsyncOpponents().length;
+
+   if(statusEl)statusEl.textContent=onlineCnt>0
+
+    ?`オンラインプレイヤー ${onlineCnt}人 同期完了`
+
+    :'ローカル＆CPUランキング表示中';
+
+  }).catch(()=>{});
 
  }
 
@@ -10541,39 +10548,33 @@ onlineUi();
 
  /* --------------------------------------------------------------------------
 
-    13. バトル中のギブアップバー ＆ モバイル全画面
+    13. バトル中のギブアップバー ＆ モバイル全画面最適化
 
     -------------------------------------------------------------------------- */
 
  function ensureBattleGiveupBar(){
 
-  const battleBox=document.querySelector('#battle .battlebox');
+  const box=document.querySelector('#battle .battlebox');
 
-  if(!battleBox)return;
+  if(!box||getEl('saBattleGiveupBar'))return;
 
-  let bar=getEl('saBattleGiveupBar');
+  const bar=document.createElement('div');
 
-  if(!bar){
+  bar.id='saBattleGiveupBar';
 
-   bar=document.createElement('div');
+  bar.innerHTML=`<button type="button" id="saGiveupBtn">ギブアップ</button>`;
 
-   bar.id='saBattleGiveupBar';
+  box.appendChild(bar);
 
-   bar.innerHTML=`<button type="button" id="saGiveupBtn">ギブアップ</button>`;
+  getEl('saGiveupBtn').onclick=e=>{
 
-   battleBox.appendChild(bar);
+   e.preventDefault();e.stopPropagation();
 
-   getEl('saGiveupBtn').onclick=e=>{
+   playSfx('lose');
 
-    e.preventDefault();e.stopPropagation();
+   executeGiveUpAndPenalize();
 
-    playSfx('decide');
-
-    executeGiveUpAndPenalize();
-
-   };
-
-  }
+  };
 
  }
 
@@ -10581,23 +10582,39 @@ onlineUi();
 
  function enterBattleFullscreen(){
 
-  const sec=getEl('battle');
+  const b=getEl('battle');
 
-  if(!sec||!isMobile())return;
+  if(!b)return;
 
-  sec.classList.add('sa-mobile-fs');
+  b.classList.add('sa-mobile-fs');
 
-  if(typeof resizeCanvas==='function'){try{resizeCanvas();}catch(_){}}
+  document.body.style.overflow='hidden';
+
+  if(typeof resizeArena==='function'){try{resizeArena();}catch(_){}}
 
  }
 
  function exitBattleFullscreen(){
 
-  const sec=getEl('battle');
+  const b=getEl('battle');
 
-  if(sec)sec.classList.remove('sa-mobile-fs');
+  if(!b)return;
+
+  b.classList.remove('sa-mobile-fs');
+
+  document.body.style.overflow='';
+
+  if(typeof resizeArena==='function'){try{resizeArena();}catch(_){}}
 
  }
+
+
+
+ window.addEventListener('resize',()=>{
+
+  if(isMobile()&&getEl('battle')?.classList.contains('on'))enterBattleFullscreen();
+
+ });
 
 
 
@@ -10607,41 +10624,15 @@ onlineUi();
 
     -------------------------------------------------------------------------- */
 
- function initPatch(){
-
-  scanNativeGameElements();
+ function bootstrapSleepArena(){
 
   registerShoesWeaponDef();
 
-  // 起動時に各ビルドスロットの配列参照が共有されていないことを保証
-
-  try{
-
-   if(typeof builds!=='undefined'&&Array.isArray(builds)){
-
-    if(builds[0]===builds[1])builds[1]=cloneBuildItems(builds[1]);
-
-    if(builds[0]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-    if(builds[1]===builds[2])builds[2]=cloneBuildItems(builds[2]);
-
-   }
-
-  }catch(_){}
+  scanNativeGameElements();
 
   const saveData=readPlayerSaveData();
 
   selectedBuildSlot=Math.min(2,Math.max(0,saveData.buildIndex||0));
-
-  ensureFadeCurtain();
-
-  buildBattleHubScreen();
-
-  buildMatchmakingScreen();
-
-  buildRankingScreen();
-
-  buildRateUpdateScreen();
 
   ensureBattleGiveupBar();
 
@@ -10649,25 +10640,32 @@ onlineUi();
 
   syncCloudPlayersFromDb().catch(()=>{});
 
-  renderTitleScreen();
 
-  renderHomeMenuScreen();
 
-  ensureShoesInEquipUI();
+  if(getEl('title')?.classList.contains('on'))renderTitleScreen();
+
+  if(getEl('home')?.classList.contains('on'))renderHomeMenuScreen();
+
+  if(getEl('equip')?.classList.contains('on'))ensureShoesSelectableForAllBuilds();
 
  }
 
 
 
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initPatch);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootstrapSleepArena);
 
- else initPatch();
+ else bootstrapSleepArena();
+
+
+
+ setInterval(()=>{
+
+  saveMyBuildToAsyncPool();
+
+  syncCloudPlayersFromDb().catch(()=>{});
+
+ },10000);
 
 })();
 
 </script>
-```
-
-### 変更内容まとめ
-- **再戦のマッチング相手修正**：リザルト後の「再戦する」ボタン（`#saMiniRematchBtn`）から `startAsyncMatchmakingFlow(false)` を呼び出すように変更し、再戦時も直前に戦った相手と連続マッチングしないようにしました。
-- **ビルド1・2・3の分離保存**：`builds` 配列や `localStorage` 保存フック内でスロット同士の配列参照が共有されないようディープコピー（`cloneBuildItems`）と `persistSlotItemsDirectly` によるスロット単位の保存処理を追加しました。
