@@ -3449,8 +3449,6 @@ function autoDesired(f,target,b){
 function update(dt){let b=battle;b.explosions=(b.explosions||[]).filter(e=>(e.t-=dt)>0);b.time+=dt;captureReplay(b);for(const f of [b.a,b.b]){f.stun=Math.max(0,(f.stun||0)-dt);f.stunMeter=Math.max(0,(f.stunMeter||0)-dt*4)}for(const f of [b.a,b.b]){f.hurtGlow=Math.max(0,(f.hurtGlow||0)-dt);f.hurtJolt=Math.max(0,(f.hurtJolt||0)-dt)}if(b.hitBursts)b.hitBursts=b.hitBursts.filter(e=>(e.t-=dt)>0);b.camera.shake=Math.max(0,b.camera.shake-dt*22);b.camera.flash=Math.max(0,b.camera.flash-dt);b.camera.slow=Math.max(0,b.camera.slow-dt);
 if(b.time>=b.nextPowerup&&!b.powerup){
  let kinds=['swap','superjump','heal','shock','restore'];
- const hasAerialPlatform=(b.terrain||[]).some(t=>!t.broken&&(t.isPlatform||['platform','bridge','moving'].includes(t.type)));
- if(hasAerialPlatform)kinds=kinds.filter(k=>k!=='superjump');
  let kind=kinds[b.powerupCount%kinds.length];
  b.powerup={kind,x:220+Math.random()*520,y:240,ttl:7};
  b.powerupCount++;b.nextPowerup=b.time+7;
@@ -3521,7 +3519,7 @@ f.vy+=(b.stage==='moon'?520:720)*dt;f.vy=Math.max(-650,Math.min(700,f.vy));f.x+=
  if(impact>0)damage(f,impact);
 }}
 terrainUpdate(b,dt);clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
-for(let f of [a,z]){let other=f===a?z:a;if(f.cool>0||other.cool>0||f.stun>0)continue;for(let it of [...f.items]){if(!['sword','blade','hammer','grenade'].includes(it.type))continue;let p=itemPos(it,f.items);let px=f.x+p.x+Math.cos(it.angle*Math.PI/180)*28,py=f.y+p.y+Math.sin(it.angle*Math.PI/180)*28;if(Math.hypot(px-other.x,py-other.y)>65)continue;let shield=other.items.find(q=>q.type==='shield'&&Math.sign(itemPos(q,other.items).x)===Math.sign(f.x-other.x));hit(f,other,it,shield);break}}
+for(let f of [a,z]){let other=f===a?z:a;if(f.cool>0||other.cool>0||f.stun>0)continue;for(let it of [...f.items]){if(!['sword','blade','hammer','grenade'].includes(it.type))continue;let p=itemPos(it,f.items);let px=f.x+p.x+Math.cos(it.angle*Math.PI/180)*28,py=f.y+p.y+Math.sin(it.angle*Math.PI/180)*28;const contactRange=it.type==='grenade'?38:65;if(Math.hypot(px-other.x,py-(other.y-18))>contactRange)continue;let shield=other.items.find(q=>q.type==='shield'&&Math.sign(itemPos(q,other.items).x)===Math.sign(f.x-other.x));hit(f,other,it,shield);break}}
 for(let shooter of [a,z]){if(shooter.stun>0)continue;let enemy=shooter===a?z:a;for(let gun of shooter.items.filter(it=>it.type==='gun')){
  gun.cool=Math.max(0,(gun.cool||0)-dt);
  if(gun.cool>0)continue;
@@ -3803,7 +3801,6 @@ function stepStageGimmicksAndWeather(b,dt){
   if(grounded&&f._platJumpCool<=0&&(f.stun||0)<=0){
    let wantJump=false;
    if(b.weatherOrb&&b.weatherOrb.y<f.y-35&&Math.abs(b.weatherOrb.x-f.x)<170)wantJump=true;
-   else if(opp&&opp.y<f.y-45&&Math.abs(opp.x-f.x)<220&&Math.random()<0.08)wantJump=true;
    else if(!f.onPlatform&&plats.some(p=>Math.abs((p.x+p.w*0.5)-f.x)<145)&&Math.random()<0.024)wantJump=true;
 
    if(wantJump){
