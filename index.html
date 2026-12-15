@@ -2849,7 +2849,7 @@ main{min-height:calc(100dvh - 58px)!important;overflow-x:hidden!important;}
 const colors=['#ffffff','#8bd0fa','#ffb6ce','#a3e6b6','#c7b1f9','#ffe19b','#d5e2e8','#f5a09e'];const orns=[['moon','🌙'],['star','⭐'],['heart','♥'],['leaf','🍀'],['diamond','◆'],['sun','☀'],['flame','🔥'],['cloud','☁']];let color=colors[0],orn='moon',buildIndex=0,builds=[[],[],[]],nextId=1,tool='sword',selected=null,drag=null,screen='title',battle=null,raf=0,last=0;const KEY='sleep_arena_v08';const WIN_KEY='sleep_arena_cpu_wins_v16';let cpuWins=0;try{cpuWins=Math.max(0,Number(localStorage.getItem(WIN_KEY))||0)}catch(e){}let stageKey='grass',soundOn=true,audioCtx=null;
 const stages={
 grass:{name:'草原',icon:'🌿',desc:'風なし・標準的なステージ',sky:'#bfe2f5',ground:'#82b98c',layout:0},
-wind:{name:'風の谷',icon:'💨',desc:'中央の吹き出し口でジャンプ！',sky:'#b9e6f1',ground:'#b4ba83',layout:1},
+wind:{name:'風の谷',icon:'💨',desc:'中央の吹き出し口から風が吹く！',sky:'#b9e6f1',ground:'#b4ba83',layout:1},
 double:{name:'双風の塔',icon:'🌪️',desc:'左右2か所から風が噴き出す',sky:'#c8d2fa',ground:'#9990b8',layout:2},
 moon:{name:'月夜の浮遊島',icon:'🌙',desc:'低重力と上昇気流',sky:'#222d55',ground:'#63699e',layout:3},
 sakura:{name:'桜吹雪の庭',icon:'🌸',desc:'桜色の空と花びらが舞う',sky:'#f7c9dc',ground:'#9d7189',layout:4},
@@ -3160,7 +3160,7 @@ function renderShop(){$('upgradePoints').textContent='強化ポイント: '+upgr
 document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{gameMode=el.dataset.mode;matchWins=[0,0];matchRound=0;if(gameMode==='tournament')initTournament();go('stages')});
 
 function addStat(f,key,n=1){if(f.stats)f.stats[key]=(f.stats[key]||0)+n}
-function clashWeapons(b,dt){const a=b.a,z=b.b;if(a.clashCool>0)a.clashCool-=dt;if(z.clashCool>0)z.clashCool-=dt;if(a.clashCool>0||z.clashCool>0)return;for(const i of a.items){if(!['sword','blade','hammer','shield'].includes(i.type))continue;const p=itemPos(i,a.items);for(const j of z.items){if(!['sword','blade','hammer','shield'].includes(j.type))continue;const q=itemPos(j,z.items);const x=a.x+p.x,y=a.y+p.y,xx=z.x+q.x,yy=z.y+q.y;if(Math.hypot(x-xx,y-yy)>40)continue;const rel=Math.abs(a.vx-z.vx);const power=(i.type==='hammer'||j.type==='hammer'?9:5)+Math.min(5,rel*.018);i.hp-=power;j.hp-=power;addStat(a,'clashes');addStat(z,'clashes');a.clashCool=z.clashCool=.42;const bounce=80+Math.min(120,rel*.4);a.vx-=Math.sign(z.x-a.x||1)*bounce;z.vx+=Math.sign(z.x-a.x||1)*bounce;b.hitBursts.push({x:(x+xx)/2,y:(y+yy)/2,t:.24,max:.24,r:22});if(b.effects.length<24)b.effects.push({x:(x+xx)/2,y:(y+yy)/2-25,text:'CLASH!',t:.45});sfx('clash');if(i.hp<=0)destroy(a,i);if(j.hp<=0)destroy(z,j);return}}}
+function clashWeapons(b,dt){const a=b.a,z=b.b;if(a.clashCool>0)a.clashCool-=dt;if(z.clashCool>0)z.clashCool-=dt;if(a.clashCool>0||z.clashCool>0)return;for(const i of a.items){if(!['sword','blade','hammer','shield'].includes(i.type))continue;const p=itemPos(i,a.items);for(const j of z.items){if(!['sword','blade','hammer','shield'].includes(j.type))continue;const q=itemPos(j,z.items);const x=a.x+p.x,y=a.y+p.y,xx=z.x+q.x,yy=z.y+q.y;if(Math.hypot(x-xx,y-yy)>40)continue;const rel=Math.abs(a.vx-z.vx);const power=(i.type==='hammer'||j.type==='hammer'?9:5)+Math.min(5,rel*.018);damageEquipment(a,i,power);damageEquipment(z,j,power);addStat(a,'clashes');addStat(z,'clashes');a.clashCool=z.clashCool=.42;const bounce=80+Math.min(120,rel*.4);a.vx-=Math.sign(z.x-a.x||1)*bounce;z.vx+=Math.sign(z.x-a.x||1)*bounce;b.hitBursts.push({x:(x+xx)/2,y:(y+yy)/2,t:.24,max:.24,r:22});if(b.effects.length<24)b.effects.push({x:(x+xx)/2,y:(y+yy)/2-25,text:'CLASH!',t:.45});sfx('clash');return}}}
 function applyStun(f,amount){f.stunMeter=(f.stunMeter||0)+amount;if(f.stunMeter>=45&&!(f.stun>0)){f.stun=.85;f.stunMeter=0;f.vx*=.4;addStat(f,'stuns');sfx('stun');if(battle.effects.length<24)battle.effects.push({x:f.x,y:f.y-120,text:'STUN!',t:.8})}}
 function captureReplay(b){if(!b.record||b.record.length>=650)return;if(b.time-(b.lastCapture||-1)<.075)return;b.lastCapture=b.time;b.record.push({time:b.time,a:{x:b.a.x,y:b.a.y,hp:b.a.hp,items:b.a.items.map(i=>({...i}))},b:{x:b.b.x,y:b.b.y,hp:b.b.hp,items:b.b.items.map(i=>({...i}))},terrain:b.terrain.map(o=>({...o})),bullets:b.bullets.map(q=>({x:q.x,y:q.y,vx:q.vx})),effects:b.effects.slice(-10).map(e=>({...e})),powerup:b.powerup?{...b.powerup}:null})}
 function nextMatch(){if(gameMode==='tournament'&&(!tournamentState||tournamentState.eliminated||matchRound>=2))return;matchRound++;tournamentNames[matchRound]=tournamentNames[matchRound]||'CPU';startBattle('adaptive',true)}
@@ -3299,7 +3299,7 @@ function terrainUpdate(b,dt){
  const oldBottom=f.y-f.vy*dt+44,nowBottom=f.y+44;
  if(f.x+35>o.x&&f.x-35<o.x+o.w&&f.vy>=0&&oldBottom<=o.y+12&&nowBottom>=o.y){let impact=f.vy;f.y=o.y-44;f.vy=0;if(impact>100)terrainDamage(b,o,Math.max(2,impact*.055),f.x,o.y);else if(o.type==='platform')terrainDamage(b,o,dt*1.5,f.x,o.y)}
  }else if(f.x+40>o.x&&f.x-40<o.x+o.w&&f.y+40>o.y&&f.y-40<o.y+o.h){
- const side=f.x<o.x+o.w/2?-1:1;let speed=Math.abs(f.vx);f.x=side<0?o.x-40:o.x+o.w+40;f.vx=side*Math.max(80,speed*.4);if(speed>75){let it=f.items.find(i=>{let p=itemPos(i,f.items);return Math.sign(p.x)===-side});let mult=it?.type==='hammer'?2:it?.type==='blade'?1.5:it?.type==='weight'?1.8:1;terrainDamage(b,o,Math.max(3,speed*.045)*mult,f.x,f.y);if(it){it.hp-=Math.max(1,speed*.015);if(it.hp<=0)destroy(f,it)}else damage(f,Math.min(6,speed*.012));b.camera.shake=Math.max(b.camera.shake,3)}}}
+ const side=f.x<o.x+o.w/2?-1:1;let speed=Math.abs(f.vx);f.x=side<0?o.x-40:o.x+o.w+40;f.vx=side*Math.max(80,speed*.4);if(speed>75){let it=f.items.find(i=>{let p=itemPos(i,f.items);return Math.sign(p.x)===-side});let mult=it?.type==='hammer'?2:it?.type==='blade'?1.5:it?.type==='weight'?1.8:1;terrainDamage(b,o,Math.max(3,speed*.045)*mult,f.x,f.y);if(it)damageEquipment(f,it,Math.max(1,speed*.015));else damage(f,Math.min(6,speed*.012));b.camera.shake=Math.max(b.camera.shake,3)}}}
  for(const f of [b.a,b.b]){
   for(const it of f.items){
    if(it.type==='shield'||it.type==='connector'||it.type==='gun')continue;
@@ -3312,8 +3312,7 @@ function terrainUpdate(b,dt){
     const power=it.type==='hammer'?18:it.type==='blade'?14:it.type==='weight'?12:9;
     terrainDamage(b,o,power,wx,wy);
     it.terrainCool=.36;
-    it.hp=Math.max(0,it.hp-1);
-    if(it.hp<=0)destroy(f,it);
+    damageEquipment(f,it,1);
     break;
    }
   }
@@ -3365,7 +3364,7 @@ function drawStageDepth(c,b,st){
 function drawTerrain(c,b){for(let o of b.terrain){if(o.broken)continue;c.save();c.fillStyle=o.type==='wood'?'#ac794c':o.type==='bridge'?'#9a734e':o.type==='stone'?'#71869b':o.type==='moving'?'#52799a':'#7d8db9';c.strokeStyle='#24445d';c.lineWidth=3;c.fillRect(o.x,o.y,o.w,o.h);c.strokeRect(o.x,o.y,o.w,o.h);if(o.hp<o.maxHp){c.strokeStyle='#273747';c.beginPath();c.moveTo(o.x+o.w*.4,o.y);c.lineTo(o.x+o.w*.55,o.y+o.h*.5);c.lineTo(o.x+o.w*.3,o.y+o.h);c.stroke()}c.fillStyle='#202e3b';c.fillRect(o.x,o.y-9,o.w,5);c.fillStyle='#72e8a4';c.fillRect(o.x,o.y-9,o.w*Math.max(0,o.hp/o.maxHp),5);c.restore()}
  for(let p of b.particles){c.globalAlpha=Math.max(0,p.t/.65);c.fillStyle=p.color;c.fillRect(p.x,p.y,7,7)}c.globalAlpha=1;
  if(b.warning){c.save();c.fillStyle='#fce188';c.textAlign='center';c.font='bold 20px system-ui';c.fillText('⚠ イベント発生まで '+Math.ceil(b.warning.t)+' 秒',480,65);c.restore()}}
-function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const it of battle.a.items){const level=upgrades[it.type]||0;it.hp+=level*5;it.maxHp+=level*5}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.hp=100+Math.min(150,level*5);battle.b.maxHp=battle.b.hp;$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
+function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
 function damage(f,n){
  const before=f.hp;if(gameMode==='training'&&f===battle?.b){f.hp=Math.max(1,f.hp-n)}else f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
  if(!battle||battle.finished||n<=0||before<=0)return;
@@ -3378,6 +3377,8 @@ function damage(f,n){
   battle.hitBursts.push({x:f.x,y:f.y-40,t:.28,max:.28,r:17+Math.min(18,n)});
  }
 }function destroy(f,it){
+ if(!f||!it||it._destroyed)return;
+ it._destroyed=true;
  addStat(f,'broken');
  if(it.type==='shield'&&battle&&!battle.finished){
   const foe=f===battle.a?battle.b:battle.a;
@@ -3390,6 +3391,11 @@ function damage(f,n){
   sfx('break');
  }
  let gone=descendants(it.id,f.items);f.items=f.items.filter(e=>!gone.has(e.id));battle.effects.push({x:f.x,y:f.y-85,text:'装備破壊!',t:.8});battle.camera.shake=Math.max(battle.camera.shake,2);battle.camera.slow=Math.max(battle.camera.slow,.05);for(let j=0;j<5;j++)battle.particles.push({x:f.x,y:f.y-50,vx:(Math.random()-.5)*200,vy:-Math.random()*160,t:.6,color:'#ffe092'})}
+function damageEquipment(owner,it,amount){
+ if(!owner||!it||it._destroyed||!owner.items.includes(it))return;
+ it.hp=Math.max(0,(Number.isFinite(it.hp)?it.hp:0)-Math.max(0,amount));
+ if(it.hp<=0)destroy(owner,it);
+}
 function wearDefenderEquipment(def,amount,protectedItem=null){
  if(!battle||battle.finished||!def.items.length)return;
  const candidates=def.items.filter(it=>it!==protectedItem&&it.type!=='shield');
@@ -3397,9 +3403,8 @@ function wearDefenderEquipment(def,amount,protectedItem=null){
  const weapons=candidates.filter(it=>['sword','hammer','blade','gun','grenade'].includes(it.type));
  const pool=weapons.length?weapons:candidates;
  const target=pool[Math.floor(Math.random()*pool.length)];
- target.hp=Math.max(0,target.hp-amount);
- if(target.hp<=0){destroy(def,target)}
- else if(battle.effects.length<35){
+ damageEquipment(def,target,amount);
+ if(!target._destroyed&&battle.effects.length<35){
   battle.effects.push({x:def.x,y:def.y-105,text:'装備 -'+Math.ceil(amount),t:.45});
  }
 }
@@ -3440,7 +3445,7 @@ function detonateGrenadeAt(att,it,x,y,def=null){
  explodeGrenade(att,target,it,x,y);
  return true;
 }
-function hit(att,def,it,shield){if(it.type==='grenade'){const p=itemPos(it,att.items);detonateGrenadeAt(att,it,att.x+p.x+Math.cos(it.angle*Math.PI/180)*28,att.y+p.y+Math.sin(it.angle*Math.PI/180)*28,def);return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;it.hp-=shield?14:10;if(it.hp<=0)destroy(att,it);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
+function hit(att,def,it,shield){if(it.type==='grenade'){const p=itemPos(it,att.items);detonateGrenadeAt(att,it,att.x+p.x+Math.cos(it.angle*Math.PI/180)*28,att.y+p.y+Math.sin(it.angle*Math.PI/180)*28,def);return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;damageEquipment(att,it,shield?16:13);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
 function autoDesired(f,target,b){
  const dist=Math.abs(target.x-f.x),toward=Math.sign(target.x-f.x)||f.side;
  const hasGun=f.items.some(i=>i.type==='gun'),hasMelee=f.items.some(i=>['sword','blade','hammer','grenade'].includes(i.type));
@@ -3486,7 +3491,8 @@ if(b.powerup){
 }
 for(let f of [b.a,b.b]){f.cool=Math.max(0,f.cool-dt);f.windCooldown=Math.max(0,f.windCooldown-dt);let target=f===b.a?b.b:b.a;let desired=autoDesired(f,target,b);if(f.stun>0){f.vx*=.93}else f.vx+=Math.max(-260*dt,Math.min(260*dt,desired-f.vx));let ventXs=b.stage==='wind'?[480]:b.stage==='double'?[290,670]:b.stage==='moon'?[480]:[];
 let activeWind=ventXs.length&&Math.sin(b.time*(b.stage==='moon'?3:4)+b.windPhase)>-.25;
-/* ステージ風による自動上昇は無効化 */
+/* 風ステージの上昇気流は見た目のみ。プレイヤー・CPUとも浮き上がらない。 */
+if(activeWind&&b.stage==='wind'){f.vy=Math.max(f.vy,0)}
 if(b.stage==='grass'&&b.time%7<1.5&&f.y>260){f.vx+=Math.sin(b.time*7+b.windPhase)*48*dt}
 if(b.event?.type==='gust')f.vx+=Math.sin(b.windPhase)*110*dt;if(b.stage==='double'&&f.y>270&&(Math.abs(f.x-290)<110||Math.abs(f.x-670)<110)){f.vx+=(f.x<480?1:-1)*70*dt}
 
@@ -3515,9 +3521,9 @@ f.vy+=(b.stage==='moon'?520:720)*dt;f.vy=Math.max(-650,Math.min(700,f.vy));f.x+=
  if(guard&&speed>95){
    const absorption=guard.type==='shield'?.85:guard.type==='weight'?.65:.4;
    impact*=1-absorption;
-   guard.hp-=Math.max(2,Math.min(24,speed*.035));
+   damageEquipment(f,guard,Math.max(2,Math.min(24,speed*.035)));
    b.effects.push({x:f.x,y:f.y-105,text:guard.type==='shield'?'盾でガード！':'装備でガード！',t:.8});
-   if(guard.hp<=0)destroy(f,guard);
+   
    sfx('guard');
  }
  f.x=Math.max(75,Math.min(885,f.x));f.vx*=-guard?.38:.52;f.vy-=speed*(guard?.23:.38);
@@ -3831,11 +3837,7 @@ function stepStageGimmicksAndWeather(b,dt){
    }
   }
   for(const up of g.updrafts||[]){
-   for(const f of fighters){
-    if(Math.abs(f.x-up.x)<up.w*0.5){
-     /* 上昇気流による自動ジャンプは無効 */
-    }
-   }
+   /* 上昇気流はキャラクターに作用させない（弾道への影響のみ残す）。 */
    for(const q of b.bullets||[]){
     if(Math.abs(q.x-up.x)<up.w*0.5)q.vy-=520*dt;
    }
@@ -4526,13 +4528,12 @@ function startOnlineCpuFallback(){
   f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};
   f.stun=0;f.stunMeter=0;f.clashCool=0;
  }
- for(const it of battle.a.items){
-  const lv=(typeof upgrades!=='undefined'&&upgrades?.[it.type])||0;
-  it.hp+=lv*5;it.maxHp+=lv*5;
+ for(const f of [battle.a,battle.b]){
+  for(const it of f.items){const lv=(typeof upgrades!=='undefined'&&upgrades?.[it.type])||0;it.hp+=lv*5;it.maxHp+=lv*5;}
+  f.hp=120;f.maxHp=120;
  }
  battle.a.initialItems=battle.a.items.map(i=>({...i}));
- battle.b.hp=100+Math.min(160,strongLevel*6);
- battle.b.maxHp=battle.b.hp;
+ battle.b.initialItems=battle.b.items.map(i=>({...i}));
 
  const labels=document.querySelectorAll('#battle .hp-row b');
  if(labels.length>=2){labels[0].textContent='YOU';labels[labels.length-1].textContent='RIVAL';}
@@ -4896,20 +4897,22 @@ async function startOnlineMatchmaking(){
   onlineHostStarting=false;
   const qref=onlineDb.ref('matchQueue'),myRef=qref.child(onlineUser.uid);
   const myBuild=currentOnlineBuild();
+  const seekHumanMatch=Math.random()<0.70;
   await myRef.set(onlineFirebaseSafe({
    uid:onlineUser.uid,
    createdAt:firebase.database.ServerValue.TIMESTAMP,
    build:myBuild.items,
    color:myBuild.color,
    orn:myBuild.orn,
-   status:'waiting'
+   status:'waiting',
+   humanMatchOptIn:seekHumanMatch
   }));
 
   let remain=8;
-  onlineStatus('対戦相手を検索しています…（あと '+remain+' 秒）');
+  onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
   onlineMatchCountdown=setInterval(()=>{
    remain=Math.max(0,remain-1);
-   if(remain>0)onlineStatus('対戦相手を検索しています…（あと '+remain+' 秒）');
+   if(remain>0)onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
   },1000);
 
   onlineMatchTimer=setTimeout(async()=>{
@@ -4922,9 +4925,9 @@ async function startOnlineMatchmaking(){
   const cb=qref.on('value',async snap=>{
    const all=snap.val()||{};
    const candidates=Object.values(all)
-    .filter(x=>x&&x.uid!==onlineUser.uid&&x.status==='waiting'&&!x.roomCode&&Array.isArray(x.build))
+    .filter(x=>x&&x.uid!==onlineUser.uid&&x.status==='waiting'&&!x.roomCode&&x.humanMatchOptIn!==false&&Array.isArray(x.build))
     .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-   if(!candidates.length)return;
+   if(!seekHumanMatch||!candidates.length)return;
    const other=candidates[0];
    if(!Array.isArray(other.build)||onlineUser.uid.localeCompare(other.uid)>0)return;
    clearMatchTimers();
