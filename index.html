@@ -2845,7 +2845,7 @@ main{min-height:calc(100dvh - 58px)!important;overflow-x:hidden!important;}
 <section class="screen" id="result"><div class="result"><h2 id="outcome">WIN!</h2><p id="summary"></p><div id="detailStats" class="notice" style="max-width:620px;width:95%;text-align:left"></div><div id="tournamentPanel" class="tournament-panel" style="display:none"></div><button id="nextRound" style="display:none">次の試合へ ▶</button><button id="replayBtn" style="display:none">▶ 試合リプレイ</button><button data-go="equip">装備を調整</button><button id="rematchBtn">再戦する</button><button data-go="home">メインメニュー</button></div></section>
 <section class="screen" id="replay"><div class="titlebar"><h2>試合リプレイ</h2><button data-go="result">結果へ戻る</button></div><div class="battlebox"><canvas id="replayArena" class="arena" width="960" height="440"></canvas><div class="editor-quick"><button id="replayPlay">⏸ 一時停止</button><button id="replaySlow">速度 1×</button><input type="range" id="replaySeek" min="0" max="100" value="0" style="flex:1"></div></div></section></main><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
-(()=>{'use strict';const $=id=>document.getElementById(id),W=960,H=440;const defs={sword:{name:'剣',icon:'⚔',cost:5,hp:24,damage:18,color:'#854455'},shield:{name:'盾',icon:'⬡',cost:3,hp:36,damage:2,color:'#31617c'},gun:{name:'銃',icon:'⚑',cost:10,hp:20,damage:15,color:'#5d4b78'},weight:{name:'オモリ',icon:'●',cost:4,hp:42,damage:4,color:'#596f7c'},connector:{name:'接続',icon:'━',cost:1,hp:17,damage:1,color:'#97762d'},hammer:{name:'ハンマー',icon:'⚒',cost:3,hp:27,damage:14,color:'#8d4b34'},blade:{name:'ブレード',icon:'✦',cost:12,hp:22,damage:24,color:'#823f4d'},grenade:{name:'グレネード',icon:'💣',cost:12,hp:18,damage:32,color:'#a65c32'}};
+(()=>{'use strict';const $=id=>document.getElementById(id),W=960,H=440;const defs={sword:{name:'剣',icon:'⚔',cost:5,hp:24,damage:18,color:'#854455'},shield:{name:'盾',icon:'⬡',cost:3,hp:36,damage:2,color:'#31617c'},gun:{name:'銃',icon:'⚑',cost:10,hp:20,damage:15,color:'#5d4b78'},weight:{name:'オモリ',icon:'●',cost:4,hp:42,damage:4,color:'#596f7c'},connector:{name:'接続',icon:'━',cost:1,hp:17,damage:1,color:'#97762d'},hammer:{name:'ハンマー',icon:'⚒',cost:3,hp:27,damage:14,color:'#8d4b34'},blade:{name:'ブレード',icon:'✦',cost:12,hp:22,damage:24,color:'#823f4d'},grenade:{name:'グレネード',icon:'💣',cost:10,hp:18,damage:32,color:'#a65c32'}};
 const colors=['#ffffff','#8bd0fa','#ffb6ce','#a3e6b6','#c7b1f9','#ffe19b','#d5e2e8','#f5a09e'];const orns=[['moon','🌙'],['star','⭐'],['heart','♥'],['leaf','🍀'],['diamond','◆'],['sun','☀'],['flame','🔥'],['cloud','☁']];let color=colors[0],orn='moon',buildIndex=0,builds=[[],[],[]],nextId=1,tool='sword',selected=null,drag=null,screen='title',battle=null,raf=0,last=0;const KEY='sleep_arena_v08';const WIN_KEY='sleep_arena_cpu_wins_v16';let cpuWins=0;try{cpuWins=Math.max(0,Number(localStorage.getItem(WIN_KEY))||0)}catch(e){}let stageKey='grass',soundOn=true,audioCtx=null;
 const stages={
 grass:{name:'草原',icon:'🌿',desc:'風なし・標準的なステージ',sky:'#bfe2f5',ground:'#82b98c',layout:0},
@@ -3404,8 +3404,8 @@ function wearDefenderEquipment(def,amount,protectedItem=null){
  }
 }
 function explodeGrenade(att,def,it){
- const b=battle;if(!b||b.finished||it._detonated)return;
- it._detonated=true;
+ const b=battle;if(!b||b.finished||it._explosionDone)return;
+ it._explosionDone=true;
  const cx=def.x,cy=def.y-24,radius=148,baseDamage=34;
  b._grenadeAttacker=att;
  for(const victim of [b.a,b.b]){
@@ -3430,9 +3430,9 @@ function explodeGrenade(att,def,it){
  }
  b.camera.shake=Math.max(b.camera.shake,15);b.camera.flash=Math.max(b.camera.flash,.32);b.camera.slow=Math.max(b.camera.slow,.12);
  b.effects.push({x:cx-34,y:cy-78,text:'BOOM!',t:.85});
- it.hp=0;destroy(att,it);att.cool=def.cool=.48;sfx('heavy');
+ att.cool=def.cool=.48;sfx('heavy');
 }
-function hit(att,def,it,shield){if(it.type==='grenade'){explodeGrenade(att,def,it);return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;it.hp-=shield?14:10;if(it.hp<=0)destroy(att,it);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
+function hit(att,def,it,shield){if(it.type==='grenade'){if(!it._detonated){it._detonated=true;it.hp=0;destroy(att,it);explodeGrenade(att,def,it)}return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;it.hp-=shield?14:10;if(it.hp<=0)destroy(att,it);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
 function autoDesired(f,target,b){
  const dist=Math.abs(target.x-f.x),toward=Math.sign(target.x-f.x)||f.side;
  const hasGun=f.items.some(i=>i.type==='gun'),hasMelee=f.items.some(i=>['sword','blade','hammer','grenade'].includes(i.type));
@@ -3797,28 +3797,8 @@ function stepStageGimmicksAndWeather(b,dt){
    }
   }
 
-  const grounded=!!f.onPlatform||f.y>=286;
-  if(grounded&&f._platJumpCool<=0&&(f.stun||0)<=0){
-   let wantJump=false;
-   if(b.weatherOrb&&b.weatherOrb.y<f.y-35&&Math.abs(b.weatherOrb.x-f.x)<170)wantJump=true;
-   else if(!f.onPlatform&&plats.some(p=>Math.abs((p.x+p.w*0.5)-f.x)<145)&&Math.random()<0.024)wantJump=true;
-
-   if(wantJump){
-    f.onPlatform=null;
-    f.vy=-465;
-    f.y-=4;
-    f._platJumpCool=1.55;
-    if(Array.isArray(b.particles)){
-     for(let k=0;k<4;k++)b.particles.push({x:f.x+(Math.random()-.5)*16,y:f.y+22,vx:(Math.random()-.5)*70,vy:20+Math.random()*40,t:0.28,color:'#ffffff'});
-    }
-   }else if(f.onPlatform&&opp&&opp.y>f.y+55&&Math.random()<0.015){
-    f.onPlatform=null;
-    f.dropTimer=0.28;
-    f.vy=60;
-    f._platJumpCool=1.2;
-   }
-  }
-
+  // CPUの自動ジャンプ・相手に追従するジャンプは行わない。
+  // 足場からの降下も自動判断せず、通常の物理挙動に任せる。
   b[prevKey]=f.y;
  }
 
@@ -9350,14 +9330,6 @@ onlineUi();
 
   }
 
-  if(typeof eF.vy==='number'&&Math.abs(eF.vy)<4){
-
-   if(dy<-48&&Math.random()<0.055*aggr)eF.vy=-390;
-
-   else if(dist<165&&Math.random()<0.018*aggr)eF.vy=-330;
-
-  }
-
  }
 
 
@@ -9653,12 +9625,6 @@ onlineUi();
      const targetVx=dist>96?toward*205*spdMult:(Math.sin(now*0.005+dirSign)*95*spdMult);
 
      f.vx+=(targetVx-f.vx)*Math.min(1,dt*6);
-
-     if(Math.abs(f.vy)<2&&Math.random()<0.02){
-
-      f.vy=-365;
-
-     }
 
     }else{
 
