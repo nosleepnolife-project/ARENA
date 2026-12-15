@@ -3287,7 +3287,7 @@ function terrainUpdate(b,dt){
  if(o.broken&&o.respawn>0){o.respawn-=dt;if(o.respawn<=0){o.broken=false;o.hp=o.maxHp;b.effects.push({x:o.x,y:o.y,text:'足場復活',t:.8})}}}
  if(!b.warning&&b.time>=b.eventAt-2){const types=['quake','gust','crate','repair','rush'];b.warning={type:types[Math.floor(Math.random()*types.length)],t:2};b.effects.push({x:330,y:80,text:'⚠ ステージイベント予告',t:.8});sfx('warning')}
  if(b.warning){b.warning.t-=dt;if(b.warning.t<=0){const kind=b.warning.type;b.event={type:kind,until:b.time+5};b.warning=null;b.eventAt=b.time+15;
- if(kind==='quake'){for(let f of [b.a,b.b])if(f.y>=285)f.vy=-240;b.camera.shake=10}
+ if(kind==='quake'){b.camera.shake=10}
  if(kind==='crate'&&b.terrain.filter(o=>!o.broken).length<8){let x=300+Math.random()*320;for(let tries=0;tries<12&&[b.a,b.b].some(f=>Math.abs(f.x-(x+26))<115);tries++)x=90+Math.random()*730;if(![b.a,b.b].some(f=>Math.abs(f.x-(x+26))<90))b.terrain.push({x,y:310,w:52,h:55,hp:30,maxHp:30,type:'wood',broken:false,respawn:0});}
  if(kind==='repair'){let o=b.terrain.find(o=>o.broken);if(o){o.broken=false;o.hp=o.maxHp;o.respawn=0}}
  if(kind==='rush'){b.nextPowerup=b.time;b.powerup=null}
@@ -3403,10 +3403,10 @@ function wearDefenderEquipment(def,amount,protectedItem=null){
   battle.effects.push({x:def.x,y:def.y-105,text:'装備 -'+Math.ceil(amount),t:.45});
  }
 }
-function explodeGrenade(att,def,it){
+function explodeGrenade(att,def,it,impactX=null,impactY=null){
  const b=battle;if(!b||b.finished||it._explosionDone)return;
  it._explosionDone=true;
- const cx=def.x,cy=def.y-24,radius=148,baseDamage=34;
+ const cx=Number.isFinite(impactX)?impactX:def.x,cy=Number.isFinite(impactY)?impactY:def.y-24,radius=148,baseDamage=34;
  b._grenadeAttacker=att;
  for(const victim of [b.a,b.b]){
   const dx=victim.x-cx,dy=(victim.y-20)-cy,dist=Math.hypot(dx,dy);
@@ -3432,7 +3432,15 @@ function explodeGrenade(att,def,it){
  b.effects.push({x:cx-34,y:cy-78,text:'BOOM!',t:.85});
  att.cool=def.cool=.48;sfx('heavy');
 }
-function hit(att,def,it,shield){if(it.type==='grenade'){if(!it._detonated){it._detonated=true;it.hp=0;destroy(att,it);explodeGrenade(att,def,it)}return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;it.hp-=shield?14:10;if(it.hp<=0)destroy(att,it);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
+function detonateGrenadeAt(att,it,x,y,def=null){
+ if(!it||it.type!=='grenade'||it._detonated)return false;
+ it._detonated=true;it.hp=0;
+ destroy(att,it);
+ const target=def||(att===battle.a?battle.b:battle.a);
+ explodeGrenade(att,target,it,x,y);
+ return true;
+}
+function hit(att,def,it,shield){if(it.type==='grenade'){const p=itemPos(it,att.items);detonateGrenadeAt(att,it,att.x+p.x+Math.cos(it.angle*Math.PI/180)*28,att.y+p.y+Math.sin(it.angle*Math.PI/180)*28,def);return}let dmg=defs[it.type].damage*(shield?.type==='shield'?(it.type==='hammer'?.55:it.type==='blade'?.4:.25):1);damage(def,dmg);wearDefenderEquipment(def,shield?5:Math.max(7,Math.min(17,dmg*.65)),shield);let mass=1+def.items.filter(x=>x.type==='weight').length*.4;let approach=Math.abs(att.vx-def.vx);let push=(155+dmg*27+Math.min(230,approach*.35))/mass;let dir=Math.sign(def.x-att.x)||1;def.vx+=dir*push;def.vy-=115+dmg*7;att.vx-=dir*push*(it.type==='hammer'?.37:.24);att.vy-=36;it.hp-=shield?14:10;if(it.hp<=0)destroy(att,it);if(shield){shield.hp-=it.type==='hammer'?30:it.type==='sword'?24:17;if(shield.hp<=0)destroy(def,shield)}sfx(shield?'guard':(dmg>=18||it.type==='hammer'?'heavy':'hit'));att.cool=def.cool=.28;battle.effects.push({x:def.x,y:def.y-80,text:'-'+Math.ceil(dmg),t:.8})}
 function autoDesired(f,target,b){
  const dist=Math.abs(target.x-f.x),toward=Math.sign(target.x-f.x)||f.side;
  const hasGun=f.items.some(i=>i.type==='gun'),hasMelee=f.items.some(i=>['sword','blade','hammer','grenade'].includes(i.type));
@@ -3461,7 +3469,7 @@ if(b.powerup){
   if(Math.hypot(f.x-b.powerup.x,f.y-b.powerup.y)<72){
    let kind=b.powerup.kind;let other=f===b.a?b.b:b.a;
    if(kind==='swap'){let temp=f.x;f.x=other.x;other.x=temp;f.vx*=-1;other.vx*=-1;sfx('swap');}
-   else if(kind==='superjump'){f.vy=-475;f.windCooldown=2.5;sfx('superjump');}
+   else if(kind==='superjump'){if(f===b.a){f.vy=-475;f.windCooldown=2.5;sfx('superjump');}else{sfx('tap');}}
    else if(kind==='heal'){f.hp=Math.min(f.maxHp||100,f.hp+24);sfx('heal');}
    else if(kind==='restore'){
     if(Array.isArray(f.initialItems)&&f.initialItems.length){
@@ -3478,13 +3486,10 @@ if(b.powerup){
 }
 for(let f of [b.a,b.b]){f.cool=Math.max(0,f.cool-dt);f.windCooldown=Math.max(0,f.windCooldown-dt);let target=f===b.a?b.b:b.a;let desired=autoDesired(f,target,b);if(f.stun>0){f.vx*=.93}else f.vx+=Math.max(-260*dt,Math.min(260*dt,desired-f.vx));let ventXs=b.stage==='wind'?[480]:b.stage==='double'?[290,670]:b.stage==='moon'?[480]:[];
 let activeWind=ventXs.length&&Math.sin(b.time*(b.stage==='moon'?3:4)+b.windPhase)>-.25;
-if(activeWind&&f.windCooldown<=0&&ventXs.some(x=>Math.abs(f.x-x)<(b.stage==='moon'?95:65))&&f.y>250&&f.vy>=-50){
- f.vy=-(b.stage==='moon'?245:330)*b.windStrength*(b.event?.type==='gust'?1.5:1);f.windCooldown=1.35;
- b.effects.push({x:f.x,y:f.y-100,text:'ふわっ!',t:.8});sfx('wind');
-}
+/* ステージ風による自動上昇は無効化 */
 if(b.stage==='grass'&&b.time%7<1.5&&f.y>260){f.vx+=Math.sin(b.time*7+b.windPhase)*48*dt}
 if(b.event?.type==='gust')f.vx+=Math.sin(b.windPhase)*110*dt;if(b.stage==='double'&&f.y>270&&(Math.abs(f.x-290)<110||Math.abs(f.x-670)<110)){f.vx+=(f.x<480?1:-1)*70*dt}
-if(b.stage==='moon'&&b.time%6<1.5&&f.y>260){f.vy-=105*dt}
+
 f.vy+=(b.stage==='moon'?520:720)*dt;f.vy=Math.max(-650,Math.min(700,f.vy));f.x+=f.vx*dt;f.y+=f.vy*dt;f.y=Math.max(68,f.y);
  if(b.stage==='warp'){
   f.warpCooldown=Math.max(0,(f.warpCooldown||0)-dt);
@@ -3518,7 +3523,19 @@ f.vy+=(b.stage==='moon'?520:720)*dt;f.vy=Math.max(-650,Math.min(700,f.vy));f.x+=
  f.x=Math.max(75,Math.min(885,f.x));f.vx*=-guard?.38:.52;f.vy-=speed*(guard?.23:.38);
  if(impact>0)damage(f,impact);
 }}
-terrainUpdate(b,dt);clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
+terrainUpdate(b,dt);
+// グレネードは攻撃クールダウンに関係なく、相手・地形・壁に触れた瞬間に起爆。
+for(const owner of [b.a,b.b]){
+ for(const it of [...owner.items]){
+  if(it.type!=='grenade'||it._detonated)continue;
+  const p=itemPos(it,owner.items),gx=owner.x+p.x+Math.cos((it.angle||0)*Math.PI/180)*28,gy=owner.y+p.y+Math.sin((it.angle||0)*Math.PI/180)*28;
+  const foe=owner===b.a?b.b:b.a;
+  if(Math.hypot(gx-foe.x,gy-(foe.y-18))<49){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
+  const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-8&&gx<=o.x+o.w+8&&gy>=o.y-8&&gy<=o.y+o.h+8);
+  if(touchedTerrain||gx<=8||gx>=952||gy<=8||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
+ }
+}
+clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
 for(let f of [a,z]){let other=f===a?z:a;if(f.cool>0||other.cool>0||f.stun>0)continue;for(let it of [...f.items]){if(!['sword','blade','hammer','grenade'].includes(it.type))continue;let p=itemPos(it,f.items);let px=f.x+p.x+Math.cos(it.angle*Math.PI/180)*28,py=f.y+p.y+Math.sin(it.angle*Math.PI/180)*28;const contactRange=it.type==='grenade'?38:65;if(Math.hypot(px-other.x,py-(other.y-18))>contactRange)continue;let shield=other.items.find(q=>q.type==='shield'&&Math.sign(itemPos(q,other.items).x)===Math.sign(f.x-other.x));hit(f,other,it,shield);break}}
 for(let shooter of [a,z]){if(shooter.stun>0)continue;let enemy=shooter===a?z:a;for(let gun of shooter.items.filter(it=>it.type==='gun')){
  gun.cool=Math.max(0,(gun.cool||0)-dt);
@@ -3808,20 +3825,15 @@ function stepStageGimmicksAndWeather(b,dt){
    sp.cool=Math.max(0,(sp.cool||0)-dt);
    for(const f of fighters){
     if(sp.cool<=0&&Math.abs(f.x-sp.x)<26&&Math.abs((f.y+24)-sp.y)<22&&f.vy>=-60){
-     f.onPlatform=null;
-     f.vy=-580;
-     f.y-=6;
      sp.cool=0.55;
      if(Array.isArray(b.hitBursts))b.hitBursts.push({x:sp.x,y:sp.y-6,t:0.28,max:0.28,r:24});
-     addBattleBannerEffect(b,sp.x,sp.y-28,'JUMP!');
     }
    }
   }
   for(const up of g.updrafts||[]){
    for(const f of fighters){
     if(Math.abs(f.x-up.x)<up.w*0.5){
-     f.onPlatform=null;
-     f.vy-=860*dt;
+     /* 上昇気流による自動ジャンプは無効 */
     }
    }
    for(const q of b.bullets||[]){
@@ -3835,8 +3847,6 @@ function stepStageGimmicksAndWeather(b,dt){
    else if(gy.state==='erupt'){
     for(const f of fighters){
      if(Math.abs(f.x-gy.x)<32&&f.y>165){
-      f.onPlatform=null;
-      f.vy=-520;
       f.hp=Math.max(1,f.hp-14*dt);
       f.hurtGlow=0.18;
      }
@@ -3981,7 +3991,7 @@ function stepStageGimmicksAndWeather(b,dt){
     for(const f of fighters){
      if(Math.abs(f.x-lx)<42){
       f.hp=Math.max(1,f.hp-7);
-      f.vy=-340;f.onPlatform=null;f.hurtGlow=0.3;
+      f.hurtGlow=0.3;
       addBattleBannerEffect(b,lx,f.y-30,'⚡ THUNDER! -7');
      }
     }
