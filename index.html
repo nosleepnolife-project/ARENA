@@ -2558,7 +2558,10 @@ frame=function(t){
  if(onlineSession?.isHost)publishOnlineSnapshot();
 };
 window.addEventListener('beforeunload',()=>{if(onlineSession?.isHost&&onlineDb)onlineDb.ref('rooms/'+onlineSession.code).update({status:'closed'})});
-onlineUi();<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLEEP ARENA v4.4</title><style>
+onlineUi();
+})();
+</script>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLEEP ARENA v4.4</title><style>
 *{box-sizing:border-box}body{margin:0;background:#393b3e;color:#f7f7f7;font:700 14px system-ui,'Noto Sans JP',sans-serif;background-image:radial-gradient(#333539 19%,transparent 20%);background-size:43px 43px}button,select{font:inherit;color:white;cursor:pointer}button{border:1px solid #82b2d6;border-radius:7px;background:#425c74;padding:10px 14px}button:hover{filter:brightness(1.18)}button:disabled{opacity:.45}header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#2d3035c7}header b{font-size:21px;letter-spacing:2px}header small{color:#9bd2f3}main{width:100%;max-width:none;margin:0;min-height:100dvh}.screen{display:none}.screen.on{display:block}.menu{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;gap:5vw;flex-wrap:wrap;padding:25px}.menu-item{background:none;border:0;text-align:center;font-size:21px}.menu-icon{width:190px;height:190px;border:1px solid #8ab4d1;border-radius:8px;display:grid;place-items:center;font-size:100px;line-height:1;margin-bottom:15px;color:#fff}.blue{background:#326c88}.red{background:#874c5c}.purple{background:#5d5788}.titlebar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 12px}.titlebar h2{margin:0;font-size:16px}.muted{color:#b5c1cb;font-size:12px}.cost{color:#f1cb66}.build-layout{display:grid;grid-template-columns:175px minmax(0,1fr) 185px;gap:10px;margin:0 10px}.catalog{display:grid;gap:5px;align-content:start}.tool{border-radius:8px;border:1px solid #9cc9e5;padding:7px 9px;display:grid;grid-template-columns:42px 1fr;align-items:center;text-align:left;min-height:56px}.tool span{font-size:29px}.tool small{display:block;font-size:10px;line-height:1.45}.tool.sel{outline:3px solid #f8d476}.editor-panel{min-width:0}.stage{background:#42484d;border:2px solid #b6c1c8;position:relative;height:min(57vh,455px);min-height:300px;touch-action:none}.stage canvas{width:100%;height:100%;display:block;touch-action:none}.help{text-align:center;color:#dce5eb;font-size:12px;margin:6px 0}.builds{display:flex;gap:5px;margin:9px 0}.build{flex:1;background:#293f54;min-width:0;min-height:69px;font-size:12px}.build.sel{background:#4c88a6}.side{background:#30353a;border:1px solid #626c75;border-radius:8px;padding:12px;align-self:start;display:grid;gap:9px}.side h3{margin:0 0 3px}.side label{font-size:12px}.side input{width:100%}.side select{background:#3e4d59;width:100%;padding:7px;border:1px solid #839aab;border-radius:6px}.side button{font-size:12px}.status{font-size:12px;line-height:1.6;min-height:35px}.notice{background:#26323b;padding:9px;border-radius:6px;color:#d4e9f5;font-size:12px;line-height:1.6}.choices{display:flex;gap:15px;justify-content:center;flex-wrap:wrap;padding:40px 14px}.choice{width:225px;min-height:180px;background:#3c596b;border:1px solid #85b2ce;font-size:22px}.choice small{font-size:12px;display:block;margin-top:12px}.options{max-width:720px;margin:30px auto;padding:20px;background:#30353a;border-radius:12px}.colors,.ornaments{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}.swatch{width:46px;height:46px;border-radius:50%;border:3px solid #b8c3cc}.swatch.sel,.orn.sel{outline:3px solid #f8d476}.orn{font-size:25px;min-width:50px}.options-preview{display:block;margin:auto;background:#444c53;border:1px solid #6e7b83;max-width:100%;width:280px;height:250px}.arena{display:block;width:100%;background:#b7dbed;border:2px solid #93bbd5;border-radius:8px}.battlebox{padding:10px;max-width:1050px;margin:auto}.hp-row{display:flex;gap:15px;align-items:center;margin:10px 0}.hpbox{flex:1;background:#282d33;height:20px;border-radius:8px;overflow:hidden}.hpfill{height:100%;background:#69d68b;width:100%}.result{text-align:center;padding:75px 20px}.result h2{font-size:50px}.result button{margin:7px}.footer{padding:15px;text-align:center;color:#c5d2da;font-size:12px}@media(max-width:800px){.build-layout{grid-template-columns:110px minmax(0,1fr)}.side{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.side h3,.side .status,.side .notice{grid-column:1/-1}.tool{grid-template-columns:1fr;text-align:center;padding:5px 2px}.tool span{font-size:23px}.tool small{font-size:9px}.stage{height:380px}.menu-icon{width:125px;height:125px;font-size:70px}.menu-item{font-size:16px}}@media(max-width:450px){.stage{height:320px}.build-layout{grid-template-columns:87px minmax(0,1fr);gap:5px;margin:0 5px}.tool small{font-size:8px}.titlebar{margin:8px}.menu{gap:9px}.menu-icon{width:105px;height:105px;font-size:57px}.menu-item{font-size:14px}}
  
 .title-screen{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:18px;padding:28px;background:radial-gradient(ellipse at center,#526a7a 0%,#333941 67%)}.game-logo{font-size:clamp(42px,9vw,100px);letter-spacing:5px;line-height:1.05;text-shadow:0 7px 0 #25323d,0 0 30px #8ad8ff}.play-button{font-size:clamp(19px,3vw,28px);background:#3b88a9;border:2px solid #b6e7ff;padding:17px 62px;box-shadow:0 6px 0 #234c65}.title-sub{font-size:14px;color:#cce8fa}.stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;max-width:880px;margin:22px auto;padding:12px}.stage-pick{padding:24px 12px;min-height:150px;font-size:22px;background:#39586b}.stage-pick small{display:block;font-size:12px;margin-top:10px}.stage-pick.sel{outline:3px solid #f7d67b}.sound-toggle{background:#3b4956}.title-mascot{width:180px;height:165px} 
@@ -3506,6 +3509,18 @@ function explodeGrenade(att,def,it,impactX=null,impactY=null){
   victim.vy-=100+190*falloff;
   victim.hurtGlow=.35;victim.hurtJolt=.28;
  }
+ // 爆発地点周辺の武器・防具にも範囲ダメージ。
+ for(const targetFighter of [b.a,b.b]){
+  for(const targetItem of [...(targetFighter.items||[])]){
+   if(!targetItem||targetItem.type==='grenade'||targetItem._destroyed)continue;
+   const p=itemPos(targetItem,targetFighter.items);
+   const ix=targetFighter.x+p.x,iy=targetFighter.y+p.y;
+   const d=Math.hypot(ix-cx,iy-cy);
+   if(d>132)continue;
+   const falloff=1-d/132;
+   damageEquipment(targetFighter,targetItem,Math.round(10+34*falloff));
+  }
+ }
  b._grenadeAttacker=null;
  b.explosions=b.explosions||[];
  b.explosions.push({x:cx,y:cy,t:.62,max:.62,r:radius});
@@ -3667,6 +3682,23 @@ for(const owner of [b.a,b.b]){
   const p=itemPos(it,owner.items),gx=owner.x+p.x+Math.cos((it.angle||0)*Math.PI/180)*28,gy=owner.y+p.y+Math.sin((it.angle||0)*Math.PI/180)*28;
   const foe=owner===b.a?b.b:b.a;
   if(Math.hypot(gx-foe.x,gy-(foe.y-18))<49){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
+  // 武器・防具への接触も起爆条件。接触対象は直撃、周辺装備は爆風ダメージ。
+  let equipmentContact=null;
+  for(const targetFighter of [b.a,b.b]){
+   for(const targetItem of [...(targetFighter.items||[])]){
+    if(targetItem===it||targetItem.type==='grenade'||targetItem._destroyed||targetItem._detonated)continue;
+    const tp=itemPos(targetItem,targetFighter.items);
+    const tx=targetFighter.x+tp.x,ty=targetFighter.y+tp.y;
+    const hitRadius=targetItem.type==='shield'?34:(targetItem.type==='hammer'?29:24);
+    if(Math.hypot(gx-tx,gy-ty)<hitRadius){equipmentContact={fighter:targetFighter,item:targetItem,x:(gx+tx)/2,y:(gy+ty)/2};break;}
+   }
+   if(equipmentContact)break;
+  }
+  if(equipmentContact){
+   damageEquipment(equipmentContact.fighter,equipmentContact.item,48);
+   detonateGrenadeAt(owner,it,equipmentContact.x,equipmentContact.y,equipmentContact.fighter);
+   continue;
+  }
   const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-8&&gx<=o.x+o.w+8&&gy>=o.y-8&&gy<=o.y+o.h+8);
   if(touchedTerrain||gx<=8||gx>=952||gy<=8||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
  }
@@ -5294,8 +5326,17 @@ frame=function(t){
 };
 window.addEventListener('beforeunload',()=>{if(onlineSession?.isHost&&onlineDb)onlineDb.ref('rooms/'+onlineSession.code).update({status:'closed'})});
 onlineUi();
-})();
-</script>
+
+ // CPUマッチ用：現在のBUILDを分析して対策装備を生成
+ window.__saBuildAdaptiveCpu=function(){
+  const names=['アーク','ミナト','クロム','ルーク','ノヴァ','カイ','セツナ','レイ','ジン','ハル','ヴェイル','オービット','シオン','ゼファー','グリム','リッカ','バロン','ユキ','ネオン','ガイ'];
+  const colors=['#ff9eb5','#9be7ff','#ffd584','#d4a8ff','#98f5c4','#f2a56b','#a7b5ff','#e4e7ec'];
+  const ornaments=['moon','star','heart','leaf','diamond','sun','flame','cloud'];
+  const items=cpuItems('adaptive',Math.max(0,Math.min(12,cpuWins||0))).map((it,i)=>({...it,id:1200+i}));
+  return {uid:'adaptive_cpu_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),name:names[Math.floor(Math.random()*names.length)],rp:Math.max(900,990+Math.floor(Math.random()*181)-90),color:colors[Math.floor(Math.random()*colors.length)],orn:ornaments[Math.floor(Math.random()*ornaments.length)],aggression:1.05+Math.random()*.35,items};
+ };
+
+})();</script>
 <script>
 
 /* ============================================================================
@@ -12833,7 +12874,7 @@ onlineUi();
 
    e.preventDefault();e.stopPropagation();
 
-   isMatchmakingActive=false;clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
+   isMatchmakingActive=false;forceCpuOnlyMatch=false;clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
 
    playSfx('decide');showCustomOverlay('battleHubScreen');
 
@@ -13137,7 +13178,7 @@ onlineUi();
 
       lockId,
 
-      isRankedAsync:true,
+      isRankedAsync:!forceCpuOnlyMatch,
 
       chosenStageName:pickedStage.name,
 
@@ -13151,7 +13192,7 @@ onlineUi();
 
       lockId,
 
-      isRankedAsync:true,
+      isRankedAsync:!forceCpuOnlyMatch,
 
       myLoadout:pendingCustomMatch.myLoadout,
 
@@ -13425,7 +13466,7 @@ onlineUi();
     ['ブレード','コスト12。高威力だが耐久は控えめ。大きな一撃を狙う武器。'],
     ['ハンマー','コスト3。強い押し出しと高い衝撃力が特徴。'],
     ['銃','コスト10。距離を取って弾を撃てる。雨では弾道が落ちやすい。'],
-    ['グレネード','コスト12。相手に接触すると広範囲に爆発。近くにいる自分も巻き込まれるので距離に注意。']
+    ['グレネード','コスト10。相手・武器・防具に触れると爆発し、周辺の装備にもダメージを与える。']
    ],
    armor:[
     ['盾','コスト3。攻撃を受け止めてダメージを軽減する防御パーツ。'],
@@ -13473,8 +13514,74 @@ onlineUi();
 
  setInterval(()=>{if(!isMatchmakingActive)saveMyBuildToAsyncPool();},15000);
 
-})();
 
-</script>
-})();
-</script>
+ // CPU対戦はトーナメントを廃止し、通常の相手検索形式に統一
+ let forceCpuOnlyMatch=false;
+ const __originalPickOpponentBuildForAsync=pickOpponentBuildForAsync;
+ pickOpponentBuildForAsync=function(){
+  if(forceCpuOnlyMatch&&typeof window.__saBuildAdaptiveCpu==='function'){
+   let cpu=window.__saBuildAdaptiveCpu();
+   if(lastMatchedOpponentName&&cpu.name===lastMatchedOpponentName){
+    for(let n=0;n<4&&cpu.name===lastMatchedOpponentName;n++)cpu=window.__saBuildAdaptiveCpu();
+   }
+   lastMatchedOpponentId=cpu.uid;lastMatchedOpponentName=cpu.name;
+   return cpu;
+  }
+  return __originalPickOpponentBuildForAsync();
+ };
+ function installCpuModeChoices(){
+  const modes=getEl('modes');
+  if(!modes)return;
+  const choices=modes.querySelector('.choices');
+  if(!choices)return;
+  choices.innerHTML=`
+   <button class="choice" id="saCpuMatchChoice">⚔<br>CPUとマッチング<small>自分のBUILDに合わせて編成が変化するCPUと対戦</small></button>
+   <button class="choice" id="saTrainingChoice">🎯<br>トレーニング<small>ステージを自由に選んで練習</small></button>`;
+  getEl('saCpuMatchChoice').onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   forceCpuOnlyMatch=true;gameMode='single';matchWins=[0,0];matchRound=0;
+   activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+   syncSelectedBuildSlotToSave(selectedBuildSlot);
+   startAsyncMatchmakingFlow();
+  };
+  getEl('saTrainingChoice').onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   forceCpuOnlyMatch=false;
+   gameMode='training';matchWins=[0,0];matchRound=0;
+   if(typeof tournamentState!=='undefined')tournamentState=null;
+   forceSwitchScreen('stages');
+  };
+ }
+ const __originalBuildBattleHubScreen=buildBattleHubScreen;
+ buildBattleHubScreen=function(){
+  __originalBuildBattleHubScreen();
+  const tile=getEl('saTileCpuBattle');
+  if(tile)tile.onclick=e=>{
+   e.preventDefault();e.stopPropagation();playSfx('decide');
+   activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+   syncSelectedBuildSlotToSave(selectedBuildSlot);
+   hideAllCustomOverlays();
+   forceSwitchScreen('modes');
+   installCpuModeChoices();
+  };
+ };
+ // CPU検索終了後は通常のオンライン検索設定に戻す
+ const __originalLaunchBattleViaNativeOrFallback=launchBattleViaNativeOrFallback;
+ launchBattleViaNativeOrFallback=function(pickedStage){
+  const result=__originalLaunchBattleViaNativeOrFallback(pickedStage);
+  forceCpuOnlyMatch=false;
+  return result;
+ };
+ // 既にモード画面が生成済みの場合にも反映
+ installCpuModeChoices();
+ // ヘルプボタンを画面左端に固定し、戻るボタンと重ならないようにする
+ const helpStyle=document.createElement('style');
+ helpStyle.textContent=`
+  #saHelpOpenBtn{left:10px!important;right:auto!important;top:50%!important;transform:translateY(-50%)!important;z-index:10040!important}
+  @media(max-width:820px){#saHelpOpenBtn{left:7px!important;right:auto!important;top:50%!important}}
+ `;
+ document.head.appendChild(helpStyle);
+ // トーナメント関連の残存表示を隠す
+ document.querySelectorAll('[data-mode="tournament"],#tournamentPanel,#nextRound').forEach(el=>{if(el)el.style.display='none';});
+
+})();</script>
