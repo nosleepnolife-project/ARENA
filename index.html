@@ -889,7 +889,7 @@ function drawTerrain(c,b){for(let o of b.terrain){if(o.broken)continue;c.save();
  if(b.warning){c.save();c.fillStyle='#fce188';c.textAlign='center';c.font='bold 20px system-ui';c.fillText('⚠ イベント発生まで '+Math.ceil(b.warning.t)+' 秒',480,65);c.restore()}}
 function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;const spawnLeft=Math.random()<.5; battle={level,a:makeFighter(spawnLeft?160:800,1,arr,color,orn),b:makeFighter(spawnLeft?800:160,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
 function damage(f,n){
- const before=f.hp;if(f._powerBarrierUntil>(battle?.time||0))n*=0.35;if(gameMode==='training'&&f===battle?.b){f.hp=Math.max(1,f.hp-n)}else f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
+ const before=f.hp;if(f._powerBarrierUntil>(battle?.time||0))n*=0.35;f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
  if(!battle||battle.finished||n<=0||before<=0)return;
  f.hurtGlow=.24;f.hurtJolt=.19;
  const now=battle.time||0;
@@ -1222,7 +1222,7 @@ for(let bullet of b.bullets){bullet.x+=bullet.vx*dt;bullet.y+=bullet.vy*dt;bulle
  }
 }
 b.bullets=b.bullets.filter(q=>q.ttl>0&&q.x>0&&q.x<960&&q.y>0&&q.y<440);
-for(let e of b.effects)e.t-=dt;b.effects=b.effects.filter(e=>e.t>0);if((gameMode!=='training'&&b.time>=45)||a.hp<=0||(gameMode!=='training'&&z.hp<=0))finish()}
+for(let e of b.effects)e.t-=dt;b.effects=b.effects.filter(e=>e.t>0);if((gameMode!=='training'&&b.time>=45)||a.hp<=0||z.hp<=0)finish()}
 function drawBattle(){let c=$('arena').getContext('2d'),b=battle;c.clearRect(0,0,960,440);c.save();let cam=b.camera||{shake:0,zoom:0,flash:0,x:480,y:220,scale:1.25};
 const isMobileCam=matchMedia('(pointer: coarse)').matches||window.innerWidth<=820;
 const mobileZoomMult=isMobileCam?1.28:1;
@@ -6415,7 +6415,20 @@ onlineUi();
 
   const rawArch=candidates[Math.floor(Math.random()*candidates.length)];
 
-  const arch=buildNormalizedArchetype(rawArch,true);
+  let arch=buildNormalizedArchetype(rawArch,true);
+
+  if(gameMode==='training'){
+   const playerF=bObj?.a||livePlayerFighter;
+   const playerItems=Array.isArray(playerF?.items)?playerF.items:[];
+   try{
+    const adapted=buildAdaptiveCpuLoadout(arch,playerItems);
+    if(adapted&&Array.isArray(adapted.items)&&adapted.items.length){
+     const mult=1.42;
+     adapted.items=adapted.items.map(it=>{const hp=Math.round((Number(it.maxHp)||Number(it.hp)||26)*mult);return {...it,hp,maxHp:hp};});
+     arch=adapted;
+    }
+   }catch(err){console.warn(err);}
+  }
 
   lastMatchedOpponentId=arch.uid;
 
@@ -10223,7 +10236,7 @@ onlineUi();
 
   getEl('saTileCpuBattle').onclick=e=>{
    e.preventDefault();e.stopPropagation();playSfx('decide');
-   buildCpuModeHubScreen();showCustomOverlay('cpuModeHubScreen');
+   saV77OpenTrainingStages();
   };
 
   getEl('saTileRanking').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');showCustomOverlay('rankingScreen');};
