@@ -5336,6 +5336,72 @@ onlineUi();
   return {uid:'adaptive_cpu_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),name:names[Math.floor(Math.random()*names.length)],rp:Math.max(900,990+Math.floor(Math.random()*181)-90),color:colors[Math.floor(Math.random()*colors.length)],orn:ornaments[Math.floor(Math.random()*ornaments.length)],aggression:1.05+Math.random()*.35,items};
  };
 
+
+ // v68: 再戦の再初期化、二重入場、初回メニュー遷移、ページスクロールを修正
+ let __saLastCustomWasCpu = false;
+ const __saOriginalFlushPendingCustomMatch = flushPendingCustomMatch;
+ flushPendingCustomMatch = function(){
+   const before = pendingCustomMatch;
+   if(before) __saLastCustomWasCpu = !before.isRankedAsync;
+   return __saOriginalFlushPendingCustomMatch();
+ };
+
+ // go() と MutationObserver の両方から呼ばれる二重の戦闘初期化を抑止
+ const __saOriginalOnEnterBattleScreen = onEnterBattleScreen;
+ let __saLastBattleEnterAt = 0;
+ onEnterBattleScreen = function(){
+   const now = performance.now();
+   if(getEl('battle')?.classList.contains('on') && now-__saLastBattleEnterAt < 900) return;
+   __saLastBattleEnterAt = now;
+   return __saOriginalOnEnterBattleScreen();
+ };
+
+ // 再戦は古いbattleオブジェクトを流用せず、直前と同じ種類のマッチングから作り直す
+ document.addEventListener('click',e=>{
+   const target=e.target;
+   if(!target?.closest)return;
+   const rematch=target.closest('#rematchBtn,#rematch');
+   if(rematch){
+     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+     const wasCpu=__saLastCustomWasCpu || !!window.__saCpuOnlyMode;
+     cancelAnimationFrame(raf);
+     stopBattleWatchdog();
+     stopFallbackBattleEngine();
+     battle=null;
+     fallbackBattleState=null;
+     livePlayerFighter=null;
+     liveEnemyFighter=null;
+     pendingCustomMatch=null;
+     activeBattleLoadoutLock=null;
+     activeAsyncMatch=null;
+     lastMatchRateResult=null;
+     battleOutcomeFx=null;
+     forceCpuOnlyMatch=wasCpu;
+     window.__saCpuOnlyMode=wasCpu;
+     last=0;
+     $('result')?.classList.remove('on');
+     $('battle')?.classList.remove('on');
+     $('rateUpdateScreen')?.classList.remove('on');
+     exitBattleFullscreen();
+     startAsyncMatchmakingFlow();
+     return;
+   }
+ },true);
+
+ // 初回表示前に画面を生成しておき、初回クリックでの遅延生成・二度押しを防止
+ try{renderBattleHubScreen();}catch(err){console.warn('battle hub preload',err);}
+ try{buildRankingScreen();}catch(err){console.warn('ranking preload',err);}
+
+ // ドキュメント自体の縦スクロールを禁止（各モーダル内の説明欄は個別にスクロール可能）
+ const __saNoPageScroll=document.createElement('style');
+ __saNoPageScroll.textContent=`
+  html,body{width:100%;height:100%;overflow:hidden!important;overscroll-behavior:none!important}
+  body{position:fixed;inset:0;touch-action:pan-x pan-y}
+  .screen{overscroll-behavior:contain}
+  #saHelpPanel{overscroll-behavior:contain}
+ `;
+ document.head.appendChild(__saNoPageScroll);
+
 })();</script>
 <script>
 
