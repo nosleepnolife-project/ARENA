@@ -3684,23 +3684,23 @@ for(const owner of [b.a,b.b]){
   if(Math.hypot(gx-foe.x,gy-(foe.y-18))<49){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
   // 武器・防具への接触も起爆条件。接触対象は直撃、周辺装備は爆風ダメージ。
   let equipmentContact=null;
-  for(const targetFighter of [b.a,b.b]){
-   for(const targetItem of [...(targetFighter.items||[])]){
+  // 自分自身の装備には接触判定を行わない。装備同士が重なって空中誤爆するのを防ぐ。
+  const targetFighter=owner===b.a?b.b:b.a;
+  for(const targetItem of [...(targetFighter.items||[])]){
     if(targetItem===it||targetItem.type==='grenade'||targetItem._destroyed||targetItem._detonated)continue;
     const tp=itemPos(targetItem,targetFighter.items);
     const tx=targetFighter.x+tp.x,ty=targetFighter.y+tp.y;
     const hitRadius=targetItem.type==='shield'?34:(targetItem.type==='hammer'?29:24);
     if(Math.hypot(gx-tx,gy-ty)<hitRadius){equipmentContact={fighter:targetFighter,item:targetItem,x:(gx+tx)/2,y:(gy+ty)/2};break;}
-   }
-   if(equipmentContact)break;
   }
   if(equipmentContact){
    damageEquipment(equipmentContact.fighter,equipmentContact.item,48);
    detonateGrenadeAt(owner,it,equipmentContact.x,equipmentContact.y,equipmentContact.fighter);
    continue;
   }
-  const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-8&&gx<=o.x+o.w+8&&gy>=o.y-8&&gy<=o.y+o.h+8);
-  if(touchedTerrain||gx<=8||gx>=952||gy<=8||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
+  const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-5&&gx<=o.x+o.w+5&&gy>=o.y-5&&gy<=o.y+o.h+5);
+  // 上空の画面端は壁として扱わない。床・実際の地形・左右の壁に触れた場合だけ起爆。
+  if(touchedTerrain||gx<=8||gx>=952||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
  }
 }
 clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
@@ -10528,7 +10528,10 @@ onlineUi();
 
   }
 
-  if(pF&&eF&&pF!==eF)pendingCustomMatch=null;
+  if(pF&&eF&&pF!==eF){
+   pendingCustomMatch=null;
+   if(!isRankedAsync){window.__saCpuOnlyMode=false;window.dispatchEvent(new Event('saCpuLoadoutApplied'));}
+  }
 
  }
 
@@ -12874,7 +12877,7 @@ onlineUi();
 
    e.preventDefault();e.stopPropagation();
 
-   isMatchmakingActive=false;forceCpuOnlyMatch=false;clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
+   isMatchmakingActive=false;forceCpuOnlyMatch=false;window.__saCpuOnlyMode=false;clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
 
    playSfx('decide');showCustomOverlay('battleHubScreen');
 
@@ -13106,21 +13109,14 @@ onlineUi();
 
    currentOpponentProfile={name:opponent.name,rp:opponent.rp};
 
-   activeAsyncMatch={
-
+   activeAsyncMatch=(!forceCpuOnlyMatch&&opponent.isOnlinePlayer)?{
     oppUid:opponent.uid,
-
     oppName:opponent.name,
-
     oppRp:opponent.rp,
-
-    isOnlinePlayer:!!opponent.isOnlinePlayer,
-
+    isOnlinePlayer:true,
     stageKey:pickedStage.key,
-
     stageName:pickedStage.name
-
-   };
+   }:null;
 
 
 
@@ -13539,7 +13535,7 @@ onlineUi();
    <button class="choice" id="saTrainingChoice">🎯<br>トレーニング<small>ステージを自由に選んで練習</small></button>`;
   getEl('saCpuMatchChoice').onclick=e=>{
    e.preventDefault();e.stopPropagation();
-   forceCpuOnlyMatch=true;gameMode='single';matchWins=[0,0];matchRound=0;
+   forceCpuOnlyMatch=true;window.__saCpuOnlyMode=true;gameMode='single';matchWins=[0,0];matchRound=0;
    activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
    syncSelectedBuildSlotToSave(selectedBuildSlot);
    startAsyncMatchmakingFlow();
@@ -13568,12 +13564,31 @@ onlineUi();
  // CPU検索終了後は通常のオンライン検索設定に戻す
  const __originalLaunchBattleViaNativeOrFallback=launchBattleViaNativeOrFallback;
  launchBattleViaNativeOrFallback=function(pickedStage){
-  const result=__originalLaunchBattleViaNativeOrFallback(pickedStage);
-  forceCpuOnlyMatch=false;
-  return result;
+  // CPU/オンラインの判定フラグは、実際の装備反映が完了するまで保持する。
+  return __originalLaunchBattleViaNativeOrFallback(pickedStage);
  };
+ window.addEventListener('saCpuLoadoutApplied',()=>{forceCpuOnlyMatch=false;});
  // 既にモード画面が生成済みの場合にも反映
  installCpuModeChoices();
+ // 初回クリック時も必ずカスタム画面へ遷移するよう、キャプチャ段階で操作を確定する。
+ document.addEventListener('click',e=>{
+  const t=e.target;
+  if(!t||!t.closest)return;
+  const menuBattle=t.closest('#saMenuBattleTile');
+  if(menuBattle){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   hideAllCustomOverlays();
+   showCustomOverlay('battleHubScreen');
+   return;
+  }
+  const rank=t.closest('#saTileRanking');
+  if(rank){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   showCustomOverlay('rankingScreen');
+   return;
+  }
+ },true);
+
  // ヘルプボタンを画面左端に固定し、戻るボタンと重ならないようにする
  const helpStyle=document.createElement('style');
  helpStyle.textContent=`
