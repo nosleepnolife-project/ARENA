@@ -12348,7 +12348,7 @@ onlineUi();
 
   battleStartedAt=performance.now();
 
-  readyBannerUntil=battleStartedAt+1050;
+  readyBannerUntil=window.__saCpuOnlyMode?0:battleStartedAt+1050;
 
   ensureBattleGiveupBar();
 
@@ -13067,7 +13067,8 @@ onlineUi();
 
   const statusEl=getEl('saMmStatusText'),searchView=getEl('saMmSearchingView'),vsView=getEl('saMmVsView'),cancelBtn=getEl('saMmCancelBtn');
 
-  if(statusEl)statusEl.textContent='対戦相手を検索中...';
+  if(statusEl)statusEl.textContent=forceCpuOnlyMatch?'対戦CPUを編成中...':'オンライン対戦相手を検索中...';
+  const mmScreen=getEl('matchmakingScreen');if(mmScreen){mmScreen.classList.toggle('sa-cpu-matchmaking',!!forceCpuOnlyMatch);mmScreen.classList.toggle('sa-online-matchmaking',!forceCpuOnlyMatch);}
 
   if(searchView)searchView.style.display='flex';
 
@@ -13122,13 +13123,14 @@ onlineUi();
 
    playSfx('found');
 
-   if(statusEl)statusEl.textContent='対戦相手が見つかりました！';
+   if(statusEl)statusEl.textContent=forceCpuOnlyMatch?'CPUの準備ができました！':'オンライン対戦相手が見つかりました！';
 
    if(cancelBtn)cancelBtn.style.display='none';
 
    if(searchView)searchView.style.display='none';
 
    if(vsView)vsView.style.display='grid';
+   let modeTag=getEl('saMatchTypeTag');if(!modeTag&&vsView){modeTag=document.createElement('div');modeTag.id='saMatchTypeTag';modeTag.style.cssText='grid-column:1/-1;text-align:center;font-weight:900;letter-spacing:2px;padding:7px;border-radius:9px;margin-bottom:4px';vsView.prepend(modeTag);}if(modeTag){modeTag.textContent=forceCpuOnlyMatch?'CPU BATTLE':'ONLINE MATCH';modeTag.style.background=forceCpuOnlyMatch?'linear-gradient(90deg,#174c70,#176b68)':'linear-gradient(90deg,#563b91,#174c70)';modeTag.style.color='#fff';}
 
 
 
@@ -13453,8 +13455,13 @@ onlineUi();
   #options.screen.on>.options{position:relative;z-index:1;}
   #saHelpOpenBtn{position:fixed;right:14px;top:14px;min-height:38px;padding:5px 12px;font-size:12px;border-radius:20px;z-index:10040;background:linear-gradient(135deg,#174c70,#0a2b49);box-shadow:0 4px 18px #0009}#saHelpOverlay{position:fixed;inset:0;z-index:10050;background:#020b18eF;display:none;align-items:center;justify-content:center;padding:14px}#saHelpPanel{width:min(900px,100%);max-height:min(88dvh,850px);overflow:auto;background:linear-gradient(145deg,#0e3150,#07182b);border:1px solid #39b9ef;border-radius:16px;padding:16px;box-shadow:0 18px 55px #000b}#saHelpPanel h2{margin:0;font-size:22px}#saHelpTabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}#saHelpTabs button{flex:1;min-width:100px;padding:9px 7px}#saHelpTabs button.active{background:#1678a8;border-color:#b2edff}#saHelpContent{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}#saHelpContent article{background:#09243c;border:1px solid #28658b;border-radius:10px;padding:11px;line-height:1.6}#saHelpContent h3{margin:0 0 5px;font-size:15px;color:#9fe2ff}#saHelpContent p{margin:0;font-size:12px;color:#e0eff8}#saHelpClose{float:right;padding:6px 12px;min-height:32px}@media(max-width:520px){#saHelpPanel{padding:11px}#saHelpContent{grid-template-columns:1fr}}`;
   document.head.appendChild(style);
+  const mmStyle=document.createElement('style');mmStyle.textContent=`
+   #matchmakingScreen.sa-cpu-matchmaking{border-color:#35c6a0!important;box-shadow:0 0 34px #16a08544!important}
+   #matchmakingScreen.sa-cpu-matchmaking #saMmStatusText{color:#72f0c4!important}
+   #matchmakingScreen.sa-online-matchmaking #saMmStatusText{color:#9cc9ff!important}
+  `;document.head.appendChild(mmStyle);
   const open=document.createElement('button');open.id='saHelpOpenBtn';open.type='button';open.textContent='？ HELP';wrap.appendChild(open);
-  const overlay=document.createElement('div');overlay.id='saHelpOverlay';overlay.innerHTML=`<section id="saHelpPanel"><button id="saHelpClose" type="button">閉じる ✕</button><h2>ARENA GUIDE</h2><p style="color:#b8d8eb;font-size:12px;margin:5px 0">武器・防具・ステージ・天気の特徴を確認できます。</p><nav id="saHelpTabs"><button type="button" data-help="weapons" class="active">武器</button><button type="button" data-help="armor">防具・補助</button><button type="button" data-help="stages">ステージ</button><button type="button" data-help="weather">天気</button></nav><div id="saHelpContent"></div></section>`;
+  const overlay=document.createElement('div');overlay.id='saHelpOverlay';overlay.innerHTML=`<section id="saHelpPanel"><button id="saHelpClose" type="button">閉じる ✕</button><h2>ARENA GUIDE</h2><p style="color:#b8d8eb;font-size:12px;margin:5px 0">武器・防具・ステージ・天気の特徴を確認できます。</p><nav id="saHelpTabs"><button type="button" data-help="weapons" class="active">武器</button><button type="button" data-help="armor">防具・補助</button><button type="button" data-help="stages">ステージ</button><button type="button" data-help="weather">天気</button><button type="button" data-help="systems">対戦・ルール</button></nav><div id="saHelpContent"></div></section>`;
   document.body.appendChild(overlay);
   const data={
    weapons:[
@@ -13478,6 +13485,21 @@ onlineUi();
     ['🌧️ 豪雨','雨の重みで銃の弾が落下しやすくなる。'],
     ['❄️ 大雪','地面が凍結して滑りやすくなる。'],
     ['🌪️ 嵐','強風で弾とキャラクターが流される。']
+   ],
+   systems:[
+    ['BUILD設定','装備画面でBUILD 1・BUILD 2・BUILD 3を切り替え、それぞれ別々に保存できます。対戦開始時は選択中のBUILDが自分の装備として反映されます。'],
+    ['CPUマッチング','バトルから「CPUとマッチング」を選ぶとCPU専用の対戦になります。CPUの装備は自分のBUILDの特徴に合わせて編成されます。'],
+    ['トレーニング','「トレーニング」ではステージを選んで練習できます。CPUマッチングとは別のモードです。'],
+    ['オンライン対戦','オンライン対戦ではオンラインプレイヤーとのマッチングやルーム参加ができます。CPU対戦とは別の対戦モードです。'],
+    ['グレネード','コスト10。相手や装備に接触すると爆発し、爆発範囲内のキャラクターと装備にダメージを与えます。'],
+    ['装備の耐久値','武器や一部装備は使用や時間経過で耐久値が減少します。耐久値がなくなると破損します。'],
+    ['盾','盾は剣などの攻撃を受け止め、正面からのダメージを防ぐための防御装備です。'],
+    ['シューズ','地面に接地すると青白いエフェクトとともに加速します。接地のタイミングを活用しましょう。'],
+    ['ステージギミック','ステージごとに風・上昇気流・流砂・ワープ・反発装置などの仕掛けがあります。'],
+    ['足場の耐久','一部の足場は攻撃などでダメージを受け、一定回数で壊れたあと時間経過で復活します。'],
+    ['重力・反転ステージ','重力が変化するステージや、左右・上下が反転する特殊ステージがあります。'],
+    ['天候','快晴・豪雨・大雪・嵐などの天候が戦闘に影響します。雨では弾道、雪では地面の滑りやすさ、嵐では風の影響に注意。'],
+    ['勝敗・再戦','勝敗後はリザルト画面から次の対戦やメニューへの操作ができます。ギブアップも可能です。']
    ]
   };
   function render(tab){
