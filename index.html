@@ -1,5 +1,4 @@
-<!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>SLEEP ARENA v4.4</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLEEP ARENA v4.4</title><style>
 *{box-sizing:border-box}body{margin:0;background:#393b3e;color:#f7f7f7;font:700 14px system-ui,'Noto Sans JP',sans-serif;background-image:radial-gradient(#333539 19%,transparent 20%);background-size:43px 43px}button,select{font:inherit;color:white;cursor:pointer}button{border:1px solid #82b2d6;border-radius:7px;background:#425c74;padding:10px 14px}button:hover{filter:brightness(1.18)}button:disabled{opacity:.45}header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#2d3035c7}header b{font-size:21px;letter-spacing:2px}header small{color:#9bd2f3}main{width:100%;max-width:none;margin:0;min-height:100dvh}.screen{display:none}.screen.on{display:block}.menu{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;gap:5vw;flex-wrap:wrap;padding:25px}.menu-item{background:none;border:0;text-align:center;font-size:21px}.menu-icon{width:190px;height:190px;border:1px solid #8ab4d1;border-radius:8px;display:grid;place-items:center;font-size:100px;line-height:1;margin-bottom:15px;color:#fff}.blue{background:#326c88}.red{background:#874c5c}.purple{background:#5d5788}.titlebar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 12px}.titlebar h2{margin:0;font-size:16px}.muted{color:#b5c1cb;font-size:12px}.cost{color:#f1cb66}.build-layout{display:grid;grid-template-columns:175px minmax(0,1fr) 185px;gap:10px;margin:0 10px}.catalog{display:grid;gap:5px;align-content:start}.tool{border-radius:8px;border:1px solid #9cc9e5;padding:7px 9px;display:grid;grid-template-columns:42px 1fr;align-items:center;text-align:left;min-height:56px}.tool span{font-size:29px}.tool small{display:block;font-size:10px;line-height:1.45}.tool.sel{outline:3px solid #f8d476}.editor-panel{min-width:0}.stage{background:#42484d;border:2px solid #b6c1c8;position:relative;height:min(57vh,455px);min-height:300px;touch-action:none}.stage canvas{width:100%;height:100%;display:block;touch-action:none}.help{text-align:center;color:#dce5eb;font-size:12px;margin:6px 0}.builds{display:flex;gap:5px;margin:9px 0}.build{flex:1;background:#293f54;min-width:0;min-height:69px;font-size:12px}.build.sel{background:#4c88a6}.side{background:#30353a;border:1px solid #626c75;border-radius:8px;padding:12px;align-self:start;display:grid;gap:9px}.side h3{margin:0 0 3px}.side label{font-size:12px}.side input{width:100%}.side select{background:#3e4d59;width:100%;padding:7px;border:1px solid #839aab;border-radius:6px}.side button{font-size:12px}.status{font-size:12px;line-height:1.6;min-height:35px}.notice{background:#26323b;padding:9px;border-radius:6px;color:#d4e9f5;font-size:12px;line-height:1.6}.choices{display:flex;gap:15px;justify-content:center;flex-wrap:wrap;padding:40px 14px}.choice{width:225px;min-height:180px;background:#3c596b;border:1px solid #85b2ce;font-size:22px}.choice small{font-size:12px;display:block;margin-top:12px}.options{max-width:720px;margin:30px auto;padding:20px;background:#30353a;border-radius:12px}.colors,.ornaments{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}.swatch{width:46px;height:46px;border-radius:50%;border:3px solid #b8c3cc}.swatch.sel,.orn.sel{outline:3px solid #f8d476}.orn{font-size:25px;min-width:50px}.options-preview{display:block;margin:auto;background:#444c53;border:1px solid #6e7b83;max-width:100%;width:280px;height:250px}.arena{display:block;width:100%;background:#b7dbed;border:2px solid #93bbd5;border-radius:8px}.battlebox{padding:10px;max-width:1050px;margin:auto}.hp-row{display:flex;gap:15px;align-items:center;margin:10px 0}.hpbox{flex:1;background:#282d33;height:20px;border-radius:8px;overflow:hidden}.hpfill{height:100%;background:#69d68b;width:100%}.result{text-align:center;padding:75px 20px}.result h2{font-size:50px}.result button{margin:7px}.footer{padding:15px;text-align:center;color:#c5d2da;font-size:12px}@media(max-width:800px){.build-layout{grid-template-columns:110px minmax(0,1fr)}.side{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.side h3,.side .status,.side .notice{grid-column:1/-1}.tool{grid-template-columns:1fr;text-align:center;padding:5px 2px}.tool span{font-size:23px}.tool small{font-size:9px}.stage{height:380px}.menu-icon{width:125px;height:125px;font-size:70px}.menu-item{font-size:16px}}@media(max-width:450px){.stage{height:320px}.build-layout{grid-template-columns:87px minmax(0,1fr);gap:5px;margin:0 5px}.tool small{font-size:8px}.titlebar{margin:8px}.menu{gap:9px}.menu-icon{width:105px;height:105px;font-size:57px}.menu-item{font-size:14px}}
  
 .title-screen{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:18px;padding:28px;background:radial-gradient(ellipse at center,#526a7a 0%,#333941 67%)}.game-logo{font-size:clamp(42px,9vw,100px);letter-spacing:5px;line-height:1.05;text-shadow:0 7px 0 #25323d,0 0 30px #8ad8ff}.play-button{font-size:clamp(19px,3vw,28px);background:#3b88a9;border:2px solid #b6e7ff;padding:17px 62px;box-shadow:0 6px 0 #234c65}.title-sub{font-size:14px;color:#cce8fa}.stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;max-width:880px;margin:22px auto;padding:12px}.stage-pick{padding:24px 12px;min-height:150px;font-size:22px;background:#39586b}.stage-pick small{display:block;font-size:12px;margin-top:10px}.stage-pick.sel{outline:3px solid #f7d67b}.sound-toggle{background:#3b4956}.title-mascot{width:180px;height:165px} 
@@ -274,17 +273,14 @@ main{min-height:calc(100dvh - 58px)!important;overflow-x:hidden!important;}
 #saHelpOpenBtn{left:14px!important;right:auto!important;top:14px!important;}
 @media(max-width:820px){main{min-height:calc(100dvh - 52px)!important}.screen.on{min-height:calc(100dvh - 52px)}#saHelpOpenBtn{left:10px!important;right:auto!important;top:10px!important;}}
 </style>
-<style id="sa-v73-stable-layout">
-html,body{max-width:100%;overflow-x:hidden}
-body{overflow-y:hidden}
-</style></head><body><header><div><b>SLEEP ARENA</b> <small>v4.4</small></div><span id="topname">MAIN MENU</span></header><main>
-<section class="screen on" id="title"><div class="title-screen"><div class="title-left"><div class="title-kicker">NO SLEEP NO LIFE PRESENTS</div><div class="game-logo">SLEEP<br/><i>ARENA</i><small>スリープアリーナ</small></div><div class="title-slogan">よく眠るヤツが、<br/>最強だ。</div><nav class="title-nav"><button class="title-nav-active" data-go="home"><span>01</span> GAME START <small>ゲームスタート</small></button><button data-go="options"><span>02</span> OPTION <small>設定</small></button></nav><div class="title-controls"><button class="sound-toggle" id="soundBtn">♫ SE：ON</button><span>© SLEEP ARENA PROJECT</span></div></div><div class="title-right"><div class="title-hall"><div class="hall-light"></div><div class="title-mascot-wrap"><canvas class="title-mascot main-fighter" height="340" id="titleMascot" width="360"></canvas><div class="mascot-caption">THE SLEEP SHEEP</div></div><div class="title-sidekick sidekick-one">✦</div><div class="title-sidekick sidekick-two">●</div></div><div class="title-bottom"><b>BUILD YOUR FIGHTER.</b><span>装備を組み、勝ち上がれ。</span><div class="title-mini-teams"><i>⚔</i><i>⬡</i><i>⚒</i><i>✦</i></div></div></div></div></section><section class="screen" id="home"><div class="titlebar"><h2>GAME SELECT / ゲーム選択</h2><button data-go="title">タイトルへ戻る</button></div><div class="menu"><button class="menu-item" data-go="modes"><div class="menu-icon red">⚔</div>フリーバトル</button><button class="menu-item" data-go="equip"><div class="menu-icon purple">⚒</div>ビルド</button></div></section>
-<section class="screen" id="equip"><div class="titlebar"><strong class="cost" id="cost">コスト: 0 / 50</strong><h2 id="buildtitle">BUILD 1</h2><button data-go="home">戻る</button></div><div class="build-layout"><div class="catalog" id="catalog"></div><div class="editor-panel"><div class="stage"><div class="editor-quick"><span>配置モード：武器を選択 → 輪郭をタップ</span><button id="turnLeft" type="button">↶ -15°</button><button id="turnRight" type="button">+15° ↷</button><button id="zoomOut" type="button">− 縮小</button><button id="zoomIn" type="button">＋ 拡大</button></div><canvas id="editor"></canvas></div><div class="help">武器を選択 → キャラか接続パーツをクリックで配置<br/>装備をドラッグで移動 ／ 右クリックで45°回転</div><div class="builds" id="builds"></div></div><div class="side"><h3>装備の調整</h3><div class="status" id="selinfo">武器を選んで配置してください</div><label>角度 <span id="angleval">0°</span><input id="angle" max="180" min="-180" step="5" type="range" value="0"/></label><label>接続先<select id="parent"><option value="body">本体</option></select></label><button id="remove">選択した装備を外す</button><button id="clear">このBUILDをリセット</button><div class="notice">装備は本体の輪郭か接続パーツの先端にしか置けません。装備が壊れると、その先のパーツも外れます。</div></div></div></section>
-<section class="screen" id="stages"><div class="titlebar"><h2>ステージ選択</h2><button data-go="home">戻る</button></div><div class="stage-grid" id="stageGrid"></div><p class="footer">破壊可能な地形・ランダムイベントに対応。風の吹き出し口に近づくと少し跳ね上がります。ワープゲートでは左右のゲート間を瞬間移動します。キャラクターは回転しません。</p><div style="text-align:center"><button class="play-button" id="toOpp">装備に合わせた相手と対戦 ▶</button></div></section><section class="screen" id="opponent"><div class="titlebar"><h2>相手を自動編成中</h2><button data-go="home">戻る</button></div><p class="footer">あなたの装備に合わせてCPUの武器を自動編成します。</p></section>
-<section class="screen" id="modes"><div class="titlebar"><h2>バトルモード</h2><button data-go="home">戻る</button></div><div class="choices"><button class="choice" data-mode="single">⚔<br/>CPUマッチ<small>ランダムなCPUと1試合</small></button><button class="choice" data-mode="training">🎯<br/>トレーニング<small>CPU相手に自由に練習</small></button></div><div class="options"><h3>100戦シミュレーション</h3><p class="muted">現在のBUILDと自動編成CPUを、ランダムな初期条件で100回簡易対戦します（実際の物理戦闘とは異なる推定値）。</p><button id="simRun">100戦を計算</button><div aria-live="polite" class="notice" id="simResult">未実行</div><h3>武器の耐久強化</h3><p id="upgradePoints">強化ポイント: 0</p><div class="colors" id="upgradeShop"></div><p class="muted">勝利でポイント獲得。攻撃力は両者同じで、強化はプレイヤーの装備耐久のみです。</p></div></section><section class="screen" id="options"><div class="titlebar"><h2>キャラクター設定</h2><button data-go="home">戻る</button></div><div class="options"><canvas class="options-preview" height="250" id="preview" width="280"></canvas><h3>本体カラー</h3><div class="colors" id="colors"></div><h3>頭の飾り</h3><div class="ornaments" id="ornaments"></div><button class="sound-toggle" id="optionsSound">♪ SE：ON / OFF</button><div class="notice">ふわふわの羊毛・垂れ耳・やさしい表情を持つ羊キャラクターです。本体カラーと頭の飾りは見た目のみで性能差はありません。設定とBUILDはこのブラウザに保存されます。</div></div></section>
-<section class="screen" id="battle"><div class="titlebar"><h2>自動バトル</h2><button id="skip">結果へスキップ</button><button id="trainExit" style="display:none">練習を終了</button></div><div class="battlebox wide-battle"><div class="hp-row"><b>YOU</b><div class="hpbox"><div class="hpfill" id="hpa"></div></div><b id="hpatext">100</b><b>VS</b><b id="hpbtext">100</b><div class="hpbox"><div class="hpfill" id="hpb"></div></div><b>CPU</b></div><canvas class="arena" height="440" id="arena" width="960"></canvas><p class="help" id="battlelog">戦闘中…</p></div></section>
-<section class="screen" id="result"><div class="result"><h2 id="outcome">WIN!</h2><p id="summary"></p><div class="notice" id="detailStats" style="max-width:620px;width:95%;text-align:left"></div><div class="tournament-panel" id="tournamentPanel" style="display:none"></div><button id="nextRound" style="display:none">次の試合へ ▶</button><button id="replayBtn" style="display:none">▶ 試合リプレイ</button><button data-go="equip">装備を調整</button><button id="rematchBtn">再戦する</button><button data-go="home">メインメニュー</button></div></section>
-<section class="screen" id="replay"><div class="titlebar"><h2>試合リプレイ</h2><button data-go="result">結果へ戻る</button></div><div class="battlebox"><canvas class="arena" height="440" id="replayArena" width="960"></canvas><div class="editor-quick"><button id="replayPlay">⏸ 一時停止</button><button id="replaySlow">速度 1×</button><input id="replaySeek" max="100" min="0" style="flex:1" type="range" value="0"/></div></div></section></main><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head><body><header><div><b>SLEEP ARENA</b> <small>v4.4</small></div><span id="topname">MAIN MENU</span></header><main>
+<section class="screen on" id="title"><div class="title-screen"><div class="title-left"><div class="title-kicker">NO SLEEP NO LIFE PRESENTS</div><div class="game-logo">SLEEP<br><i>ARENA</i><small>スリープアリーナ</small></div><div class="title-slogan">よく眠るヤツが、<br>最強だ。</div><nav class="title-nav"><button class="title-nav-active" data-go="home"><span>01</span> GAME START <small>ゲームスタート</small></button><button data-go="options"><span>02</span> OPTION <small>設定</small></button></nav><div class="title-controls"><button class="sound-toggle" id="soundBtn">♫ SE：ON</button><span>© SLEEP ARENA PROJECT</span></div></div><div class="title-right"><div class="title-hall"><div class="hall-light"></div><div class="title-mascot-wrap"><canvas class="title-mascot main-fighter" id="titleMascot" width="360" height="340"></canvas><div class="mascot-caption">THE SLEEP SHEEP</div></div><div class="title-sidekick sidekick-one">✦</div><div class="title-sidekick sidekick-two">●</div></div><div class="title-bottom"><b>BUILD YOUR FIGHTER.</b><span>装備を組み、勝ち上がれ。</span><div class="title-mini-teams"><i>⚔</i><i>⬡</i><i>⚒</i><i>✦</i></div></div></div></div></section><section class="screen" id="home"><div class="titlebar"><h2>GAME SELECT / ゲーム選択</h2><button data-go="title">タイトルへ戻る</button></div><div class="menu"><button class="menu-item" data-go="modes"><div class="menu-icon red">⚔</div>フリーバトル</button><button class="menu-item" data-go="equip"><div class="menu-icon purple">⚒</div>ビルド</button></div></section>
+<section class="screen" id="equip"><div class="titlebar"><strong class="cost" id="cost">コスト: 0 / 50</strong><h2 id="buildtitle">BUILD 1</h2><button data-go="home">戻る</button></div><div class="build-layout"><div class="catalog" id="catalog"></div><div class="editor-panel"><div class="stage"><div class="editor-quick"><span>配置モード：武器を選択 → 輪郭をタップ</span><button type="button" id="turnLeft">↶ -15°</button><button type="button" id="turnRight">+15° ↷</button><button type="button" id="zoomOut">− 縮小</button><button type="button" id="zoomIn">＋ 拡大</button></div><canvas id="editor" ></canvas></div><div class="help">武器を選択 → キャラか接続パーツをクリックで配置<br>装備をドラッグで移動 ／ 右クリックで45°回転</div><div class="builds" id="builds"></div></div><div class="side"><h3>装備の調整</h3><div class="status" id="selinfo">武器を選んで配置してください</div><label>角度 <span id="angleval">0°</span><input id="angle" type="range" min="-180" max="180" step="5" value="0"></label><label>接続先<select id="parent"><option value="body">本体</option></select></label><button id="remove">選択した装備を外す</button><button id="clear">このBUILDをリセット</button><div class="notice">装備は本体の輪郭か接続パーツの先端にしか置けません。装備が壊れると、その先のパーツも外れます。</div></div></div></section>
+<section class="screen" id="stages"><div class="titlebar"><h2>ステージ選択</h2><button data-go="home">戻る</button></div><div class="stage-grid" id="stageGrid"></div><p class="footer">破壊可能な地形・ランダムイベントに対応。風の吹き出し口に近づくと少し跳ね上がります。ワープゲートでは左右のゲート間を瞬間移動します。キャラクターは回転しません。</p><div style="text-align:center"><button id="toOpp" class="play-button">装備に合わせた相手と対戦 ▶</button></div></section><section class="screen" id="opponent"><div class="titlebar"><h2>相手を自動編成中</h2><button data-go="home">戻る</button></div><p class="footer">あなたの装備に合わせてCPUの武器を自動編成します。</p></section>
+<section class="screen" id="modes"><div class="titlebar"><h2>バトルモード</h2><button data-go="home">戻る</button></div><div class="choices"><button class="choice" data-mode="single">⚔<br>通常バトル<small>1試合で勝負</small></button><button class="choice" data-mode="best3">🏆<br>3本勝負<small>先に2勝した方が勝利</small></button><button class="choice" data-mode="training">🎯<br>トレーニング<small>無敵のCPUと練習</small></button><button class="choice" data-mode="tournament">👑<br>トーナメント<small>1回戦・準決勝・決勝の3連勝で優勝</small></button></div><div class="options"><h3>100戦シミュレーション</h3><p class="muted">現在のBUILDと自動編成CPUを、ランダムな初期条件で100回簡易対戦します（実際の物理戦闘とは異なる推定値）。</p><button id="simRun">100戦を計算</button><div id="simResult" class="notice" aria-live="polite">未実行</div><h3>武器の耐久強化</h3><p id="upgradePoints">強化ポイント: 0</p><div id="upgradeShop" class="colors"></div><p class="muted">勝利でポイント獲得。攻撃力は両者同じで、強化はプレイヤーの装備耐久のみです。</p></div></section><section class="screen" id="options"><div class="titlebar"><h2>キャラクター設定</h2><button data-go="home">戻る</button></div><div class="options"><canvas id="preview" class="options-preview" width="280" height="250"></canvas><h3>本体カラー</h3><div id="colors" class="colors"></div><h3>頭の飾り</h3><div id="ornaments" class="ornaments"></div><button id="optionsSound" class="sound-toggle">♪ SE：ON / OFF</button><div class="notice">ふわふわの羊毛・垂れ耳・やさしい表情を持つ羊キャラクターです。本体カラーと頭の飾りは見た目のみで性能差はありません。設定とBUILDはこのブラウザに保存されます。</div></div></section>
+<section class="screen" id="battle"><div class="titlebar"><h2>自動バトル</h2><button id="skip">結果へスキップ</button><button id="trainExit" style="display:none">練習を終了</button></div><div class="battlebox wide-battle"><div class="hp-row"><b>YOU</b><div class="hpbox"><div class="hpfill" id="hpa"></div></div><b id="hpatext">100</b><b>VS</b><b id="hpbtext">100</b><div class="hpbox"><div class="hpfill" id="hpb"></div></div><b>CPU</b></div><canvas id="arena" class="arena" width="960" height="440"></canvas><p id="battlelog" class="help">戦闘中…</p></div></section>
+<section class="screen" id="result"><div class="result"><h2 id="outcome">WIN!</h2><p id="summary"></p><div id="detailStats" class="notice" style="max-width:620px;width:95%;text-align:left"></div><div id="tournamentPanel" class="tournament-panel" style="display:none"></div><button id="nextRound" style="display:none">次の試合へ ▶</button><button id="replayBtn" style="display:none">▶ 試合リプレイ</button><button data-go="equip">装備を調整</button><button id="rematchBtn">再戦する</button><button data-go="home">メインメニュー</button></div></section>
+<section class="screen" id="replay"><div class="titlebar"><h2>試合リプレイ</h2><button data-go="result">結果へ戻る</button></div><div class="battlebox"><canvas id="replayArena" class="arena" width="960" height="440"></canvas><div class="editor-quick"><button id="replayPlay">⏸ 一時停止</button><button id="replaySlow">速度 1×</button><input type="range" id="replaySeek" min="0" max="100" value="0" style="flex:1"></div></div></section></main><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id),W=960,H=440;const defs={sword:{name:'剣',icon:'⚔',cost:5,hp:24,damage:18,color:'#854455'},shield:{name:'盾',icon:'⬡',cost:3,hp:36,damage:2,color:'#31617c'},gun:{name:'銃',icon:'⚑',cost:10,hp:20,damage:15,color:'#5d4b78'},weight:{name:'オモリ',icon:'●',cost:4,hp:42,damage:4,color:'#596f7c'},connector:{name:'接続',icon:'━',cost:1,hp:17,damage:1,color:'#97762d'},hammer:{name:'ハンマー',icon:'⚒',cost:3,hp:27,damage:14,color:'#8d4b34'},blade:{name:'ブレード',icon:'✦',cost:12,hp:22,damage:24,color:'#823f4d'},grenade:{name:'グレネード',icon:'💣',cost:10,hp:18,damage:32,color:'#a65c32'}};
 const colors=['#ffffff','#8bd0fa','#ffb6ce','#a3e6b6','#c7b1f9','#ffe19b','#d5e2e8','#f5a09e'];const orns=[['moon','🌙'],['star','⭐'],['heart','♥'],['leaf','🍀'],['diamond','◆'],['sun','☀'],['flame','🔥'],['cloud','☁']];let color=colors[0],orn='moon',buildIndex=0,builds=[[],[],[]],nextId=1,tool='sword',selected=null,drag=null,screen='title',battle=null,raf=0,last=0;const KEY='sleep_arena_v08';const WIN_KEY='sleep_arena_cpu_wins_v16';let cpuWins=0;try{cpuWins=Math.max(0,Number(localStorage.getItem(WIN_KEY))||0)}catch(e){}let stageKey='grass',soundOn=true,audioCtx=null;
@@ -610,24 +606,37 @@ function captureReplay(b){if(!b.record||b.record.length>=650)return;if(b.time-(b
 function nextMatch(){if(gameMode==='tournament'&&(!tournamentState||tournamentState.eliminated||matchRound>=2))return;matchRound++;tournamentNames[matchRound]=tournamentNames[matchRound]||'CPU';startBattle('adaptive',true)}
 $('nextRound').onclick=nextMatch;
 $('rematchBtn').onclick=()=>{
+ // 直前の試合画面をいったんステージ選択へ退避させてから、
+ // 次のフレームで新しいbattleを作成し、canvas描画ループを再始動する。
  try{
   cancelAnimationFrame(raf);
   if(gameMode==='online')gameMode='cpu';
   if(gameMode==='tournament')initTournament();
+  battle=null;
   last=0;
   $('result').classList.remove('on');
   $('battle').classList.remove('on');
   $('rematchBtn').style.display='inline-block';
   $('nextRound').style.display='none';
   $('replayBtn').style.display='none';
-  // Keep the selected stage and rebuild the battle directly; startBattle()
-  // owns the screen transition and starts a fresh animation frame.
-  startBattle('adaptive');
-  if(!battle||screen!=='battle') throw new Error('再戦の初期化に失敗しました');
+  go('stages');
+  requestAnimationFrame(()=>{
+   try{
+    startBattle('adaptive');
+    if(!battle||screen!=='battle'){
+     throw new Error('再戦の初期化に失敗しました');
+    }
+   }catch(err){
+    console.error('rematch launch failed',err);
+    battle=null;
+    go('stages');
+    const log=$('battlelog');
+    if(log)log.textContent='再戦を開始できませんでした。もう一度ステージを選択してください。';
+   }
+  });
  }catch(err){
-  console.error('rematch launch failed',err);
-  const log=$('battlelog');
-  if(log)log.textContent='再戦を開始できませんでした。ステージを選び直してください。';
+  console.error('rematch preparation failed',err);
+  battle=null;
   try{go('stages')}catch(_){}
  }
 };
@@ -823,17 +832,6 @@ function drawStageDepth(c,b,st){
  for(let i=0;i<9;i++){let y=150+i*24;c.beginPath();c.moveTo(480,145);c.lineTo(40,y+170);c.moveTo(480,145);c.lineTo(920,y+170);c.stroke()}
  for(let i=0;i<8;i++){let y=190+i*23;c.beginPath();c.moveTo(30,y);c.lineTo(930,y);c.stroke()}
  c.globalAlpha=1;
- if(b.stage==='headache'){
-   c.save();
-   const pulse=.5+.5*Math.sin(b.time*3);
-   const g=c.createLinearGradient(0,0,0,440);g.addColorStop(0,'#100f28');g.addColorStop(.62,'#332044');g.addColorStop(1,'#642c43');
-   c.fillStyle=g;c.fillRect(0,0,960,440);
-   c.globalAlpha=.35;c.strokeStyle='#ff647a';c.lineWidth=2;
-   for(let i=0;i<12;i++){const x=(i*97+Math.sin(b.time+i)*18)%960;c.beginPath();c.moveTo(x,0);c.lineTo(x+40,440);c.stroke();}
-   c.globalAlpha=1;c.fillStyle='#ffd2a1';c.font='900 24px system-ui';c.textAlign='center';c.fillText('DUMB GRENADE RAIN',480,58);
-   c.fillStyle=`rgba(255,70,95,${.12+.12*pulse})`;c.fillRect(0,360,960,80);
-   c.restore();
- }
  if(b.stage==='mirror'){
    c.save();c.globalAlpha=.75;c.strokeStyle='#b9e9ff';c.lineWidth=4;
    c.beginPath();c.moveTo(480,80);c.lineTo(480,355);c.stroke();
@@ -887,9 +885,9 @@ function drawStageDepth(c,b,st){
 function drawTerrain(c,b){for(let o of b.terrain){if(o.broken)continue;c.save();c.fillStyle=o.type==='wood'?'#ac794c':o.type==='bridge'?'#9a734e':o.type==='stone'?'#71869b':o.type==='moving'?'#52799a':'#7d8db9';c.strokeStyle='#24445d';c.lineWidth=3;c.fillRect(o.x,o.y,o.w,o.h);c.strokeRect(o.x,o.y,o.w,o.h);if(o.hp<o.maxHp){c.strokeStyle='#273747';c.beginPath();c.moveTo(o.x+o.w*.4,o.y);c.lineTo(o.x+o.w*.55,o.y+o.h*.5);c.lineTo(o.x+o.w*.3,o.y+o.h);c.stroke()}c.fillStyle='#202e3b';c.fillRect(o.x,o.y-9,o.w,5);c.fillStyle='#72e8a4';c.fillRect(o.x,o.y-9,o.w*Math.max(0,o.hp/o.maxHp),5);c.restore()}
  for(let p of b.particles){c.globalAlpha=Math.max(0,p.t/.65);c.fillStyle=p.color;c.fillRect(p.x,p.y,7,7)}c.globalAlpha=1;
  if(b.warning){c.save();c.fillStyle='#fce188';c.textAlign='center';c.font='bold 20px system-ui';c.fillText('⚠ イベント発生まで '+Math.ceil(b.warning.t)+' 秒',480,65);c.restore()}}
-function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;const spawnLeft=Math.random()<.5; battle={level,a:makeFighter(spawnLeft?160:800,1,arr,color,orn),b:makeFighter(spawnLeft?800:160,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
+function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
 function damage(f,n){
- const before=f.hp;if(f._powerBarrierUntil>(battle?.time||0))n*=0.35;f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
+ const before=f.hp;if(gameMode==='training'&&f===battle?.b){f.hp=Math.max(1,f.hp-n)}else f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
  if(!battle||battle.finished||n<=0||before<=0)return;
  f.hurtGlow=.24;f.hurtJolt=.19;
  const now=battle.time||0;
@@ -942,17 +940,6 @@ function explodeGrenade(att,def,it,impactX=null,impactY=null){
   const falloff=1-Math.min(1,dist/radius);
   const amount=Math.round(12+baseDamage*falloff*.72);
   damage(victim,amount);
-  // 爆風はキャラクターだけでなく、爆心地に近い武器・装備にもダメージを与える。
-  for(const gear of [...victim.items]){
-   if(!gear||gear._destroyed||gear===it||gear.type==='grenade')continue;
-   const gp=itemPos(gear,victim.items);
-   const gearX=victim.x+gp.x,gearY=victim.y+gp.y;
-   const gearDist=Math.hypot(gearX-cx,gearY-cy);
-   if(gearDist>radius*.92)continue;
-   const gearFalloff=1-gearDist/(radius*.92);
-   const gearDamage=Math.round(8+24*gearFalloff);
-   damageEquipment(victim,gear,gearDamage);
-  }
   const dir=Math.sign(dx)|| (victim===att? -att.side:att.side);
   const force=170+260*falloff;
   victim.vx+=dir*force;
@@ -1042,7 +1029,7 @@ function update(dt){let b=battle;b.explosions=(b.explosions||[]).filter(e=>(e.t-
 if(b.stage==='gravity'&&Math.floor(b.time/5)!==(b._gravityPhase||0)){b._gravityPhase=Math.floor(b.time/5);if(b.effects)b.effects.push({x:480,y:115,text:(b._gravityPhase%2?'天井が床に！':'重力反転！'),t:1});}
 captureReplay(b);for(const f of [b.a,b.b]){f.stun=Math.max(0,(f.stun||0)-dt);f.stunMeter=Math.max(0,(f.stunMeter||0)-dt*4)}for(const f of [b.a,b.b]){f.hurtGlow=Math.max(0,(f.hurtGlow||0)-dt);f.hurtJolt=Math.max(0,(f.hurtJolt||0)-dt)}if(b.hitBursts)b.hitBursts=b.hitBursts.filter(e=>(e.t-=dt)>0);b.camera.shake=Math.max(0,b.camera.shake-dt*22);b.camera.flash=Math.max(0,b.camera.flash-dt);b.camera.slow=Math.max(0,b.camera.slow-dt);
 if(b.time>=b.nextPowerup&&!b.powerup){
- let kinds=['swap','superjump','heal','shock','restore','speed','freeze','barrier','magnet'];
+ let kinds=['swap','superjump','heal','shock','restore'];
  let kind=kinds[b.powerupCount%kinds.length];
  b.powerup={kind,x:220+Math.random()*520,y:240,ttl:7};
  b.powerupCount++;b.nextPowerup=b.time+7;
@@ -1064,17 +1051,13 @@ if(b.powerup){
      for(const it of f.items)it.hp=it.maxHp;
     }
     sfx('restore');
-   }else if(kind==='speed'){f._powerSpeedUntil=b.time+(2+Math.random());f._powerSpeed=1.55;sfx('superjump');}
-   else if(kind==='freeze'){other._powerFrozenUntil=b.time+(2.5+Math.random()*1.5);sfx('stun');}
-   else if(kind==='barrier'){f._powerBarrierUntil=b.time+(2+Math.random());sfx('shield');}
-   else if(kind==='magnet'){f.hp=Math.min(f.maxHp||120,f.hp+12);for(const it of f.items||[])if(it.hp>0)it.hp=Math.min(it.maxHp||it.hp,it.hp+8);sfx('restore');}
-   else{other.vx+=(other.x>f.x?1:-1)*350;other.vy=-210;damage(other,7);sfx('heavy');}
-   b.effects.push({x:f.x,y:f.y-100,text:({swap:'位置交換！',superjump:'スーパージャンプ！',heal:'HP回復！',restore:'🔧 装備復活！',shock:'衝撃波！',speed:'スピードUP！',freeze:'相手をスロー！',barrier:'バリア！',magnet:'装備回復！'})[kind],t:.8});
+   }else{other.vx+=(other.x>f.x?1:-1)*350;other.vy=-210;damage(other,7);sfx('heavy');}
+   b.effects.push({x:f.x,y:f.y-100,text:({swap:'位置交換！',superjump:'スーパージャンプ！',heal:'HP回復！',restore:'🔧 装備復活！',shock:'衝撃波！'})[kind],t:.8});
    b.powerup=null;break;
   }
  }
 }
-for(let f of [b.a,b.b]){f.cool=Math.max(0,f.cool-dt);f.windCooldown=Math.max(0,f.windCooldown-dt);let target=f===b.a?b.b:b.a;let desired=autoDesired(f,target,b);if(f._powerSpeedUntil>b.time)desired*=f._powerSpeed||1.45;if(f._powerFrozenUntil>b.time)desired*=.28;if(f.stun>0){f.vx*=.93}else f.vx+=Math.max(-215*dt,Math.min(215*dt,desired-f.vx));let ventXs=b.stage==='wind'?[480]:b.stage==='double'?[290,670]:b.stage==='moon'?[480]:[];
+for(let f of [b.a,b.b]){f.cool=Math.max(0,f.cool-dt);f.windCooldown=Math.max(0,f.windCooldown-dt);let target=f===b.a?b.b:b.a;let desired=autoDesired(f,target,b);if(f.stun>0){f.vx*=.93}else f.vx+=Math.max(-215*dt,Math.min(215*dt,desired-f.vx));let ventXs=b.stage==='wind'?[480]:b.stage==='double'?[290,670]:b.stage==='moon'?[480]:[];
 let activeWind=ventXs.length&&Math.sin(b.time*(b.stage==='moon'?3:4)+b.windPhase)>-.25;
 /* 風ステージの上昇気流は見た目のみ。プレイヤー・CPUとも浮き上がらない。 */
 if(activeWind&&b.stage==='wind'){f.vy=Math.max(f.vy,0)}
@@ -1123,62 +1106,10 @@ for(const owner of [b.a,b.b]){
   if(it.type!=='grenade'||it._detonated)continue;
   const p=itemPos(it,owner.items),gx=owner.x+p.x+Math.cos((it.angle||0)*Math.PI/180)*28,gy=owner.y+p.y+Math.sin((it.angle||0)*Math.PI/180)*28;
   const foe=owner===b.a?b.b:b.a;
-  if(Math.hypot(gx-foe.x,gy-(foe.y-18))<42){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
-  // 相手の武器・防具などの装備に触れた場合も起爆する。
-  let touchedGear=false;
-  for(const gear of [...foe.items]){
-   if(!gear||gear._destroyed||gear===it||gear.type==='grenade')continue;
-   const gp=itemPos(gear,foe.items);
-   const gearX=foe.x+gp.x,gearY=foe.y+gp.y;
-   const gearRadius=gear.type==='shield'?31:gear.type==='weight'?25:gear.type==='connector'?27:23;
-   if(Math.hypot(gx-gearX,gy-gearY)<gearRadius+13){touchedGear=true;break;}
-  }
-  if(touchedGear){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
+  if(Math.hypot(gx-foe.x,gy-(foe.y-18))<49){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
   const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-8&&gx<=o.x+o.w+8&&gy>=o.y-8&&gy<=o.y+o.h+8);
   if(touchedTerrain||gx<=8||gx>=952||gy<=8||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
  }
-}
-// 頭悪ステージ専用：空から落ちるグレネード。フィールド上の何かに触れたら爆発。
-if(b.stage==='headache'){
- b.headacheGrenades=b.headacheGrenades||[];
- if(!Number.isFinite(b._nextHeadacheGrenade))b._nextHeadacheGrenade=b.time+.35+Math.random()*.55;
- if(b.time>=b._nextHeadacheGrenade){
-  b.headacheGrenades.push({x:45+Math.random()*870,y:-24,vx:(Math.random()-.5)*95,vy:115+Math.random()*65,r:13});
-  b._nextHeadacheGrenade=b.time+.55+Math.random()*.85;
- }
- for(const gr of b.headacheGrenades){
-  if(gr.done)continue;
-  gr.vy+=430*dt;gr.x+=gr.vx*dt;gr.y+=gr.vy*dt;
-  let hitX=false,hitY=false;
-  for(const f of [b.a,b.b])if(Math.hypot(gr.x-f.x,gr.y-(f.y-12))<48){damage(f,16);f.vx+=(f.x<gr.x?-1:1)*210;f.vy-=115;hitX=true;}
-  const terrainHit=(b.terrain||[]).some(o=>!o.broken&&gr.x>=o.x-gr.r&&gr.x<=o.x+o.w+gr.r&&gr.y+gr.r>=o.y&&gr.y-gr.r<=o.y+o.h);
-  let gearHit=false;
-  for(const f of [b.a,b.b]){
-   for(const gear of [...f.items]){
-    if(!gear||gear._destroyed||gear.type==='grenade')continue;
-    const gp=itemPos(gear,f.items);
-    if(Math.hypot(gr.x-(f.x+gp.x),gr.y-(f.y+gp.y))<gr.r+24){gearHit=true;break;}
-   }
-   if(gearHit)break;
-  }
-  if(hitX||gearHit||terrainHit||gr.y>=390||gr.x<8||gr.x>952){
-   gr.done=true;
-   b.explosions.push({x:gr.x,y:gr.y,t:.42,max:.42,r:92});
-   b.camera.shake=Math.max(b.camera.shake,8);b.camera.flash=Math.max(b.camera.flash,.12);
-   for(const f of [b.a,b.b]){
-    const d=Math.hypot(f.x-gr.x,f.y-gr.y);
-    if(d<105&&!hitX)damage(f,Math.max(3,Math.round(13*(1-d/105))));
-    for(const gear of [...f.items]){
-     if(!gear||gear._destroyed||gear.type==='grenade')continue;
-     const gp=itemPos(gear,f.items),gd=Math.hypot((f.x+gp.x)-gr.x,(f.y+gp.y)-gr.y);
-     if(gd<92)damageEquipment(f,gear,Math.round(5+18*(1-gd/92)));
-    }
-   }
-   for(let k=0;k<10;k++){const a=Math.random()*Math.PI*2,sp=60+Math.random()*180;b.particles.push({x:gr.x,y:gr.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:.45,color:'#ff9b55'});}
-   b.effects.push({x:gr.x,y:gr.y-22,text:'💣 BOOM!',t:.65});
-  }
- }
- b.headacheGrenades=b.headacheGrenades.filter(g=>!g.done&&g.y<460);
 }
 clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
 for(let f of [a,z]){
@@ -1190,7 +1121,7 @@ for(let f of [a,z]){
   let angle=(it.angle||0)*Math.PI/180;
   let bx=f.x+p.x,by=f.y+p.y;
   let px=bx+Math.cos(angle)*28,py=by+Math.sin(angle)*28;
-  const contactRange=it.type==='grenade'?26:65;
+  const contactRange=it.type==='grenade'?38:65;
   if(Math.hypot(px-other.x,py-(other.y-18))>contactRange)continue;
   let shield=null;
   if(it.type!=='grenade'){
@@ -1222,7 +1153,7 @@ for(let bullet of b.bullets){bullet.x+=bullet.vx*dt;bullet.y+=bullet.vy*dt;bulle
  }
 }
 b.bullets=b.bullets.filter(q=>q.ttl>0&&q.x>0&&q.x<960&&q.y>0&&q.y<440);
-for(let e of b.effects)e.t-=dt;b.effects=b.effects.filter(e=>e.t>0);if((gameMode!=='training'&&b.time>=45)||a.hp<=0||z.hp<=0)finish()}
+for(let e of b.effects)e.t-=dt;b.effects=b.effects.filter(e=>e.t>0);if((gameMode!=='training'&&b.time>=45)||a.hp<=0||(gameMode!=='training'&&z.hp<=0))finish()}
 function drawBattle(){let c=$('arena').getContext('2d'),b=battle;c.clearRect(0,0,960,440);c.save();let cam=b.camera||{shake:0,zoom:0,flash:0,x:480,y:220,scale:1.25};
 const isMobileCam=matchMedia('(pointer: coarse)').matches||window.innerWidth<=820;
 const mobileZoomMult=isMobileCam?1.28:1;
@@ -1263,9 +1194,8 @@ let vents=b.stage==='wind'?[480]:b.stage==='double'?[290,670]:b.stage==='moon'?[
 for(let vx of vents){let active=Math.sin(b.time*(b.stage==='moon'?3:4)+b.windPhase)>-.25;c.fillStyle='#526879';c.fillRect(vx-44,355,88,14);for(let j=0;j<6;j++){c.fillStyle=active?'#a7f6ff':'#667e8a';c.fillRect(vx-34+j*12,357,7,9)}if(active){c.save();c.globalAlpha=.32;let grad=c.createLinearGradient(vx,355,vx,100);grad.addColorStop(0,'#6de4ff');grad.addColorStop(1,'rgba(109,228,255,0)');c.fillStyle=grad;c.beginPath();c.moveTo(vx-38,355);c.lineTo(vx-58,220);c.lineTo(vx+58,220);c.lineTo(vx+38,355);c.fill();c.restore();for(let j=0;j<7;j++){let y=355-((b.time*120+j*35)%120);c.strokeStyle='#a4f7ff';c.lineWidth=3;c.beginPath();c.moveTo(vx-23+j*7,y);c.lineTo(vx-23+j*7,y-17);c.stroke()}}}c.fillStyle='#577b66';c.fillRect(0,365,960,9);c.fillStyle='#475765';c.fillRect(0,320,14,120);c.fillRect(946,320,14,120);if(b.stage==='grass'){for(let x=110;x<960;x+=190){c.fillStyle='#d9f38a';c.beginPath();c.arc(x,355,8,0,7);c.fill()}}
 if(b.stage==='double'){for(let x of [290,670]){c.strokeStyle='#88e8ff';c.lineWidth=4;c.beginPath();c.arc(x,360,36,Math.PI,Math.PI*2);c.stroke()}}
 if(b.stage==='moon'){c.fillStyle='#fff3b0';c.beginPath();c.arc(840,72,35,0,7);c.fill();for(let i=0;i<28;i++){let x=(i*197)%960,y=(i*83)%240;c.fillRect(x,y,2,2)}}
-drawStageDepth(c,b,st);c.restore();drawTerrain(c,b);if(b.powerup){let p=b.powerup;let sym={swap:'⇄',superjump:'↑↑',heal:'+',restore:'🔧',shock:'✦',speed:'➤',freeze:'❄',barrier:'盾',magnet:'✚'}[p.kind];c.save();c.translate(p.x,p.y+Math.sin(b.time*5)*8);c.fillStyle='#ffe48a';c.shadowColor='#f8dc4c';c.shadowBlur=22;c.beginPath();c.arc(0,0,26,0,7);c.fill();c.shadowBlur=0;c.fillStyle='#132e4a';c.font='bold 22px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(sym,0,1);c.restore()}
-for(const gr of b.headacheGrenades||[]){c.save();c.translate(gr.x,gr.y);c.fillStyle='#26313a';c.strokeStyle='#ffbd69';c.lineWidth=3;c.beginPath();c.arc(0,0,gr.r,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='#ffdf83';c.fillRect(-4,-gr.r-6,8,7);c.restore();}
- for(let bullet of b.bullets||[]){c.save();c.shadowColor='#fff19a';c.shadowBlur=15;c.fillStyle='#ffe279';c.beginPath();c.arc(bullet.x,bullet.y,5,0,Math.PI*2);c.fill();c.strokeStyle='#fff9c8';c.lineWidth=3;c.beginPath();c.moveTo(bullet.x-bullet.vx*.035,bullet.y-bullet.vy*.035);c.lineTo(bullet.x,bullet.y);c.stroke();c.restore()}
+drawStageDepth(c,b,st);c.restore();drawTerrain(c,b);if(b.powerup){let p=b.powerup;let sym={swap:'⇄',superjump:'↑↑',heal:'+',restore:'🔧',shock:'✦'}[p.kind];c.save();c.translate(p.x,p.y+Math.sin(b.time*5)*8);c.fillStyle='#ffe48a';c.shadowColor='#f8dc4c';c.shadowBlur=22;c.beginPath();c.arc(0,0,26,0,7);c.fill();c.shadowBlur=0;c.fillStyle='#132e4a';c.font='bold 22px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(sym,0,1);c.restore()}
+for(let bullet of b.bullets||[]){c.save();c.shadowColor='#fff19a';c.shadowBlur=15;c.fillStyle='#ffe279';c.beginPath();c.arc(bullet.x,bullet.y,5,0,Math.PI*2);c.fill();c.strokeStyle='#fff9c8';c.lineWidth=3;c.beginPath();c.moveTo(bullet.x-bullet.vx*.035,bullet.y-bullet.vy*.035);c.lineTo(bullet.x,bullet.y);c.stroke();c.restore()}
 for(let f of [b.a,b.b]){if(b.finished&&b.defeated===f)continue;c.save();c.translate(f.x,f.y);if(f.hurtJolt>0)c.translate(Math.sin(b.time*90)*3*(f.hurtJolt/.19),0);sprite(c,0,0,78,f.color,f.orn);if(f.stun>0){c.fillStyle='#ffe38d';c.font='bold 23px system-ui';c.fillText('★ ★',-25,-103)}
 if(f.hurtGlow>0){c.save();c.globalAlpha=.45*f.hurtGlow/.24;c.fillStyle='#ff6772';c.beginPath();c.ellipse(0,-34,38,43,0,0,Math.PI*2);c.fill();c.restore()}for(let it of f.items){let p=itemPos(it,f.items);drawItem(c,it,p.x,p.y);c.fillStyle='#203b4b';c.fillRect(p.x-16,p.y+25,32,4);c.fillStyle='#6bd69b';c.fillRect(p.x-16,p.y+25,32*Math.max(0,it.hp/it.maxHp),4)}c.restore()}for(const h of b.hitBursts||[]){let a=h.t/h.max;c.save();c.globalAlpha=a*.85;c.strokeStyle='#fff2b0';c.lineWidth=2.5;c.beginPath();c.arc(h.x,h.y,h.r+(1-a)*18,0,Math.PI*2);c.stroke();c.restore()}
 for(const ex of b.explosions||[]){const p=1-ex.t/ex.max;c.save();c.globalAlpha=Math.max(0,1-p);const rr=ex.r*(.25+p*.75);const grad=c.createRadialGradient(ex.x,ex.y,4,ex.x,ex.y,rr);grad.addColorStop(0,'rgba(255,245,180,.92)');grad.addColorStop(.35,'rgba(255,153,65,.68)');grad.addColorStop(1,'rgba(255,80,35,0)');c.fillStyle=grad;c.beginPath();c.arc(ex.x,ex.y,rr,0,Math.PI*2);c.fill();c.strokeStyle='#ffe7a0';c.lineWidth=5*(1-p)+1;c.beginPath();c.arc(ex.x,ex.y,rr,0,Math.PI*2);c.stroke();c.restore()}
@@ -1397,9 +1327,15 @@ function setupStagePlatformsAndGimmicks(b){
  if(!b)return;
  const kind=getStageThemeKind(b.stage);
  if(!Array.isArray(b.terrain))b.terrain=[];
- // 全ステージで浮遊足場・橋・移動足場を撤去。地面の障害物だけを残す。
- // gravity ステージ専用の足場も作らず、足場数は全ステージ 0 個に統一する。
+ // 浮遊足場・橋・移動足場を撤去。地面の障害物だけ残して、接近戦を中心にする。
  b.terrain=b.terrain.filter(o=>o&&!['platform','bridge','moving'].includes(o.type)&&o.y>275);
+ if(b.stage==='gravity'){
+  b.terrain.push(
+   {x:105,y:335,w:205,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true},
+   {x:382,y:292,w:196,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true},
+   {x:650,y:335,w:205,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true}
+  );
+ }
  const g={kind,springs:[],geysers:[],updrafts:[],icicles:[],quicksand:null,bumper:null,timer:0};
  if(kind==='grass'){
   g.springs.push({x:255,y:310,cool:0},{x:705,y:310,cool:0});
@@ -1416,10 +1352,9 @@ function setupStagePlatformsAndGimmicks(b){
  }
  if(b.stage==='sudden'){
   g.suddenPlatform={x:330,y:355,w:300,h:18,targetY:220,started:false};
+  b.terrain.push({x:330,y:355,w:300,h:18,hp:99999,maxHp:99999,type:'platform',isPlatform:true,broken:false,respawn:0,moveRange:0});
   b.suddenStart=3;
  }
- // どのステージ固有ギミックからも足場が追加されないよう、最後に全件除去する。
- b.terrain=b.terrain.filter(o=>o&&!o.isPlatform&&!['platform','bridge','moving'].includes(o.type));
  b.gimmicks=g;
  const initialPool=getStageWeatherPool(kind);
  const startW=initialPool[Math.floor(Math.random()*initialPool.length)]||'clear';
@@ -2572,7 +2507,7 @@ async function startOnlineMatchmaking(){
   onlineHostStarting=false;
   const qref=onlineDb.ref('matchQueue'),myRef=qref.child(onlineUser.uid);
   const myBuild=currentOnlineBuild();
-  const seekHumanMatch=true;
+  const seekHumanMatch=Math.random()<0.70;
   await myRef.set(onlineFirebaseSafe({
    uid:onlineUser.uid,
    createdAt:firebase.database.ServerValue.TIMESTAMP,
@@ -2580,21 +2515,21 @@ async function startOnlineMatchmaking(){
    color:myBuild.color,
    orn:myBuild.orn,
    status:'waiting',
-   humanMatchOptIn:true
+   humanMatchOptIn:seekHumanMatch
   }));
 
   let remain=8;
-  onlineStatus('オンラインプレイヤーを検索しています…（あと '+remain+' 秒）');
+  onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
   onlineMatchCountdown=setInterval(()=>{
    remain=Math.max(0,remain-1);
-   if(remain>0)onlineStatus('オンラインプレイヤーを検索しています…（あと '+remain+' 秒）');
+   if(remain>0)onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
   },1000);
 
   onlineMatchTimer=setTimeout(async()=>{
    clearMatchTimers();
    if(onlineSession?.started)return;
    await leaveOnlineRoom();
-   onlineStatus('オンライン対戦相手が見つかりませんでした。CPUマッチから対戦できます。');
+   startOnlineCpuFallback();
   },8000);
 
   const cb=qref.on('value',async snap=>{
@@ -2602,7 +2537,7 @@ async function startOnlineMatchmaking(){
    const candidates=Object.values(all)
     .filter(x=>x&&x.uid!==onlineUser.uid&&x.status==='waiting'&&!x.roomCode&&x.humanMatchOptIn!==false&&Array.isArray(x.build))
     .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-   if(!candidates.length)return;
+   if(!seekHumanMatch||!candidates.length)return;
    const other=candidates[0];
    if(!Array.isArray(other.build)||onlineUser.uid.localeCompare(other.uid)>0)return;
    clearMatchTimers();
@@ -2725,29 +2660,17 @@ function publishOnlineSnapshot(){
    .finally(()=>{onlinePublishInFlight=false;});
  }catch(e){onlinePublishInFlight=false;console.warn('snapshot serialization',e)}
 }
-function awardOnlinePointsOnce(roomCode,won){
- if(!won||!roomCode)return;
- const key='sa_online_reward_'+String(roomCode);
- try{if(localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){}
- upgradePoints=(Number(upgradePoints)||0)+2;
- try{saveExtra();}catch(e){console.warn('online reward save',e)}
- const pointLabel=$('upgradePoints');
- if(pointLabel)pointLabel.textContent='強化ポイント: '+upgradePoints;
-}
 function showOnlineResult(result,isHost=false){
  const mySide=isHost?0:1;
  const verdict=result.winner===-1?'DRAW':(result.winner===mySide?'WIN!':'LOSE');
  if(screen==='result'&&$('outcome').textContent===verdict)return;
  if(typeof tournamentState!=='undefined')tournamentState=null;
- const finishedRoomCode=onlineSession?.code;
- awardOnlinePointsOnce(finishedRoomCode,result.winner===mySide);
- window.__saWasOnlineMatch=true;
  onlineGuestTarget=null;
  if($('tournamentPanel'))$('tournamentPanel').style.display='none';
  $('outcome').textContent=verdict;
- $('summary').textContent='オンライン対戦 ／ '+(result.winner===-1?'引き分け':(result.winner===mySide?'あなたの勝利！':'あなたの敗北…'))+(result.winner===mySide?' ／ 強化ポイント +2':'');
+ $('summary').textContent='オンライン対戦 ／ '+(result.winner===-1?'引き分け':(result.winner===mySide?'あなたの勝利！':'あなたの敗北…'));
  $('detailStats').textContent='オンラインバトルが終了しました。';
- $('nextRound').style.display='none';$('rematchBtn').style.display='inline-block';$('rematchBtn').textContent='オンラインで再戦する';$('replayBtn').style.display='none';
+ $('nextRound').style.display='none';$('rematchBtn').style.display='none';$('replayBtn').style.display='none';
  if(onlineRoomUnsub){onlineRoomUnsub();onlineRoomUnsub=null}
  onlineSession=null;onlineHostStarting=false;
  go('result');
@@ -2775,11 +2698,9 @@ finish=function(){
  if(gameMode==='online'){
   const winner=battle.a.hp===battle.b.hp?-1:(battle.a.hp>battle.b.hp?0:1);
   const verdict=winner===-1?'DRAW':(winner===0?'WIN!':'LOSE');
-  awardOnlinePointsOnce(roomCode,winner===0);
-  window.__saWasOnlineMatch=true;
   $('outcome').textContent=verdict;
-  $('summary').textContent='オンライン対戦 ／ '+(winner===-1?'引き分け':(winner===0?'あなたの勝利！':'あなたの敗北…'))+(winner===0?' ／ 強化ポイント +2':'');
-  $('nextRound').style.display='none';$('rematchBtn').style.display='inline-block';$('rematchBtn').textContent='オンラインで再戦する';$('replayBtn').style.display='none';
+  $('summary').textContent='オンライン対戦 ／ '+(winner===-1?'引き分け':(winner===0?'あなたの勝利！':'あなたの敗北…'));
+  $('nextRound').style.display='none';$('rematchBtn').style.display='none';$('replayBtn').style.display='none';
   if($('tournamentPanel'))$('tournamentPanel').style.display='none';
  }
  if(wasOnlineHost&&onlineDb&&battle&&roomCode){
@@ -2813,22 +2734,6 @@ frame=function(t){
 };
 window.addEventListener('beforeunload',()=>{if(onlineSession?.isHost&&onlineDb)onlineDb.ref('rooms/'+onlineSession.code).update({status:'closed'})});
 onlineUi();
-// Online rematch must re-enter Firebase matchmaking; never fall through to CPU startBattle().
-const nativeRematchHandler=$('rematchBtn').onclick;
-$('rematchBtn').onclick=()=>{
- if(window.__saWasOnlineMatch||gameMode==='online'){
-  window.__saWasOnlineMatch=false;
-  cancelAnimationFrame(raf);
-  $('result').classList.remove('on');
-  $('battle').classList.remove('on');
-  $('onlineOverlay').style.display='flex';
-  setOnlineStep('select');
-  onlineStatus('オンライン対戦相手を検索しています…');
-  startOnlineMatchmaking();
-  return;
- }
- if(typeof nativeRematchHandler==='function')nativeRematchHandler();
-};
 })();
 </script>
 <script>
@@ -2917,14 +2822,6 @@ $('rematchBtn').onclick=()=>{
 
 
 
- // 2%で出現する新規特殊ステージ。通常のステージ選択画面には表示せず、抽選でのみ出現。
- stages.headache={name:'頭悪ステージ',icon:'💣',desc:'空からグレネードが降り、何かに当たると爆発する。',sky:'#17152c',ground:'#4b2942',layout:0};
- const originalPickRandomStageFromGrid=pickRandomStageFromGrid;
- pickRandomStageFromGrid=function(){
-  if(Math.random()<0.02){lastPickedStageKey='headache';return {key:'headache',name:'頭悪ステージ',btn:null};}
-  return originalPickRandomStageFromGrid();
- };
-
  const SLEEP_CPU_NAMES=[
 
   'コアラ','ナマケモノ','ヤマネ','ヒツジ','フクロウ',
@@ -2954,7 +2851,6 @@ $('rematchBtn').onclick=()=>{
  let rateModalTimer=null;
 
  let readyBannerUntil=0;
- let battleScreenEntryActive=false;
 
  let battleStartedAt=0;
 
@@ -3170,7 +3066,7 @@ $('rematchBtn').onclick=()=>{
 
   document.querySelectorAll('main > .screen, .screen[id]').forEach(sec=>{
 
-   if(['battleHubScreen','cpuModeHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].includes(sec.id))return;
+   if(['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].includes(sec.id))return;
 
    sec.classList.toggle('on',sec.id===screenId);
 
@@ -3200,9 +3096,9 @@ $('rematchBtn').onclick=()=>{
 
  const SHOES_MAX_HP=16;
 
- const SHOES_LIFETIME_SEC=4.0; // シューズは戦闘開始後、約4秒で耐久が尽きる
+ const SHOES_LIFETIME_SEC=4.0; // シューズは約4秒で壊れる
 
- const GUN_LIFETIME_SEC=6.0;   // 銃は戦闘開始後、約6秒で耐久が尽きる
+ const GUN_LIFETIME_SEC=6.0;   // 銃は約6秒で壊れる
 
  let equipHoverPointer=null;
 
@@ -6169,9 +6065,8 @@ $('rematchBtn').onclick=()=>{
 
   const rows=[{name:prof.name,rp:selfRp,isSelf:true,isOnlinePlayer:false}];
 
-  const cpuNames=new Set(CPU_ARCHETYPES.map(a=>a.name));
   for(const o of others){
-   if(o.isOnlinePlayer===false||String(o.uid||o.deviceUid||'').startsWith('arch_')||cpuNames.has(o.name))continue;
+
    const key=String(o.deviceUid||o.uid||o.name);
 
    if(!key||usedKeys.has(key))continue;
@@ -6182,7 +6077,11 @@ $('rematchBtn').onclick=()=>{
 
   }
 
-  // CPUアーキタイプはオンラインランキングに表示しない。
+  for(const arch of CPU_ARCHETYPES){
+
+   rows.push({name:arch.name,rp:getArchetypeCurrentRp(arch),isSelf:false,isOnlinePlayer:false});
+
+  }
 
   rows.sort((a,b)=>(b.rp-a.rp)||(a.isSelf?-1:(b.isSelf?1:0)));
 
@@ -6212,7 +6111,7 @@ $('rematchBtn').onclick=()=>{
 
  function isOnlineRuleActive(){
 
-  return !!(gameMode==='online'||activeAsyncMatch||pendingCustomMatch?.isRankedAsync||activeBattleLoadoutLock?.isRankedAsync);
+  return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||activeBattleLoadoutLock?.isRankedAsync);
 
  }
 
@@ -6414,15 +6313,13 @@ $('rematchBtn').onclick=()=>{
 
  function upgradeCpuOpponentIfNeeded(){
 
-  if(isOnlineRuleActive()||gameMode==='online'||activeBattleLoadoutLock)return;
+  if(isOnlineRuleActive()||activeBattleLoadoutLock)return;
 
   const bObj=typeof battle!=='undefined'?battle:null;
-  if(bObj?.__saCpuOpponentLocked)return;
 
   const eF=bObj?.b||liveEnemyFighter;
 
   if(!eF||eF.__saCpuUpgraded)return;
-  if(bObj)bObj.__saCpuOpponentLocked=true;
 
   eF.__saCpuUpgraded=true;
 
@@ -6440,20 +6337,7 @@ $('rematchBtn').onclick=()=>{
 
   const rawArch=candidates[Math.floor(Math.random()*candidates.length)];
 
-  let arch=buildNormalizedArchetype(rawArch,true);
-
-  if(gameMode==='training'){
-   const playerF=bObj?.a||livePlayerFighter;
-   const playerItems=Array.isArray(playerF?.items)?playerF.items:[];
-   try{
-    const adapted=buildAdaptiveCpuLoadout(arch,playerItems);
-    if(adapted&&Array.isArray(adapted.items)&&adapted.items.length){
-     const mult=1.42;
-     adapted.items=adapted.items.map(it=>{const hp=Math.round((Number(it.maxHp)||Number(it.hp)||26)*mult);return {...it,hp,maxHp:hp};});
-     arch=adapted;
-    }
-   }catch(err){console.warn(err);}
-  }
+  const arch=buildNormalizedArchetype(rawArch,true);
 
   lastMatchedOpponentId=arch.uid;
 
@@ -6857,7 +6741,7 @@ $('rematchBtn').onclick=()=>{
 
     const tLow=String(it.type||'').toLowerCase();
 
-    const isShoe=tLow.includes('shoe')||tLow.includes('shoes')||tLow.includes('boot')||tLow.includes('シューズ');
+    const isShoe=tLow.includes('shoe')||tLow.includes('boot')||tLow.includes('シューズ');
 
     const isGun=tLow.includes('gun')||tLow.includes('blaster')||tLow.includes('cannon');
 
@@ -7774,7 +7658,6 @@ $('rematchBtn').onclick=()=>{
    }else if(battleEl.__saWasOn){
 
     battleEl.__saWasOn=false;
-    battleScreenEntryActive=false;
 
     stopBattleWatchdog();
 
@@ -9342,7 +9225,7 @@ $('rematchBtn').onclick=()=>{
 
  function showCustomOverlay(id){
 
-  ['battleHubScreen','cpuModeHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].forEach(sid=>{
+  ['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].forEach(sid=>{
 
    const el=getEl(sid);
 
@@ -9378,7 +9261,7 @@ $('rematchBtn').onclick=()=>{
 
   if(curtain)curtain.classList.remove('show');
 
-  ['battleHubScreen','cpuModeHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].forEach(sid=>{
+  ['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].forEach(sid=>{
 
    const el=getEl(sid);
 
@@ -9847,9 +9730,6 @@ $('rematchBtn').onclick=()=>{
 
  function onEnterBattleScreen(){
 
-  if(battleScreenEntryActive)return;
-  battleScreenEntryActive=true;
-
   lastMatchRateResult=null;
 
   lastPhysicsStepAt=0;
@@ -9864,7 +9744,7 @@ $('rematchBtn').onclick=()=>{
 
   battleStartedAt=performance.now();
 
-  readyBannerUntil=0; // v81: disable delayed READY overlay
+  readyBannerUntil=battleStartedAt+1050;
 
   ensureBattleGiveupBar();
 
@@ -9916,7 +9796,7 @@ $('rematchBtn').onclick=()=>{
 
    if(targetId==='battle')onEnterBattleScreen();
 
-   else{battleScreenEntryActive=false;stopBattleWatchdog();stopFallbackBattleEngine();exitBattleFullscreen();}
+   else{stopBattleWatchdog();stopFallbackBattleEngine();exitBattleFullscreen();}
 
 
 
@@ -10207,7 +10087,7 @@ $('rematchBtn').onclick=()=>{
 
      <svg viewBox="0 0 24 24"><path d="M9 2v2H7c-1.1 0-2 .9-2 2v2H3v2h2v4H3v2h2v2c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-4h2V8h-2V6c0-1.1-.9-2-2-2h-2V2h-2v2h-2V2H9zm-2 4h10v12H7V6zm2 2v8h6V8H9z"/></svg>
 
-     <span>CPUマッチ</span>
+     <span>CPUバトル</span>
 
     </button>
 
@@ -10260,8 +10140,17 @@ $('rematchBtn').onclick=()=>{
   getEl('saTileAsyncBattle').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');startAsyncMatchmakingFlow();};
 
   getEl('saTileCpuBattle').onclick=e=>{
+
    e.preventDefault();e.stopPropagation();playSfx('decide');
-   saV77OpenTrainingStages();
+
+   activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+
+   syncSelectedBuildSlotToSave(selectedBuildSlot);hideAllCustomOverlays();
+
+   fireNativeElement(nativeRegistry.battleBtn);
+
+   if(!getEl('modes')?.classList.contains('on'))forceSwitchScreen('modes');
+
   };
 
   getEl('saTileRanking').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');showCustomOverlay('rankingScreen');};
@@ -10283,22 +10172,6 @@ $('rematchBtn').onclick=()=>{
  }
 
 
-
-
- function buildCpuModeHubScreen(){
-  if(getEl('cpuModeHubScreen'))return;
-  const sec=document.createElement('section'); sec.id='cpuModeHubScreen'; sec.className='screen';
-  sec.innerHTML=`<button type="button" class="sa-back-btn" id="saCpuHubBackBtn">戻る</button>
-   <div style="font-size:22px;font-weight:900;letter-spacing:1.5px;margin:18px 0">CPUマッチ</div>
-   <div class="sa-3tile-row" style="grid-template-columns:repeat(2,minmax(130px,1fr));max-width:520px;margin:0 auto">
-    <button type="button" class="sa-sq-tile slate" id="saCpuBattleStartBtn"><span>🤖</span><span>CPUバトル</span><small>CPUと1試合</small></button>
-    <button type="button" class="sa-sq-tile ochre" id="saTrainingStartBtn"><span>🎯</span><span>トレーニング</span><small>CPU相手に自由に練習</small></button>
-   </div>`;
-  document.body.appendChild(sec);
-  getEl('saCpuHubBackBtn').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');showCustomOverlay('battleHubScreen');};
-  getEl('saCpuBattleStartBtn').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;gameMode='single';matchWins=[0,0];matchRound=0;startAsyncMatchmakingFlow('cpu');};
-  getEl('saTrainingStartBtn').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');saV77OpenTrainingStages();};
- }
 
  function renderBattleHubScreen(){
 
@@ -10412,95 +10285,81 @@ $('rematchBtn').onclick=()=>{
 
  // オンラインとCPUの両方としっかりマッチング＆再戦時も含め直前の相手とは連続マッチングしない
 
- function getCpuSleepLevelForScaling(){
-  const candidates=[window.NSNL?.sleepLevel,window.NSNL_SLEEP_LEVEL,window.sleepLevel,window.currentSleepLevel];
-  for(const v of candidates){const n=Number(v);if(Number.isFinite(n)&&n>=0)return Math.min(20,n);}
-  return 0; // NSNL統合前は0。統合後は睡眠レベルをここから受け取る。
- }
+ function pickOpponentBuildForAsync(){
 
- function buildAdaptiveCpuLoadout(baseArch,playerItems){
-  const source=Array.isArray(playerItems)?playerItems:[];
-  const counts={};for(const it of source){const t=resolveValidWeaponType(it?.type);counts[t]=(counts[t]||0)+1;}
-  const playerCost=source.reduce((sum,it)=>sum+(Number(defs?.[resolveValidWeaponType(it?.type)]?.cost)||0),0);
-  const sleepLevel=getCpuSleepLevelForScaling();
-  const budget=Math.max(12,Math.min(90,playerCost+sleepLevel*5+Math.max(2,Math.round(playerCost*.06))));
-  const counterMap={sword:['shield','hammer','blade'],blade:['shield','gun','hammer'],hammer:['gun','blade','shield'],gun:['shield','sword','weight'],shield:['hammer','blade','gun'],weight:['hammer','gun','blade'],grenade:['shield','weight','gun'],shoes:['sword','blade','hammer']};
-  const weighted=[];
-  for(const [type,count] of Object.entries(counts)){
-   const counters=counterMap[type]||['sword','shield'];
-   counters.forEach((t,i)=>{for(let n=0;n<Math.min(5,count*(i===0?3:1));n++)weighted.push(t);});
-  }
-  const allowed=Object.keys(defs||{}).filter(t=>t!=='connector'&&Number(defs[t]?.cost)>0&&Number(defs[t]?.hp)>0);
-  const selected=[];let used=0;
-  const maxCount=Math.min(10,Math.max(3,source.length+Math.floor(sleepLevel/3)+1));
-  while(selected.length<maxCount){
-   let type;
-   if(weighted.length&&Math.random()<.68)type=weighted[Math.floor(Math.random()*weighted.length)];
-   else type=allowed[Math.floor(Math.random()*allowed.length)];
-   if(!type||!defs[type])break;
-   const cost=Number(defs[type].cost)||1;
-   if(used+cost>budget){
-    const affordable=allowed.filter(t=>used+(Number(defs[t]?.cost)||1)<=budget);
-    if(!affordable.length)break;
-    type=affordable[Math.floor(Math.random()*affordable.length)];
-   }
-   const c=Number(defs[type]?.cost)||1;if(used+c>budget)break;
-   selected.push(type);used+=c;
-   if(selected.length>=3&&Math.random()<.22)break;
-  }
-  if(!selected.length)selected.push('sword','shield');
-  const items=selected.map((type,i)=>{
-   const theta=Math.random()*Math.PI*2;
-   const radius=42+Math.random()*28;
-   const x=Math.round(Math.cos(theta)*radius);
-   const y=Math.round(Math.sin(theta)*Math.min(48,radius*.72));
-   const hp=Number(defs[type]?.hp)||26;
-   return{id:700+i,type,parent:'body',x,y,angle:Math.round((theta*180/Math.PI+90)/5)*5,hp,maxHp:hp,cool:0};
-  });
-  return {...baseArch,items,aggression:Math.max(.9,Math.min(1.65,(baseArch.aggression||1.2)+sleepLevel*.012))};
- }
-
- function pickOpponentBuildForAsync(matchType='online',playerItems=[]){
-  if(matchType==='cpu'){
-   // CPU専用プール。オンラインプレイヤー一覧・同期結果は一切参照しない。
-   let pool=[];
-   try{pool=CPU_ARCHETYPES.map(a=>buildNormalizedArchetype(a,false));}catch(_){pool=[];}
-   if(!pool.length){
-    const a=CPU_ARCHETYPES[0];
-    if(!a)return null;
-    pool=[{uid:'arch_'+a.id,name:a.name,rp:a.rp||990,color:a.color,orn:a.orn,
-      aggression:a.aggression||1.2,items:(a.items||[]).map((it,i)=>({...it,id:it.id||i+1,hp:defs?.[it.type]?.hp||26,maxHp:defs?.[it.type]?.hp||26,cool:0}))}];
-   }
-   let recent=[];try{recent=JSON.parse(localStorage.getItem('sa_cpu_recent_opponents_v1')||'[]');if(!Array.isArray(recent))recent=[];}catch(_){recent=[];}
-   const filtered=pool.filter(x=>x.uid!==recent[0]);
-   if(filtered.length)pool=filtered;
-   const base=pool[Math.floor(Math.random()*pool.length)];
-   recent=[base.uid];
-   try{localStorage.setItem('sa_cpu_recent_opponents_v1',JSON.stringify(recent));}catch(_){ }
-   let adapted=base;
-   try{adapted=buildAdaptiveCpuLoadout(base,playerItems)||base;}catch(_){adapted=base;}
-   return {...adapted,uid:base.uid,isOnlinePlayer:false};
-  }
-  const cpuNames=new Set(CPU_ARCHETYPES.map(a=>a.name));
   const onlinePool=loadSavedAsyncOpponents()
-   .filter(x=>Array.isArray(x.items)&&x.items.length>0&&x.isOnlinePlayer!==false&&!String(x.uid||x.deviceUid||'').startsWith('arch_')&&!cpuNames.has(x.name))
+
+   .filter(x=>Array.isArray(x.items)&&x.items.length>0)
+
    .map(x=>({...x,uid:String(x.deviceUid||x.uid||x.name),isOnlinePlayer:true,items:ensureBothSidesArmed(x.items)}));
-  const notLastMatched=x=>!(lastMatchedOpponentId&&x.uid===lastMatchedOpponentId)&&!(lastMatchedOpponentName&&x.name===lastMatchedOpponentName);
-  let pool=onlinePool.filter(notLastMatched);
-  if(!pool.length&&onlinePool.length)pool=onlinePool;
-  if(!pool.length)return null;
-  const picked=pool[Math.floor(Math.random()*pool.length)];
-  lastMatchedOpponentId=picked.uid;lastMatchedOpponentName=picked.name;
+
+
+
+  const cpuPool=CPU_ARCHETYPES.map(arch=>buildNormalizedArchetype(arch,false));
+
+
+
+  // 直前に対戦した相手を除外するフィルタ（オンラインとCPUを統合した全体から除外して連続対戦を確実に防ぐ）
+
+  const notLastMatched=x=>{
+
+   if(lastMatchedOpponentId&&x.uid===lastMatchedOpponentId)return false;
+
+   if(lastMatchedOpponentName&&x.name===lastMatchedOpponentName)return false;
+
+   return true;
+
+  };
+
+
+
+  const filteredOnline=onlinePool.filter(notLastMatched);
+
+  const filteredCpu=cpuPool.filter(notLastMatched);
+
+  const combinedCandidates=[...filteredOnline,...filteredCpu];
+
+  const poolToUse=combinedCandidates.length>0?combinedCandidates:cpuPool;
+
+
+
+  let picked=null;
+
+  if(filteredOnline.length>0&&filteredCpu.length>0){
+
+   if(Math.random()<0.55){
+
+    picked=filteredCpu[Math.floor(Math.random()*filteredCpu.length)];
+
+   }else{
+
+    picked=filteredOnline[Math.floor(Math.random()*filteredOnline.length)];
+
+   }
+
+  }else{
+
+   picked=poolToUse[Math.floor(Math.random()*poolToUse.length)];
+
+  }
+
+
+
+  if(picked){
+
+   lastMatchedOpponentId=picked.uid;
+
+   lastMatchedOpponentName=picked.name;
+
+  }
+
   return picked;
+
  }
+
 
 
  function launchBattleViaNativeOrFallback(pickedStage){
-   if(window.__saLastMatchType==='cpu'){
-    try{battleScreenEntryActive=false;stopBattleWatchdog();stopFallbackBattleEngine();}catch(_){}
-    try{const curtain=getEl('saFadeCurtain');if(curtain)curtain.classList.remove('show');}catch(_){}
-   }
-
 
   scanNativeGameElements();
 
@@ -10568,7 +10427,7 @@ $('rematchBtn').onclick=()=>{
 
 
 
- function startAsyncMatchmakingFlow(matchType='online'){
+ function startAsyncMatchmakingFlow(){
 
   buildMatchmakingScreen();
 
@@ -10587,24 +10446,10 @@ $('rematchBtn').onclick=()=>{
   const saveData=readPlayerSaveData();
 
   const myItems=(saveData.builds[selectedBuildSlot]||[]).map(it=>({...it}));
-  window.__saLastMatchType=matchType;
-  if(matchType==='cpu'){
-   try{battleScreenEntryActive=false;}catch(_){}
-   try{const curtain=getEl('saFadeCurtain');if(curtain)curtain.classList.remove('show');}catch(_){}
-  }
-
-  try{
-   if(typeof builds!=='undefined'&&Array.isArray(builds)){
-    builds[selectedBuildSlot]=myItems.map(it=>({...it}));
-    buildIndex=selectedBuildSlot;
-   }
-  }catch(_){}
-
 
 
 
   isMatchmakingActive=true;
-  if(matchType==='cpu'){gameMode='single';matchWins=[0,0];matchRound=0;}
 
   clearTimeout(matchmakingTimer);
 
@@ -10618,7 +10463,7 @@ $('rematchBtn').onclick=()=>{
 
   const statusEl=getEl('saMmStatusText'),searchView=getEl('saMmSearchingView'),vsView=getEl('saMmVsView'),cancelBtn=getEl('saMmCancelBtn');
 
-  if(statusEl)statusEl.textContent=matchType==='cpu'?'CPUの対戦相手を抽選中...':'オンライン対戦相手を検索中...';
+  if(statusEl)statusEl.textContent='対戦相手を検索中...';
 
   if(searchView)searchView.style.display='flex';
 
@@ -10652,15 +10497,7 @@ $('rematchBtn').onclick=()=>{
 
 
 
-   let opponent=null;
-   try{opponent=pickOpponentBuildForAsync(matchType,myItems);}catch(err){
-    if(matchType==='cpu'){
-     const a=CPU_ARCHETYPES[Math.floor(Math.random()*CPU_ARCHETYPES.length)];
-     if(a)opponent={...a,uid:'arch_'+a.id,isOnlinePlayer:false,items:(a.items||[]).map((it,i)=>({...it,id:it.id||i+1,hp:defs?.[it.type]?.hp||26,maxHp:defs?.[it.type]?.hp||26,cool:0}))};
-    }
-    if(!opponent){isMatchmakingActive=false;if(statusEl)statusEl.textContent='抽選に失敗しました。戻ってもう一度お試しください。';if(cancelBtn)cancelBtn.style.display='block';return;}
-   }
-   if(!opponent){isMatchmakingActive=false;if(statusEl)statusEl.textContent='オンライン対戦相手が見つかりません。CPUマッチを選択してください。';if(cancelBtn)cancelBtn.style.display='block';if(searchView)searchView.style.display='none';return;}
+   const opponent=pickOpponentBuildForAsync();
 
    const pickedStage=pickRandomStageFromGrid();
 
@@ -10668,10 +10505,21 @@ $('rematchBtn').onclick=()=>{
 
    currentOpponentProfile={name:opponent.name,rp:opponent.rp};
 
-   activeAsyncMatch=matchType==='online'?{
-    oppUid:opponent.uid,oppName:opponent.name,oppRp:opponent.rp,isOnlinePlayer:true,
-    stageKey:pickedStage.key,stageName:pickedStage.name
-   }:null;
+   activeAsyncMatch={
+
+    oppUid:opponent.uid,
+
+    oppName:opponent.name,
+
+    oppRp:opponent.rp,
+
+    isOnlinePlayer:!!opponent.isOnlinePlayer,
+
+    stageKey:pickedStage.key,
+
+    stageName:pickedStage.name
+
+   };
 
 
 
@@ -10721,7 +10569,7 @@ $('rematchBtn').onclick=()=>{
 
     isMatchmakingActive=false;
 
-    const launchMatchedBattle=()=>{
+    triggerFadeTransition(()=>{
 
      const lockId='match_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
 
@@ -10729,7 +10577,7 @@ $('rematchBtn').onclick=()=>{
 
       lockId,
 
-      isRankedAsync:matchType==='online',
+      isRankedAsync:true,
 
       chosenStageName:pickedStage.name,
 
@@ -10743,7 +10591,7 @@ $('rematchBtn').onclick=()=>{
 
       lockId,
 
-      isRankedAsync:matchType==='online',
+      isRankedAsync:true,
 
       myLoadout:pendingCustomMatch.myLoadout,
 
@@ -10759,9 +10607,7 @@ $('rematchBtn').onclick=()=>{
 
      launchBattleViaNativeOrFallback(pickedStage);
 
-    };
-    if(matchType==='cpu')launchMatchedBattle();
-    else triggerFadeTransition(launchMatchedBattle);
+    });
 
    },1550);
 
@@ -10959,7 +10805,7 @@ $('rematchBtn').onclick=()=>{
 
   const backBtn=target.closest('[data-go]');
 
-  if(backBtn&&!['battleHubScreen','cpuModeHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].includes(backBtn.dataset.go)){
+  if(backBtn&&!['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen'].includes(backBtn.dataset.go)){
 
    hideAllCustomOverlays();
 
@@ -11067,95 +10913,6 @@ $('rematchBtn').onclick=()=>{
 
  setInterval(()=>{if(!isMatchmakingActive)saveMyBuildToAsyncPool();},15000);
 
-
- /* v77: CPU mode routing, safe rematch, and training special stage */
- function saV77OpenTrainingStages(){
-  activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
-  gameMode='training';matchWins=[0,0];matchRound=0;
-  hideAllCustomOverlays();forceSwitchScreen('stages');
-  setTimeout(()=>{
-   const grid=getEl('stageGrid');
-   if(!grid||grid.querySelector('[data-stage="headache"]'))return;
-   const btn=document.createElement('button');
-   btn.type='button';btn.className='stage-pick';btn.dataset.stage='headache';
-   btn.style.cssText='--stage-sky:#17152c;--stage-ground:#4b2942;border:2px solid #ff6b6b';
-   btn.innerHTML='<span class="stage-preview">💣</span>頭悪ステージ<small>空からグレネードが降る特殊ステージ</small>';
-   btn.addEventListener('click',e=>{
-    e.preventDefault();e.stopImmediatePropagation();
-    stageKey='headache';
-    grid.querySelectorAll('[data-stage]').forEach(x=>x.classList.toggle('sel',x===btn));
-    playSfx('tap');
-   },true);
-   grid.appendChild(btn);
-  },80);
- }
- document.addEventListener('click',e=>{
-  const choice=e.target?.closest?.('#modes .choice');
-  if(choice){
-   const modeKey=choice.dataset.mode;
-   if(modeKey==='single'){
-    e.preventDefault();e.stopImmediatePropagation();
-    activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
-    gameMode='single';matchWins=[0,0];matchRound=0;
-    startAsyncMatchmakingFlow('cpu');
-    return;
-   }
-   if(modeKey==='training'){
-    e.preventDefault();e.stopImmediatePropagation();
-    saV77OpenTrainingStages();
-    return;
-   }
-  }
-  if(e.target?.closest?.('#rematch')&&window.__saLastMatchType==='cpu'){
-   e.preventDefault();e.stopImmediatePropagation();
-   lastMatchRateResult=null;activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;
-   startAsyncMatchmakingFlow('cpu');
-  }
- },true);
- const miniRematch=getEl('saMiniRematchBtn');
- if(miniRematch){
-  miniRematch.onclick=e=>{
-   e.preventDefault();e.stopPropagation();playSfx('decide');
-   const wasRanked=!!lastMatchRateResult?.isRanked;
-   lastMatchRateResult=null;activeBattleLoadoutLock=null;hideAllCustomOverlays();
-   if(wasRanked)startAsyncMatchmakingFlow('online');
-   else if(window.__saLastMatchType==='cpu')startAsyncMatchmakingFlow('cpu');
-   else if(getEl('rematch'))fireNativeElement(getEl('rematch'));
-  };
- }
-
-
- /* v80: CPU mode hub must sit above the fixed home menu */
- const saV80CpuHubStyle=document.createElement('style');
- saV80CpuHubStyle.textContent=`
-  #cpuModeHubScreen:not(.on){display:none!important;pointer-events:none!important}
-  #cpuModeHubScreen.on{
-   position:fixed!important;inset:0!important;z-index:950!important;
-   display:flex!important;flex-direction:column!important;
-   align-items:center!important;justify-content:center!important;
-   width:100vw!important;height:100dvh!important;
-   margin:0!important;padding:16px!important;box-sizing:border-box!important;
-   overflow-y:auto!important;pointer-events:auto!important;
-   background-color:#404244!important;
-   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='%23ffffff' fill-opacity='0.032'%3E%3Cpath d='M8 22 C8 13 11 10 14 13 C16 11 20 11 22 13 C25 10 28 13 28 22 L29 28 L7 28 Z'/%3E%3Cpath d='M40 54 C40 45 43 42 46 45 C48 43 52 43 54 45 C57 42 60 45 60 54 L61 60 L39 60 Z'/%3E%3C/g%3E%3C/svg%3E")!important;
-   background-size:64px 64px!important;color:#fff!important;
-  }
-  #cpuModeHubScreen.on .sa-back-btn{z-index:951!important}
- `;
- document.head.appendChild(saV80CpuHubStyle);
-
 })();
 
 </script>
-<style id="sa-v82-result-fx">
-#battle .battlebox{position:relative}
-#battle .battlebox.sa-fx-lose{animation:saBattleShake .48s ease-in-out 1;}
-@keyframes saBattleShake{
-  0%,100%{transform:translateX(0)}
-  12%,36%,60%,84%{transform:translateX(-7px)}
-  24%,48%,72%,96%{transform:translateX(7px)}
-}
-@media(prefers-reduced-motion:reduce){#battle .battlebox.sa-fx-lose{animation:none}}
-</style>
-
-</body></html>
