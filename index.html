@@ -3235,7 +3235,7 @@ const matchup={
  grenade:{strong:['shield','weight'],weak:['gun','blade']}
 };
 function cpuItems(kind,level=0){
- const player=builds[buildIndex]||[];
+ const player=(Array.isArray(builds?.[buildIndex])?builds[buildIndex]:[]).filter(it=>it&&typeof it==='object'&&it.type);
  const counts={}; for(const it of player){counts[it.type]=(counts[it.type]||0)+1;}
  const n=t=>counts[t]||0;
  const threat=Object.entries(counts).filter(([t,c])=>c>0&&t!=='connector');
@@ -3250,7 +3250,7 @@ function cpuItems(kind,level=0){
  score.gun+=n('hammer')*2;
  score.sword+=n('weight');
  const ranked=Object.entries(score).sort((a,b)=>b[1]-a[1]);
- const playerCost=player.reduce((sum,it)=>sum+(defs[it.type]?.cost||0),0);
+ const playerCost=(Array.isArray(player)?player:[]).reduce((sum,it)=>sum+(defs?.[it?.type]?.cost||0),0);
  let budget=Math.max(12,Math.min(50,playerCost+5));
  const selected=[];
  const addType=(type)=>{
@@ -3827,6 +3827,8 @@ const ONLINE_FIREBASE_CONFIG={
  messagingSenderId:'86707291255',
  appId:'1:86707291255:web:01e2e67fa63c3513503272'
 };
+window.__SA_ONLINE_FIREBASE_CONFIG=ONLINE_FIREBASE_CONFIG;
+
 let onlineDb=null,onlineUser=null,onlineSession=null,onlineRoomUnsub=null,onlineQueueUnsub=null,onlinePublishAt=0,onlinePublishInFlight=false;
 let onlineGuestTarget=null,onlineGuestLastFrame=0,onlineGuestSyncAt=0,onlineLastTerrainSig='',onlineTerrainTick=0;
 let onlineFxSeq=0,onlineSeenFx=new Set(),onlineMatchTimer=null,onlineMatchCountdown=null;
@@ -4658,7 +4660,7 @@ function currentOnlineBuild(){
 }
 
 function buildStrongOnlineCpuItems(){
- const player=builds[buildIndex]||[];
+ const player=(Array.isArray(builds?.[buildIndex])?builds[buildIndex]:[]).filter(it=>it&&typeof it==='object'&&it.type);
  const playerCount=player.length;
  const targetCount=Math.min(7,Math.max(5,playerCount+2));
  const pool=['blade','hammer','sword','gun','shield','grenade','blade','hammer','gun'];
@@ -5347,9 +5349,7 @@ onlineUi();
    if(typeof window.__saHandleRematch==='function')window.__saHandleRematch();
  },true);
 
- // 初回表示前に画面を生成しておき、初回クリックでの遅延生成・二度押しを防止
- try{renderBattleHubScreen();}catch(err){console.warn('battle hub preload',err);}
- try{buildRankingScreen();}catch(err){console.warn('ranking preload',err);}
+ // バトルハブ・ランキングの生成は、定義元のscript 5内で行う。
 
  // ドキュメント自体の縦スクロールを禁止（各モーダル内の説明欄は個別にスクロール可能）
  const __saNoPageScroll=document.createElement('style');
@@ -5389,6 +5389,14 @@ onlineUi();
 
 
  const getEl=id=>document.getElementById(id);
+
+ // script 4で定義した設定を共有し、Firebase default appを一度だけ初期化する。
+ try{
+  if(window.firebase && window.__SA_ONLINE_FIREBASE_CONFIG && !firebase.apps.length){
+   firebase.initializeApp(window.__SA_ONLINE_FIREBASE_CONFIG);
+  }
+ }catch(err){console.warn('Firebase bootstrap',err);}
+
 
  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 820px)').matches||('ontouchstart' in window&&window.innerWidth<=920);
 
@@ -12432,7 +12440,12 @@ onlineUi();
 
    if(targetId==='title')renderTitleScreen();
 
-   if(targetId==='home'){saveMyBuildToAsyncPool();renderHomeMenuScreen();installHelpUi();}
+   if(targetId==='home'){saveMyBuildToAsyncPool();renderHomeMenuScreen();
+ // 初回クリック時の二度押しを防ぐ。関数定義と同じIIFE内で生成する。
+ try{buildBattleHubScreen();renderBattleHubScreen();}catch(err){console.warn('battle hub preload',err);}
+ try{buildRankingScreen();}catch(err){console.warn('ranking preload',err);}
+
+ installHelpUi();}
 
    if(targetId==='result'){finalizeMatchRateOnce();prepareResultSingleNextButton();}
 
