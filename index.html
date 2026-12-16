@@ -3030,10 +3030,10 @@ function drawItem(c,it,x,y,sel=false){c.save();c.translate(x,y);c.rotate(it.angl
 function canvasSetup(canvas){let r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);let w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}let c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w:r.width,h:r.height}}
 let editorZoom=1;function renderEditor(){let {c,w,h}=canvasSetup($('editor'));c.clearRect(0,0,w,h);let cx=w/2,cy=h/2+5,scale=Math.min(w/410,h/320,1.2)*editorZoom;c.save();c.translate(cx,cy);c.scale(scale,scale);sprite(c,0,0,135,color,orn);let arr=builds[buildIndex],cache=new Map();for(let it of arr){let p=itemPos(it,arr,cache),parent=arr.find(e=>e.id===it.parent);let base=parent?itemPos(parent,arr,cache):{x:0,y:0};c.strokeStyle='#b9c8d2';c.lineWidth=3;c.beginPath();c.moveTo(base.x,base.y);c.lineTo(p.x,p.y);c.stroke()}for(let it of arr){let p=itemPos(it,arr,cache);drawItem(c,it,p.x,p.y,it.id===selected);c.fillStyle='#172e40';c.fillRect(p.x-16,p.y+25,32,4);c.fillStyle=it.hp<it.maxHp*.4?'#f2736b':'#74d99c';c.fillRect(p.x-16,p.y+25,32*Math.max(0,it.hp/it.maxHp),4)}c.restore()}
 function editorCoords(e){let r=$('editor').getBoundingClientRect(),scale=Math.min(r.width/410,r.height/320,1.2)*editorZoom;return{x:(e.clientX-r.left-r.width/2)/scale,y:(e.clientY-r.top-r.height/2-5)/scale}}
-function cost(arr){return (Array.isArray(arr)?arr:[]).reduce((sum,it)=>sum+(Number(defs[it?.type]?.cost)||0),0)}
+function cost(arr){return (Array.isArray(arr)?arr:[]).reduce((sum,it)=>sum+(Number(defs?.[it?.type]?.cost)||0),0)}
 function nearestAnchor(p,arr,exclude=null){let anchors=[];let a=Math.atan2(p.y,p.x),r=65;anchors.push({parent:'body',x:Math.cos(a)*r,y:Math.sin(a)*r,d:Math.abs(Math.hypot(p.x,p.y)-r)});let cache=new Map();for(let it of arr)if(it.type==='connector'&&it.id!==exclude&&!descendants(exclude,arr).has(it.id)){let q=itemPos(it,arr,cache);let z={x:q.x+Math.cos(it.angle*Math.PI/180)*42,y:q.y+Math.sin(it.angle*Math.PI/180)*42};anchors.push({parent:it.id,...z,d:Math.hypot(p.x-z.x,p.y-z.y)})}anchors.sort((a,b)=>a.d-b.d);return anchors[0]}
-function addAt(p){let arr=builds[buildIndex],def=defs[tool];if(cost(arr)+def.cost>50){$('selinfo').textContent='コスト上限（50）です';return}let a=nearestAnchor(p,arr);if(a.d>46){$('selinfo').textContent='本体の輪郭か接続パーツの先端をクリックしてください';return}let angle=Math.round(Math.atan2(a.y,a.x)*180/Math.PI/5)*5;let it={id:nextId++,type:tool,parent:a.parent,x:a.x,y:a.y,angle,hp:def.hp,maxHp:def.hp};arr.push(it);selected=it.id;save();renderEquip();sfx('attach')}
-function renderEquip(){let arr=builds[buildIndex];$('cost').textContent=`コスト: ${cost(arr)} / 50`;$('buildtitle').textContent=`BUILD ${buildIndex+1}`;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('sel',x.dataset.type===tool));$('builds').innerHTML=[0,1,2].map(i=>`<button class="build ${i===buildIndex?'sel':''}" data-build="${i}">BUILD ${i+1}<br><small>${builds[i].length} パーツ</small></button>`).join('');document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{buildIndex=+b.dataset.build;selected=null;if(typeof disarmReset==='function')disarmReset();renderEquip()});let it=arr.find(e=>e.id===selected);$('selinfo').textContent=it?`${defs[it.type].name} 耐久 ${it.hp}/${it.maxHp}`:'武器を選んで配置してください';$('angle').disabled=!it;$('remove').disabled=!it;$('parent').disabled=!it;$('angle').value=it?.angle||0;$('angleval').textContent=`${it?.angle||0}°`;let options=['<option value="body">本体</option>'];for(let e of arr)if(e.type==='connector'&&(!it||!descendants(it.id,arr).has(e.id)))options.push(`<option value="${e.id}">接続パーツ #${e.id}</option>`);$('parent').innerHTML=options.join('');if(it)$('parent').value=it.parent;renderEditor()}
+function addAt(p){let arr=builds[buildIndex],def=defs?.[tool];if(!Array.isArray(arr)||!def||!Number.isFinite(Number(def.cost))){$('selinfo').textContent='装備データを読み込めません。装備を選び直してください';return}if(cost(arr)+Number(def.cost)>50){$('selinfo').textContent='コスト上限（50）です';return}let a=nearestAnchor(p,arr);if(a.d>46){$('selinfo').textContent='本体の輪郭か接続パーツの先端をクリックしてください';return}let angle=Math.round(Math.atan2(a.y,a.x)*180/Math.PI/5)*5;let it={id:nextId++,type:tool,parent:a.parent,x:a.x,y:a.y,angle,hp:def.hp,maxHp:def.hp};arr.push(it);selected=it.id;save();renderEquip();sfx('attach')}
+function renderEquip(){let arr=builds[buildIndex];$('cost').textContent=`コスト: ${cost(arr)} / 50`;$('buildtitle').textContent=`BUILD ${buildIndex+1}`;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('sel',x.dataset.type===tool));$('builds').innerHTML=[0,1,2].map(i=>`<button class="build ${i===buildIndex?'sel':''}" data-build="${i}">BUILD ${i+1}<br><small>${builds[i].length} パーツ</small></button>`).join('');document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{buildIndex=+b.dataset.build;selected=null;if(typeof disarmReset==='function')disarmReset();renderEquip()});let it=arr.find(e=>e.id===selected);$('selinfo').textContent=it?`${defs?.[it.type]?.name||it.type||'装備'} 耐久 ${it.hp??0}/${it.maxHp??0}`:'武器を選んで配置してください';$('angle').disabled=!it;$('remove').disabled=!it;$('parent').disabled=!it;$('angle').value=it?.angle||0;$('angleval').textContent=`${it?.angle||0}°`;let options=['<option value="body">本体</option>'];for(let e of arr)if(e.type==='connector'&&(!it||!descendants(it.id,arr).has(e.id)))options.push(`<option value="${e.id}">接続パーツ #${e.id}</option>`);$('parent').innerHTML=options.join('');if(it)$('parent').value=it.parent;renderEditor()}
 $('catalog').innerHTML=Object.entries(defs).map(([key,v])=>`<button class="tool" data-type="${key}" style="background:${v.color}"><span>${v.icon}</span><small>${v.damage} ダメージ<br>${v.cost} コスト<br>${v.hp} 耐久<br><b>${v.name}</b></small></button>`).join('');document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.type;selected=null;renderEquip()});
 for(let [id,step] of [['turnLeft',-15],['turnRight',15]])$(id).onclick=()=>{let it=builds[buildIndex].find(x=>x.id===selected);if(!it)return;it.angle=(it.angle+step+360)%360;save();renderEquip();sfx('tap')};
 $('zoomIn').onclick=()=>{editorZoom=Math.min(1.65,editorZoom+.15);renderEditor()};
@@ -5337,55 +5337,14 @@ onlineUi();
  };
 
 
- // v68: 再戦の再初期化、二重入場、初回メニュー遷移、ページスクロールを修正
- let __saLastCustomWasCpu = false;
- const __saOriginalFlushPendingCustomMatch = flushPendingCustomMatch;
- flushPendingCustomMatch = function(){
-   const before = pendingCustomMatch;
-   if(before) __saLastCustomWasCpu = !before.isRankedAsync;
-   return __saOriginalFlushPendingCustomMatch();
- };
-
- // go() と MutationObserver の両方から呼ばれる二重の戦闘初期化を抑止
- const __saOriginalOnEnterBattleScreen = onEnterBattleScreen;
- let __saLastBattleEnterAt = 0;
- onEnterBattleScreen = function(){
-   const now = performance.now();
-   if(getEl('battle')?.classList.contains('on') && now-__saLastBattleEnterAt < 900) return;
-   __saLastBattleEnterAt = now;
-   return __saOriginalOnEnterBattleScreen();
- };
-
- // 再戦は古いbattleオブジェクトを流用せず、直前と同じ種類のマッチングから作り直す
+ // v69: 別scriptのローカル変数を直接参照しない。再戦処理は本体script側へ委譲する。
  document.addEventListener('click',e=>{
    const target=e.target;
    if(!target?.closest)return;
    const rematch=target.closest('#rematchBtn,#rematch');
-   if(rematch){
-     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-     const wasCpu=__saLastCustomWasCpu || !!window.__saCpuOnlyMode;
-     cancelAnimationFrame(raf);
-     stopBattleWatchdog();
-     stopFallbackBattleEngine();
-     battle=null;
-     fallbackBattleState=null;
-     livePlayerFighter=null;
-     liveEnemyFighter=null;
-     pendingCustomMatch=null;
-     activeBattleLoadoutLock=null;
-     activeAsyncMatch=null;
-     lastMatchRateResult=null;
-     battleOutcomeFx=null;
-     forceCpuOnlyMatch=wasCpu;
-     window.__saCpuOnlyMode=wasCpu;
-     last=0;
-     $('result')?.classList.remove('on');
-     $('battle')?.classList.remove('on');
-     $('rateUpdateScreen')?.classList.remove('on');
-     exitBattleFullscreen();
-     startAsyncMatchmakingFlow();
-     return;
-   }
+   if(!rematch)return;
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   if(typeof window.__saHandleRematch==='function')window.__saHandleRematch();
  },true);
 
  // 初回表示前に画面を生成しておき、初回クリックでの遅延生成・二度押しを防止
@@ -7320,8 +7279,10 @@ onlineUi();
   const foundMap=new Map();
 
   const rtdbUrl=detectFirebaseDatabaseUrl();
+  let idToken='';
+  try{const user=window.firebase?.auth?.().currentUser;if(user)idToken=await user.getIdToken();}catch(_){}
 
-  if(rtdbUrl){
+  if(rtdbUrl&&idToken){
 
    await Promise.all(['sa_async_players','async_builds'].map(async p=>{
 
@@ -7331,7 +7292,7 @@ onlineUi();
 
      const tid=setTimeout(()=>ctrl.abort(),1500);
 
-     const res=await fetch(`${rtdbUrl}/${p}.json`,{signal:ctrl.signal,cache:'no-store'});
+     const res=await fetch(`${rtdbUrl}/${p}.json?auth=${encodeURIComponent(idToken)}`,{signal:ctrl.signal,cache:'no-store'});
 
      clearTimeout(tid);
 
@@ -7390,19 +7351,16 @@ onlineUi();
   try{if(syncChannel)syncChannel.postMessage({type:'player_sync',entry:clean});}catch(_){}
 
   const rtdbUrl=detectFirebaseDatabaseUrl();
-
   if(rtdbUrl){
-
-   for(const p of ['sa_async_players/'+myUid,'async_builds/'+myUid]){
-
-    try{
-
-     fetch(`${rtdbUrl}/${p}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(clean)}).catch(()=>{});
-
-    }catch(_){}
-
+   const auth=window.firebase?.auth?.();
+   const user=auth?.currentUser;
+   if(user){
+    user.getIdToken().then(idToken=>{
+     for(const p of ['sa_async_players/'+myUid,'async_builds/'+myUid]){
+      fetch(`${rtdbUrl}/${p}.json?auth=${encodeURIComponent(idToken)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(clean)}).catch(()=>{});
+     }
+    }).catch(()=>{});
    }
-
   }
 
  }
@@ -13098,6 +13056,7 @@ onlineUi();
 
 
  function startAsyncMatchmakingFlow(){
+  window.__saLastMatchWasCpu=!!forceCpuOnlyMatch;
 
   buildMatchmakingScreen();
 
@@ -13613,6 +13572,24 @@ onlineUi();
   }
   return __originalPickOpponentBuildForAsync();
  };
+ // 再戦ハンドラは対戦状態を所有する同じスクリプトスコープ内で実行する。
+ window.__saHandleRematch=function(){
+  const wasCpu=!!window.__saLastMatchWasCpu;
+  try{cancelAnimationFrame(raf);}catch(_){}
+  try{stopBattleWatchdog();}catch(_){}
+  try{stopFallbackBattleEngine();}catch(_){}
+  battle=null;fallbackBattleState=null;livePlayerFighter=null;liveEnemyFighter=null;
+  pendingCustomMatch=null;activeBattleLoadoutLock=null;activeAsyncMatch=null;
+  lastMatchRateResult=null;battleOutcomeFx=null;
+  forceCpuOnlyMatch=wasCpu;window.__saCpuOnlyMode=wasCpu;
+  isMatchmakingActive=false;clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
+  last=0;
+  getEl('result')?.classList.remove('on');getEl('battle')?.classList.remove('on');
+  getEl('rateUpdateScreen')?.classList.remove('on');
+  try{exitBattleFullscreen();}catch(_){}
+  startAsyncMatchmakingFlow();
+ };
+
  function installCpuModeChoices(){
   const modes=getEl('modes');
   if(!modes)return;
