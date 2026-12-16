@@ -1397,15 +1397,9 @@ function setupStagePlatformsAndGimmicks(b){
  if(!b)return;
  const kind=getStageThemeKind(b.stage);
  if(!Array.isArray(b.terrain))b.terrain=[];
- // 浮遊足場・橋・移動足場を撤去。地面の障害物だけ残して、接近戦を中心にする。
+ // 全ステージで浮遊足場・橋・移動足場を撤去。地面の障害物だけを残す。
+ // gravity ステージ専用の足場も作らず、足場数は全ステージ 0 個に統一する。
  b.terrain=b.terrain.filter(o=>o&&!['platform','bridge','moving'].includes(o.type)&&o.y>275);
- if(b.stage==='gravity'){
-  b.terrain.push(
-   {x:105,y:335,w:205,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true},
-   {x:382,y:292,w:196,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true},
-   {x:650,y:335,w:205,h:16,hp:99999,maxHp:99999,type:'platform',broken:true,respawn:0,gravityOnly:true}
-  );
- }
  const g={kind,springs:[],geysers:[],updrafts:[],icicles:[],quicksand:null,bumper:null,timer:0};
  if(kind==='grass'){
   g.springs.push({x:255,y:310,cool:0},{x:705,y:310,cool:0});
@@ -1422,9 +1416,10 @@ function setupStagePlatformsAndGimmicks(b){
  }
  if(b.stage==='sudden'){
   g.suddenPlatform={x:330,y:355,w:300,h:18,targetY:220,started:false};
-  b.terrain.push({x:330,y:355,w:300,h:18,hp:99999,maxHp:99999,type:'platform',isPlatform:true,broken:false,respawn:0,moveRange:0});
   b.suddenStart=3;
  }
+ // どのステージ固有ギミックからも足場が追加されないよう、最後に全件除去する。
+ b.terrain=b.terrain.filter(o=>o&&!o.isPlatform&&!['platform','bridge','moving'].includes(o.type));
  b.gimmicks=g;
  const initialPool=getStageWeatherPool(kind);
  const startW=initialPool[Math.floor(Math.random()*initialPool.length)]||'clear';
@@ -2730,17 +2725,29 @@ function publishOnlineSnapshot(){
    .finally(()=>{onlinePublishInFlight=false;});
  }catch(e){onlinePublishInFlight=false;console.warn('snapshot serialization',e)}
 }
+function awardOnlinePointsOnce(roomCode,won){
+ if(!won||!roomCode)return;
+ const key='sa_online_reward_'+String(roomCode);
+ try{if(localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){}
+ upgradePoints=(Number(upgradePoints)||0)+2;
+ try{saveExtra();}catch(e){console.warn('online reward save',e)}
+ const pointLabel=$('upgradePoints');
+ if(pointLabel)pointLabel.textContent='強化ポイント: '+upgradePoints;
+}
 function showOnlineResult(result,isHost=false){
  const mySide=isHost?0:1;
  const verdict=result.winner===-1?'DRAW':(result.winner===mySide?'WIN!':'LOSE');
  if(screen==='result'&&$('outcome').textContent===verdict)return;
  if(typeof tournamentState!=='undefined')tournamentState=null;
+ const finishedRoomCode=onlineSession?.code;
+ awardOnlinePointsOnce(finishedRoomCode,result.winner===mySide);
+ window.__saWasOnlineMatch=true;
  onlineGuestTarget=null;
  if($('tournamentPanel'))$('tournamentPanel').style.display='none';
  $('outcome').textContent=verdict;
- $('summary').textContent='オンライン対戦 ／ '+(result.winner===-1?'引き分け':(result.winner===mySide?'あなたの勝利！':'あなたの敗北…'));
+ $('summary').textContent='オンライン対戦 ／ '+(result.winner===-1?'引き分け':(result.winner===mySide?'あなたの勝利！':'あなたの敗北…'))+(result.winner===mySide?' ／ 強化ポイント +2':'');
  $('detailStats').textContent='オンラインバトルが終了しました。';
- $('nextRound').style.display='none';$('rematchBtn').style.display='none';$('replayBtn').style.display='none';
+ $('nextRound').style.display='none';$('rematchBtn').style.display='inline-block';$('rematchBtn').textContent='オンラインで再戦する';$('replayBtn').style.display='none';
  if(onlineRoomUnsub){onlineRoomUnsub();onlineRoomUnsub=null}
  onlineSession=null;onlineHostStarting=false;
  go('result');
@@ -2768,9 +2775,11 @@ finish=function(){
  if(gameMode==='online'){
   const winner=battle.a.hp===battle.b.hp?-1:(battle.a.hp>battle.b.hp?0:1);
   const verdict=winner===-1?'DRAW':(winner===0?'WIN!':'LOSE');
+  awardOnlinePointsOnce(roomCode,winner===0);
+  window.__saWasOnlineMatch=true;
   $('outcome').textContent=verdict;
-  $('summary').textContent='オンライン対戦 ／ '+(winner===-1?'引き分け':(winner===0?'あなたの勝利！':'あなたの敗北…'));
-  $('nextRound').style.display='none';$('rematchBtn').style.display='none';$('replayBtn').style.display='none';
+  $('summary').textContent='オンライン対戦 ／ '+(winner===-1?'引き分け':(winner===0?'あなたの勝利！':'あなたの敗北…'))+(winner===0?' ／ 強化ポイント +2':'');
+  $('nextRound').style.display='none';$('rematchBtn').style.display='inline-block';$('rematchBtn').textContent='オンラインで再戦する';$('replayBtn').style.display='none';
   if($('tournamentPanel'))$('tournamentPanel').style.display='none';
  }
  if(wasOnlineHost&&onlineDb&&battle&&roomCode){
@@ -2804,6 +2813,22 @@ frame=function(t){
 };
 window.addEventListener('beforeunload',()=>{if(onlineSession?.isHost&&onlineDb)onlineDb.ref('rooms/'+onlineSession.code).update({status:'closed'})});
 onlineUi();
+// Online rematch must re-enter Firebase matchmaking; never fall through to CPU startBattle().
+const nativeRematchHandler=$('rematchBtn').onclick;
+$('rematchBtn').onclick=()=>{
+ if(window.__saWasOnlineMatch||gameMode==='online'){
+  window.__saWasOnlineMatch=false;
+  cancelAnimationFrame(raf);
+  $('result').classList.remove('on');
+  $('battle').classList.remove('on');
+  $('onlineOverlay').style.display='flex';
+  setOnlineStep('select');
+  onlineStatus('オンライン対戦相手を検索しています…');
+  startOnlineMatchmaking();
+  return;
+ }
+ if(typeof nativeRematchHandler==='function')nativeRematchHandler();
+};
 })();
 </script>
 <script>
@@ -6187,7 +6212,7 @@ onlineUi();
 
  function isOnlineRuleActive(){
 
-  return !!(activeAsyncMatch||pendingCustomMatch?.isRankedAsync||activeBattleLoadoutLock?.isRankedAsync);
+  return !!(gameMode==='online'||activeAsyncMatch||pendingCustomMatch?.isRankedAsync||activeBattleLoadoutLock?.isRankedAsync);
 
  }
 
@@ -6389,7 +6414,7 @@ onlineUi();
 
  function upgradeCpuOpponentIfNeeded(){
 
-  if(isOnlineRuleActive()||activeBattleLoadoutLock)return;
+  if(isOnlineRuleActive()||gameMode==='online'||activeBattleLoadoutLock)return;
 
   const bObj=typeof battle!=='undefined'?battle:null;
   if(bObj?.__saCpuOpponentLocked)return;
