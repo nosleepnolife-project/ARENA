@@ -3168,41 +3168,7 @@ function applyStun(f,amount){f.stunMeter=(f.stunMeter||0)+amount;if(f.stunMeter>
 function captureReplay(b){if(!b.record||b.record.length>=650)return;if(b.time-(b.lastCapture||-1)<.075)return;b.lastCapture=b.time;b.record.push({time:b.time,a:{x:b.a.x,y:b.a.y,hp:b.a.hp,items:b.a.items.map(i=>({...i}))},b:{x:b.b.x,y:b.b.y,hp:b.b.hp,items:b.b.items.map(i=>({...i}))},terrain:b.terrain.map(o=>({...o})),bullets:b.bullets.map(q=>({x:q.x,y:q.y,vx:q.vx})),effects:b.effects.slice(-10).map(e=>({...e})),powerup:b.powerup?{...b.powerup}:null})}
 function nextMatch(){if(gameMode==='tournament'&&(!tournamentState||tournamentState.eliminated||matchRound>=2))return;matchRound++;tournamentNames[matchRound]=tournamentNames[matchRound]||'CPU';startBattle('adaptive',true)}
 $('nextRound').onclick=nextMatch;
-$('rematchBtn').onclick=()=>{
- // 直前の試合画面をいったんステージ選択へ退避させてから、
- // 次のフレームで新しいbattleを作成し、canvas描画ループを再始動する。
- try{
-  cancelAnimationFrame(raf);
-  if(gameMode==='online')gameMode='cpu';
-  if(gameMode==='tournament')initTournament();
-  battle=null;
-  last=0;
-  $('result').classList.remove('on');
-  $('battle').classList.remove('on');
-  $('rematchBtn').style.display='inline-block';
-  $('nextRound').style.display='none';
-  $('replayBtn').style.display='none';
-  go('stages');
-  requestAnimationFrame(()=>{
-   try{
-    startBattle('adaptive');
-    if(!battle||screen!=='battle'){
-     throw new Error('再戦の初期化に失敗しました');
-    }
-   }catch(err){
-    console.error('rematch launch failed',err);
-    battle=null;
-    go('stages');
-    const log=$('battlelog');
-    if(log)log.textContent='再戦を開始できませんでした。もう一度ステージを選択してください。';
-   }
-  });
- }catch(err){
-  console.error('rematch preparation failed',err);
-  battle=null;
-  try{go('stages')}catch(_){}
- }
-};
+$('rematchBtn').onclick=(e)=>{e?.preventDefault?.();};;
 $('trainExit').onclick=()=>{if(battle&&screen==='battle')finish()};
 $('replayBtn').onclick=()=>{if(!lastReplay.length)return;go('replay');replayIndex=0;replayClock=0;replayPlaying=true;$('replayPlay').textContent='⏸ 一時停止';requestAnimationFrame(replayFrame)};
 $('replayPlay').onclick=()=>{replayPlaying=!replayPlaying;$('replayPlay').textContent=replayPlaying?'⏸ 一時停止':'▶ 再生';if(replayPlaying)requestAnimationFrame(replayFrame)};
@@ -5339,15 +5305,7 @@ onlineUi();
  };
 
 
- // v69: 別scriptのローカル変数を直接参照しない。再戦処理は本体script側へ委譲する。
- document.addEventListener('click',e=>{
-   const target=e.target;
-   if(!target?.closest)return;
-   const rematch=target.closest('#rematchBtn,#rematch');
-   if(!rematch)return;
-   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-   if(typeof window.__saHandleRematch==='function')window.__saHandleRematch();
- },true);
+ // 再戦イベントは後段のモード別コントローラーに一本化。
 
  // バトルハブ・ランキングの生成は、定義元のscript 5内で行う。
 
@@ -10259,11 +10217,11 @@ onlineUi();
    }
 
    const now=performance.now();
-
-   if(!fallbackBattleRaf&&(now-battleStartedAt>260)&&(now-lastFighterRenderTime>320)){
-
+   const nativeBattle=(typeof battle!=='undefined'&&battle)?battle:null;
+   // 通常の試合データが存在する場合、描画監視の遅延だけを理由に代替エンジンを起動しない。
+   if(!fallbackBattleRaf&&(!nativeBattle||!nativeBattle.a||!nativeBattle.b)&&
+      (now-battleStartedAt>900)&&(now-lastFighterRenderTime>900)){
     launchFallbackBattleRenderer();
-
    }
 
   },120);
@@ -10528,9 +10486,9 @@ onlineUi();
 
 
 
-  if(pF){pF.__saIsPlayer=true;applyFighterLoadout(pF,myLoadout,true,lockId);}
+  if(pF){pF.__saIsPlayer=true;applyFighterLoadout(pF,myLoadout,!!isRankedAsync,lockId);}
 
-  if(eF){eF.__saIsPlayer=false;applyFighterLoadout(eF,oppLoadout,true,lockId);}
+  if(eF){eF.__saIsPlayer=false;applyFighterLoadout(eF,oppLoadout,!!isRankedAsync,lockId);}
 
   enforceEqualOnlineBattleStats();
 
@@ -12187,12 +12145,12 @@ onlineUi();
    e.preventDefault();e.stopPropagation();playSfx('decide');
 
    const wasRanked=!!lastMatchRateResult?.isRanked;
-
+   const wasCpu=!!window.__saLastMatchWasCpu;
    lastMatchRateResult=null;activeBattleLoadoutLock=null;hideAllCustomOverlays();
-
-   if(wasRanked)startAsyncMatchmakingFlow();
-
-   else if(getEl('rematch'))fireNativeElement(getEl('rematch'));
+   forceCpuOnlyMatch=wasCpu;window.__saCpuOnlyMode=wasCpu;gameMode=wasRanked?'online':'single';
+   activeAsyncMatch=null;pendingCustomMatch=null;isMatchmakingActive=false;
+   clearTimeout(matchmakingTimer);clearTimeout(vsLaunchTimer);
+   startAsyncMatchmakingFlow();
 
   };
 
@@ -12364,7 +12322,21 @@ onlineUi();
 
 
 
+ let __saLastEnteredBattleRef=null;
+ let __saLastEnteredPlayerRef=null;
+ let __saLastEnteredEnemyRef=null;
  function onEnterBattleScreen(){
+  const currentBattle=(typeof battle!=='undefined'?battle:null);
+  const currentPlayer=(typeof livePlayerFighter!=='undefined'?livePlayerFighter:null);
+  const currentEnemy=(typeof liveEnemyFighter!=='undefined'?liveEnemyFighter:null);
+  // launch関数とMutationObserverの両方から呼ばれても、同じ試合を二重初期化しない。
+  if((currentBattle&&currentBattle===__saLastEnteredBattleRef)||
+     (!currentBattle&&currentPlayer&&currentPlayer===__saLastEnteredPlayerRef&&currentEnemy===__saLastEnteredEnemyRef)){
+   return;
+  }
+  __saLastEnteredBattleRef=currentBattle;
+  __saLastEnteredPlayerRef=currentPlayer;
+  __saLastEnteredEnemyRef=currentEnemy;
 
   lastMatchRateResult=null;
 
@@ -12778,7 +12750,12 @@ onlineUi();
 
   });
 
-  getEl('saTileAsyncBattle').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');startAsyncMatchmakingFlow();};
+  getEl('saTileAsyncBattle').onclick=e=>{
+   e.preventDefault();e.stopPropagation();playSfx('decide');
+   forceCpuOnlyMatch=false;window.__saCpuOnlyMode=false;window.__saLastMatchWasCpu=false;gameMode='online';
+   activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+   startAsyncMatchmakingFlow();
+  };
 
   getEl('saTileCpuBattle').onclick=e=>{
 
@@ -13648,6 +13625,22 @@ onlineUi();
  window.addEventListener('saCpuLoadoutApplied',()=>{forceCpuOnlyMatch=false;});
  // 既にモード画面が生成済みの場合にも反映
  installCpuModeChoices();
+ // 再戦は前回の対戦種別を維持して、専用マッチングフローから新しい試合を作る。
+ document.addEventListener('click',e=>{
+  const rematch=e.target&&e.target.closest?e.target.closest('#rematchBtn'):null;
+  if(!rematch)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  forceCpuOnlyMatch=!!window.__saLastMatchWasCpu;
+  gameMode=forceCpuOnlyMatch?'single':'online';
+  matchWins=[0,0];matchRound=0;
+  activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+  try{if(typeof stopBattleWatchdog==='function')stopBattleWatchdog();}catch(_){}
+  try{if(typeof stopFallbackBattleEngine==='function')stopFallbackBattleEngine();}catch(_){}
+  isMatchmakingActive=false;
+  hideAllCustomOverlays();
+  startAsyncMatchmakingFlow();
+ },true);
+
  // 初回クリック時も必ずカスタム画面へ遷移するよう、キャプチャ段階で操作を確定する。
  document.addEventListener('click',e=>{
   const t=e.target;
@@ -13678,3 +13671,5 @@ onlineUi();
  document.querySelectorAll('[data-mode="tournament"],#tournamentPanel,#nextRound').forEach(el=>{if(el)el.style.display='none';});
 
 })();</script>
+</body>
+</html>
