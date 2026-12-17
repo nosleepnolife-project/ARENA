@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLEEP ARENA v4.4</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLEEP ARENA v4.5</title><style>
 *{box-sizing:border-box}body{margin:0;background:#393b3e;color:#f7f7f7;font:700 14px system-ui,'Noto Sans JP',sans-serif;background-image:radial-gradient(#333539 19%,transparent 20%);background-size:43px 43px}button,select{font:inherit;color:white;cursor:pointer}button{border:1px solid #82b2d6;border-radius:7px;background:#425c74;padding:10px 14px}button:hover{filter:brightness(1.18)}button:disabled{opacity:.45}header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#2d3035c7}header b{font-size:21px;letter-spacing:2px}header small{color:#9bd2f3}main{width:100%;max-width:none;margin:0;min-height:100dvh}.screen{display:none}.screen.on{display:block}.menu{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;gap:5vw;flex-wrap:wrap;padding:25px}.menu-item{background:none;border:0;text-align:center;font-size:21px}.menu-icon{width:190px;height:190px;border:1px solid #8ab4d1;border-radius:8px;display:grid;place-items:center;font-size:100px;line-height:1;margin-bottom:15px;color:#fff}.blue{background:#326c88}.red{background:#874c5c}.purple{background:#5d5788}.titlebar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 12px}.titlebar h2{margin:0;font-size:16px}.muted{color:#b5c1cb;font-size:12px}.cost{color:#f1cb66}.build-layout{display:grid;grid-template-columns:175px minmax(0,1fr) 185px;gap:10px;margin:0 10px}.catalog{display:grid;gap:5px;align-content:start}.tool{border-radius:8px;border:1px solid #9cc9e5;padding:7px 9px;display:grid;grid-template-columns:42px 1fr;align-items:center;text-align:left;min-height:56px}.tool span{font-size:29px}.tool small{display:block;font-size:10px;line-height:1.45}.tool.sel{outline:3px solid #f8d476}.editor-panel{min-width:0}.stage{background:#42484d;border:2px solid #b6c1c8;position:relative;height:min(57vh,455px);min-height:300px;touch-action:none}.stage canvas{width:100%;height:100%;display:block;touch-action:none}.help{text-align:center;color:#dce5eb;font-size:12px;margin:6px 0}.builds{display:flex;gap:5px;margin:9px 0}.build{flex:1;background:#293f54;min-width:0;min-height:69px;font-size:12px}.build.sel{background:#4c88a6}.side{background:#30353a;border:1px solid #626c75;border-radius:8px;padding:12px;align-self:start;display:grid;gap:9px}.side h3{margin:0 0 3px}.side label{font-size:12px}.side input{width:100%}.side select{background:#3e4d59;width:100%;padding:7px;border:1px solid #839aab;border-radius:6px}.side button{font-size:12px}.status{font-size:12px;line-height:1.6;min-height:35px}.notice{background:#26323b;padding:9px;border-radius:6px;color:#d4e9f5;font-size:12px;line-height:1.6}.choices{display:flex;gap:15px;justify-content:center;flex-wrap:wrap;padding:40px 14px}.choice{width:225px;min-height:180px;background:#3c596b;border:1px solid #85b2ce;font-size:22px}.choice small{font-size:12px;display:block;margin-top:12px}.options{max-width:720px;margin:30px auto;padding:20px;background:#30353a;border-radius:12px}.colors,.ornaments{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}.swatch{width:46px;height:46px;border-radius:50%;border:3px solid #b8c3cc}.swatch.sel,.orn.sel{outline:3px solid #f8d476}.orn{font-size:25px;min-width:50px}.options-preview{display:block;margin:auto;background:#444c53;border:1px solid #6e7b83;max-width:100%;width:280px;height:250px}.arena{display:block;width:100%;background:#b7dbed;border:2px solid #93bbd5;border-radius:8px}.battlebox{padding:10px;max-width:1050px;margin:auto}.hp-row{display:flex;gap:15px;align-items:center;margin:10px 0}.hpbox{flex:1;background:#282d33;height:20px;border-radius:8px;overflow:hidden}.hpfill{height:100%;background:#69d68b;width:100%}.result{text-align:center;padding:75px 20px}.result h2{font-size:50px}.result button{margin:7px}.footer{padding:15px;text-align:center;color:#c5d2da;font-size:12px}@media(max-width:800px){.build-layout{grid-template-columns:110px minmax(0,1fr)}.side{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.side h3,.side .status,.side .notice{grid-column:1/-1}.tool{grid-template-columns:1fr;text-align:center;padding:5px 2px}.tool span{font-size:23px}.tool small{font-size:9px}.stage{height:380px}.menu-icon{width:125px;height:125px;font-size:70px}.menu-item{font-size:16px}}@media(max-width:450px){.stage{height:320px}.build-layout{grid-template-columns:87px minmax(0,1fr);gap:5px;margin:0 5px}.tool small{font-size:8px}.titlebar{margin:8px}.menu{gap:9px}.menu-icon{width:105px;height:105px;font-size:57px}.menu-item{font-size:14px}}
  
 .title-screen{min-height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:18px;padding:28px;background:radial-gradient(ellipse at center,#526a7a 0%,#333941 67%)}.game-logo{font-size:clamp(42px,9vw,100px);letter-spacing:5px;line-height:1.05;text-shadow:0 7px 0 #25323d,0 0 30px #8ad8ff}.play-button{font-size:clamp(19px,3vw,28px);background:#3b88a9;border:2px solid #b6e7ff;padding:17px 62px;box-shadow:0 6px 0 #234c65}.title-sub{font-size:14px;color:#cce8fa}.stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;max-width:880px;margin:22px auto;padding:12px}.stage-pick{padding:24px 12px;min-height:150px;font-size:22px;background:#39586b}.stage-pick small{display:block;font-size:12px;margin-top:10px}.stage-pick.sel{outline:3px solid #f7d67b}.sound-toggle{background:#3b4956}.title-mascot{width:180px;height:165px} 
@@ -606,8 +606,9 @@ function captureReplay(b){if(!b.record||b.record.length>=650)return;if(b.time-(b
 function nextMatch(){if(gameMode==='tournament'&&(!tournamentState||tournamentState.eliminated||matchRound>=2))return;matchRound++;tournamentNames[matchRound]=tournamentNames[matchRound]||'CPU';startBattle('adaptive',true)}
 $('nextRound').onclick=nextMatch;
 $('rematchBtn').onclick=()=>{
- // 直前の試合画面をいったんステージ選択へ退避させてから、
- // 次のフレームで新しいbattleを作成し、canvas描画ループを再始動する。
+ // 再戦ではステージ選択画面に戻し、ユーザーが
+ // 「装備に合わせた相手と対戦」を押した時点で新しい試合を開始する。
+ // 選択済みのCPU再戦ビルドsnapshot/forceフラグはここでは消さない。
  try{
   cancelAnimationFrame(raf);
   if(gameMode==='online')gameMode='cpu';
@@ -620,20 +621,6 @@ $('rematchBtn').onclick=()=>{
   $('nextRound').style.display='none';
   $('replayBtn').style.display='none';
   go('stages');
-  requestAnimationFrame(()=>{
-   try{
-    startBattle('adaptive');
-    if(!battle||screen!=='battle'){
-     throw new Error('再戦の初期化に失敗しました');
-    }
-   }catch(err){
-    console.error('rematch launch failed',err);
-    battle=null;
-    go('stages');
-    const log=$('battlelog');
-    if(log)log.textContent='再戦を開始できませんでした。もう一度ステージを選択してください。';
-   }
-  });
  }catch(err){
   console.error('rematch preparation failed',err);
   battle=null;
@@ -671,8 +658,9 @@ const matchup={
  connector:{strong:['hammer','blade'],weak:['gun']},
  grenade:{strong:['shield','weight'],weak:['gun','blade']}
 };
-function cpuItems(kind,level=0){
- const player=builds[buildIndex]||[];
+function cpuItems(kind,level=0,playerBuildOverride=null){
+ // CPU戦では開始時に固定したビルドを参照し、グローバルbuildIndexの変化に引きずられない。
+ const player=Array.isArray(playerBuildOverride)?playerBuildOverride:(builds[buildIndex]||[]);
  const counts={}; for(const it of player){counts[it.type]=(counts[it.type]||0)+1;}
  const n=t=>counts[t]||0;
  const threat=Object.entries(counts).filter(([t,c])=>c>0&&t!=='connector');
@@ -885,7 +873,10 @@ function drawStageDepth(c,b,st){
 function drawTerrain(c,b){for(let o of b.terrain){if(o.broken)continue;c.save();c.fillStyle=o.type==='wood'?'#ac794c':o.type==='bridge'?'#9a734e':o.type==='stone'?'#71869b':o.type==='moving'?'#52799a':'#7d8db9';c.strokeStyle='#24445d';c.lineWidth=3;c.fillRect(o.x,o.y,o.w,o.h);c.strokeRect(o.x,o.y,o.w,o.h);if(o.hp<o.maxHp){c.strokeStyle='#273747';c.beginPath();c.moveTo(o.x+o.w*.4,o.y);c.lineTo(o.x+o.w*.55,o.y+o.h*.5);c.lineTo(o.x+o.w*.3,o.y+o.h);c.stroke()}c.fillStyle='#202e3b';c.fillRect(o.x,o.y-9,o.w,5);c.fillStyle='#72e8a4';c.fillRect(o.x,o.y-9,o.w*Math.max(0,o.hp/o.maxHp),5);c.restore()}
  for(let p of b.particles){c.globalAlpha=Math.max(0,p.t/.65);c.fillStyle=p.color;c.fillRect(p.x,p.y,7,7)}c.globalAlpha=1;
  if(b.warning){c.save();c.fillStyle='#fce188';c.textAlign='center';c.font='bold 20px system-ui';c.fillText('⚠ イベント発生まで '+Math.ceil(b.warning.t)+' 秒',480,65);c.restore()}}
-function startBattle(kind='adaptive',continuation=false){cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}let arr=builds[buildIndex];let level=cpuWins;battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuItems(kind,level),'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
+function startBattle(kind='adaptive',continuation=false){
+ // 捕捉済みファイター状態は別scriptのクロージャ内にあるため、window経由のブリッジでリセットする。
+ if(typeof window.__saResetCapturedFightersForBattle==='function')window.__saResetCapturedFightersForBattle();
+ cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}const isCpuMatch=window.__saLastMatchType==='cpu';let playerItems=null;if(isCpuMatch){try{playerItems=typeof window.__saRefreshCpuPlayerBuildSnapshot==='function'?window.__saRefreshCpuPlayerBuildSnapshot():null}catch(err){console.error('CPU player build refresh failed',err)}if(!Array.isArray(playerItems))playerItems=Array.isArray(window.__saCpuPlayerBuildSnapshot)?window.__saCpuPlayerBuildSnapshot.map(it=>({...it})):null;}const arr=(playerItems||((builds[buildIndex]||[]).map(it=>({...it}))));const level=cpuWins;const cpuLoadout=cpuItems(kind,level,arr).map(it=>({...it}));battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuLoadout,'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
 function damage(f,n){
  const before=f.hp;if(gameMode==='training'&&f===battle?.b){f.hp=Math.max(1,f.hp-n)}else f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
  if(!battle||battle.finished||n<=0||before<=0)return;
@@ -1108,7 +1099,7 @@ for(const owner of [b.a,b.b]){
   const foe=owner===b.a?b.b:b.a;
   if(Math.hypot(gx-foe.x,gy-(foe.y-18))<49){detonateGrenadeAt(owner,it,gx,gy,foe);continue;}
   const touchedTerrain=(b.terrain||[]).some(o=>o&&!o.broken&&gx>=o.x-8&&gx<=o.x+o.w+8&&gy>=o.y-8&&gy<=o.y+o.h+8);
-  if(touchedTerrain||gx<=8||gx>=952||gy<=8||gy>=432){detonateGrenadeAt(owner,it,gx,gy,foe);}
+  if(touchedTerrain){detonateGrenadeAt(owner,it,gx,gy,foe);}
  }
 }
 clashWeapons(b,dt);let a=b.a,z=b.b,dist=Math.hypot(a.x-z.x,a.y-z.y)||1;if(dist<80){let n=(z.x-a.x)/dist,overlap=80-dist;a.x-=n*overlap*.5;z.x+=n*overlap*.5;if(a.cool===0&&z.cool===0){let d=3;damage(a,d);damage(z,d);a.vx-=n*115;z.vx+=n*115;a.vy-=45;z.vy-=45;a.cool=z.cool=.24}}
@@ -2683,6 +2674,12 @@ finish=function(){
  const wasOnlineHost=!!onlineSession?.isHost;
  const roomCode=onlineSession?.code;
  originalFinish();
+ if(window.__saLastMatchType==='cpu'){
+  const cpuRematch=document.getElementById('rematchBtn');
+  if(cpuRematch)cpuRematch.style.display='none';
+  const miniCpuRematch=document.getElementById('saMiniRematchBtn');
+  if(miniCpuRematch)miniCpuRematch.style.display='none';
+ }
  if(gameMode==='online'){
   const winner=battle.a.hp===battle.b.hp?-1:(battle.a.hp>battle.b.hp?0:1);
   const verdict=winner===-1?'DRAW':(winner===0?'WIN!':'LOSE');
@@ -2865,6 +2862,13 @@ onlineUi();
  let livePlayerFighter=null;
 
  let liveEnemyFighter=null;
+
+ // startBattle is declared in the preceding script, so expose only this narrow reset operation.
+ window.__saResetCapturedFightersForBattle=()=>{
+  capturedFighters=[];
+  livePlayerFighter=null;
+  liveEnemyFighter=null;
+ };
 
  let pendingCustomMatch=null;
 
@@ -5718,6 +5722,18 @@ onlineUi();
 
 
 
+ // CPU戦を開始するたび、現在選択中の自分の保存ビルドを独立コピーする。
+ // CPU相手の編成・過去の試合スナップショットは参照しない。
+ window.__saRefreshCpuPlayerBuildSnapshot=function(){
+  const data=readPlayerSaveData();
+  const slot=Math.min(2,Math.max(0,Number(selectedBuildSlot)||0));
+  const chosen=cloneBuildArray(data.builds[slot]);
+  window.__saCpuPlayerBuildSnapshot=chosen.map(it=>({...it}));
+  if(data.color)color=data.color;
+  if(data.orn)orn=data.orn;
+  return chosen.map(it=>({...it}));
+ };
+
  function syncSelectedBuildSlotToSave(slotIdx){
 
   selectedBuildSlot=Math.min(2,Math.max(0,Number(slotIdx)||0));
@@ -6057,7 +6073,9 @@ onlineUi();
 
    const key=String(o.deviceUid||o.uid||o.name);
 
-   if(!key||usedKeys.has(key))continue;
+   const isCpuEntry=String(o.uid||o.deviceUid||'').startsWith('arch_')||o.isOnlinePlayer===false||o.isCpu===true;
+
+   if(!key||usedKeys.has(key)||isCpuEntry)continue;
 
    usedKeys.add(key);
 
@@ -6065,11 +6083,7 @@ onlineUi();
 
   }
 
-  for(const arch of CPU_ARCHETYPES){
-
-   rows.push({name:arch.name,rp:getArchetypeCurrentRp(arch),isSelf:false,isOnlinePlayer:false});
-
-  }
+  // CPUアーキタイプは対戦相手専用。ランキングには登録しない。
 
   rows.sort((a,b)=>(b.rp-a.rp)||(a.isSelf?-1:(b.isSelf?1:0)));
 
@@ -6301,6 +6315,9 @@ onlineUi();
 
  function upgradeCpuOpponentIfNeeded(){
 
+  // 通常CPU戦の相手装備は startBattle() の cpuItems() で確定済み。
+  // 戦闘開始後の遅延処理・fighter capture hookから別CPUアーキタイプで上書きしない。
+  if(window.__saLastMatchType==='cpu')return;
   if(isOnlineRuleActive()||activeBattleLoadoutLock)return;
 
   const bObj=typeof battle!=='undefined'?battle:null;
@@ -9458,6 +9475,103 @@ onlineUi();
 
 
 
+
+ function openCpuRematchBuildPicker(){
+  const saveData=readPlayerSaveData();
+  const secId='saCpuRematchBuildPicker';
+  let sec=getEl(secId);
+  if(!sec){
+   sec=document.createElement('section');
+   sec.id=secId;
+   sec.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(8,13,22,.96);display:none;align-items:center;justify-content:center;padding:18px;overflow:auto;pointer-events:auto;isolation:isolate;touch-action:pan-y;' ;
+   sec.innerHTML=`
+    <div style="width:min(760px,96vw);background:#252d38;border:2px solid #75a9d4;border-radius:16px;padding:22px;box-shadow:0 18px 60px #000b;text-align:center;">
+     <div style="font-size:22px;font-weight:900;color:#f5d76e;margin-bottom:7px;">次のCPU戦で使う自分のビルドを選択</div>
+     <div style="font-size:13px;color:#d7e3ef;margin-bottom:18px;">保存した3つのビルドから選んでください。CPUの装備は選択できません。</div>
+     <div id="saCpuRematchBuildCards" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;"></div>
+     <button type="button" id="saCpuRematchBuildCancel" style="margin-top:18px;padding:10px 28px;border-radius:8px;border:1px solid #aab7c4;background:#4b5563;color:white;font-weight:900;">戻る</button>
+    </div>`;
+   document.body.appendChild(sec);
+   getEl('saCpuRematchBuildCancel').onclick=()=>{
+    sec.style.display='none';
+    const modal=getEl('saRateMiniModalBackdrop');
+    if(modal)modal.classList.add('open');
+   };
+  }
+  const cards=getEl('saCpuRematchBuildCards');
+  if(!cards)return;
+  cards.innerHTML='';
+  for(let i=0;i<3;i++){
+   const items=cloneBuildArray(saveData.builds[i]);
+   const card=document.createElement('button');
+   card.type='button';
+   card.style.cssText='min-width:0;padding:12px 8px;border:2px solid #6686a5;border-radius:12px;background:#35465a;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:900;pointer-events:auto;position:relative;z-index:1;touch-action:manipulation;' ;
+   const title=document.createElement('span');
+   title.textContent=`BUILD ${i+1}`;
+   const cv=document.createElement('canvas');
+   cv.width=180;cv.height=150;
+   cv.style.cssText='width:100%;max-width:180px;height:auto;background:#202832;border-radius:8px;';
+   const count=document.createElement('span');
+   count.textContent=`装備 ${items.length}個`;
+   card.append(title,cv,count);
+   const ctx=cv.getContext('2d');
+   if(ctx)drawFighterWithGear(ctx,cv.width/2,cv.height/2,.78,saveData.color,saveData.orn,items,false,true,{width:cv.width,height:cv.height,pad:14});
+   card.onclick=()=>{
+    // 保存スロットから独立コピーを取り、プレイヤー側の開始スナップショットだけを更新する。
+    const latest=readPlayerSaveData();
+    const chosen=cloneBuildArray(latest.builds[i]);
+    const triple=[0,1,2].map(n=>cloneBuildArray(latest.builds[n]));
+    // 選択は試合用スナップショットだけに反映する。
+    // 保存スロットやグローバルbuildIndexは変更しない（選択操作中の同期保存・再描画を避ける）。
+    selectedBuildSlot=i;
+    window.__saCpuPlayerBuildSnapshot=chosen.map(it=>({...it}));
+    // 再戦専用の固定スナップショット。CPU自動編成やグローバルbuildIndexから独立させる。
+    window.__saCpuRematchSelectedBuild=chosen.map(it=>({...it}));
+    window.__saCpuRematchForceNextStart=false;
+    window.__saLastMatchType='cpu';
+    window.__saCpuTrainingActive=true;
+    gameMode='training';
+    matchWins=[0,0];matchRound=0;tournamentState=null;
+    const modal=getEl('saRateMiniModalBackdrop');
+    if(modal)modal.classList.remove('open');
+    sec.style.display='none';
+    lastMatchRateResult=null;
+    activeBattleLoadoutLock=null;
+    hideAllCustomOverlays();
+    const nativeRematch=getEl('rematchBtn');
+    // click()でイベントを再配送せず、既存の再戦処理を一度だけ直接実行する。
+    // これによりカード選択イベントとの二重発火・イベント再入を避ける。
+    try{
+     if(nativeRematch&&typeof nativeRematch.onclick==='function')nativeRematch.onclick.call(nativeRematch);
+     else if(typeof go==='function')go('stages');
+     else forceSwitchScreen('stages');
+    }catch(err){
+     console.error('CPU rematch stage transition failed',err);
+     try{if(typeof go==='function')go('stages');else forceSwitchScreen('stages');}catch(_){}
+    }
+   };
+   cards.appendChild(card);
+  }
+  // Pickerを常にbody直下の最前面・操作可能な状態にする。
+  // 旧リザルト画面や透明なモーダルの重なり順に依存させない。
+  if(sec.parentElement!==document.body)document.body.appendChild(sec);
+  sec.style.setProperty('position','fixed','important');
+  sec.style.setProperty('inset','0','important');
+  sec.style.setProperty('z-index','2147483647','important');
+  sec.style.setProperty('display','flex','important');
+  sec.style.setProperty('visibility','visible','important');
+  sec.style.setProperty('opacity','1','important');
+  sec.style.setProperty('pointer-events','auto','important');
+  sec.style.setProperty('isolation','isolate','important');
+  sec.querySelectorAll('button').forEach(btn=>{
+   btn.disabled=false;
+   btn.removeAttribute('disabled');
+   btn.style.setProperty('pointer-events','auto','important');
+   btn.style.setProperty('visibility','visible','important');
+   btn.style.setProperty('opacity','1','important');
+  });
+ }
+
  function buildRateUpdateScreen(){
 
   if(getEl('rateUpdateScreen'))return;
@@ -9517,6 +9631,10 @@ onlineUi();
   `;
 
   document.body.appendChild(sec);
+  if(window.__saLastMatchType==='cpu'){
+   const cpuRematchChoice=getEl('saMiniRematchBtn');
+   if(cpuRematchChoice)cpuRematchChoice.style.display='none';
+  }
 
 
 
@@ -9535,17 +9653,20 @@ onlineUi();
 
 
   getEl('saMiniRematchBtn').onclick=e=>{
-
    e.preventDefault();e.stopPropagation();playSfx('decide');
-
    const wasRanked=!!lastMatchRateResult?.isRanked;
-
-   lastMatchRateResult=null;activeBattleLoadoutLock=null;hideAllCustomOverlays();
-
-   if(wasRanked)startAsyncMatchmakingFlow();
-
-   else if(getEl('rematch'))fireNativeElement(getEl('rematch'));
-
+   const wasCpu=window.__saLastMatchType==='cpu';
+   lastMatchRateResult=null;activeBattleLoadoutLock=null;
+   if(wasRanked){
+    hideAllCustomOverlays();
+    startAsyncMatchmakingFlow('online');
+    return;
+   }
+   if(wasCpu){hideAllCustomOverlays();forceSwitchScreen('title');return;}
+   hideAllCustomOverlays();
+   const nativeRematch=getEl('rematchBtn');
+   if(nativeRematch)nativeRematch.click();
+   else forceSwitchScreen('stages');
   };
 
   getEl('saMiniHubBtn').onclick=e=>{
@@ -10125,11 +10246,12 @@ onlineUi();
 
   });
 
-  getEl('saTileAsyncBattle').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');startAsyncMatchmakingFlow();};
+  getEl('saTileAsyncBattle').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');window.__saLastMatchType='online';window.__saCpuTrainingActive=false;startAsyncMatchmakingFlow();};
 
   getEl('saTileCpuBattle').onclick=e=>{
    e.preventDefault();e.stopPropagation();playSfx('decide');
    activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
+   window.__saLastMatchType='cpu';window.__saCpuTrainingActive=true;window.__saCpuRematchForceNextStart=false;window.__saCpuRematchSelectedBuild=null;
    // CPU戦はトレーニング専用。モード選択を飛ばしてステージ選択へ進む。
    if(typeof gameMode!=='undefined')gameMode='training';
    if(typeof matchWins!=='undefined')matchWins=[0,0];
@@ -10140,6 +10262,7 @@ onlineUi();
    const cpuSave=readPlayerSaveData();
    if(typeof builds!=='undefined'&&Array.isArray(builds))builds[cpuSlot]=(cpuSave.builds[cpuSlot]||[]).map(it=>({...it}));
    if(typeof buildIndex!=='undefined')buildIndex=cpuSlot;
+   window.__saCpuPlayerBuildSnapshot=(cpuSave.builds[cpuSlot]||[]).map(it=>({...it}));
    if(cpuSave.color)color=cpuSave.color;
    if(cpuSave.orn)orn=cpuSave.orn;
    forceSwitchScreen('stages');
@@ -10865,3 +10988,98 @@ onlineUi();
 })();
 
 </script>
+
+<script id="sa-v68-menu-rematch-focus-fix">
+(()=>{
+ const style=document.createElement('style');
+ style.textContent=`
+  button:focus:not(:focus-visible){outline:none!important;box-shadow:inherit}
+  #saMiniRematchBtn,#saMenuEquipTile,#saMenuBattleTile,#saTileRanking{
+   animation:none!important;transform:none;
+  }
+ `;
+ document.head.appendChild(style);
+ document.addEventListener('pointerup',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('button'):null;
+  if(!b)return;
+  setTimeout(()=>{if(document.activeElement===b)b.blur();},0);
+ },true);
+})();
+</script>
+
+<!-- v79: removed obsolete v73 rematch-only stage blocker recovery; native stage button handler remains unchanged. -->
+
+<script id="sa-stage-click-recovery-v80">
+(()=>{
+  'use strict';
+  const stage=document.getElementById('stages');
+  if(!stage || window.__saStageClickRecoveryV80) return;
+  window.__saStageClickRecoveryV80=true;
+  const blockers=['battleHubScreen','matchmakingScreen','rankingScreen','rateUpdateScreen','result'];
+  function releaseStageInput(){
+    if(!stage.classList.contains('on')) return;
+    for(const id of blockers){
+      const el=document.getElementById(id);
+      if(el && el.classList.contains('on')) el.classList.remove('on');
+    }
+    for(const id of ['saRateMiniModalBackdrop','saFadeCurtain']){
+      const el=document.getElementById(id);
+      if(el){
+        if(el.classList.contains('open')) el.classList.remove('open');
+        if(el.classList.contains('show')) el.classList.remove('show');
+      }
+    }
+    const btn=document.getElementById('toOpp');
+    if(btn && btn.disabled) btn.disabled=false;
+  }
+  const observer=new MutationObserver(()=>releaseStageInput());
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  if(stage.classList.contains('on')) releaseStageInput();
+})();
+</script>
+
+<!-- v81 diagnostic only: records adaptive-start execution without changing battle logic. -->
+<script id="sa-v81-adaptive-diagnostic">
+(()=>{
+ 'use strict';
+ if(window.__saV81DiagInstalled)return;
+ window.__saV81DiagInstalled=true;
+ const lines=[]; let panel;
+ const screenNow=()=>Array.from(document.querySelectorAll('.screen.on')).map(e=>e.id||'(no-id)').join(',')||'(none)';
+ function show(){
+  if(!panel){
+   panel=document.createElement('div');panel.id='saV81DiagPanel';
+   panel.style.cssText='position:fixed;left:8px;top:8px;width:min(560px,calc(100vw - 32px));max-height:42vh;overflow:auto;z-index:2147483647;background:rgba(8,14,25,.96);color:#fff;border:2px solid #ffd45a;border-radius:8px;padding:10px;font:12px/1.45 monospace;white-space:pre-wrap;pointer-events:auto;box-shadow:0 4px 24px #000';
+   const close=document.createElement('button');close.textContent='閉じる';close.style.cssText='float:right;padding:3px 8px';close.onclick=()=>panel.remove();panel.appendChild(close);
+   const copy=document.createElement('button');copy.textContent='ログをコピー';copy.style.cssText='float:right;padding:3px 8px;margin-right:6px';copy.onclick=()=>{const t=lines.join('\n');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>{copy.textContent='コピー済み'}).catch(()=>{});};panel.appendChild(copy);
+   const pre=document.createElement('pre');pre.id='saV81DiagText';pre.style.cssText='margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere';panel.appendChild(pre);document.body.appendChild(panel);
+  }
+  const pre=panel.querySelector('#saV81DiagText');if(pre)pre.textContent=lines.slice(-35).join('\n');
+ }
+ function log(msg){lines.push(new Date().toLocaleTimeString()+' '+msg);show();}
+ window.addEventListener('error',e=>log('WINDOW ERROR: '+(e.message||'')+' @ '+(e.filename||'')+':'+(e.lineno||0)+':'+(e.colno||0)+'\n'+(e.error?.stack||'')));
+ window.addEventListener('unhandledrejection',e=>log('UNHANDLED REJECTION: '+String(e.reason?.stack||e.reason)));
+ const btn=document.getElementById('toOpp');
+ if(btn){
+  btn.addEventListener('click',()=>log('CLICK received; disabled='+btn.disabled+'; screen='+screenNow()),true);
+  btn.addEventListener('click',()=>log('CLICK bubble; screen='+screenNow()),false);
+ }
+ const original=window.startBattle;
+ if(typeof original==='function'){
+  window.startBattle=function(...args){
+   const started=performance.now();
+   log('startBattle ENTER args='+JSON.stringify(args)+'; screen='+screenNow()+'; matchType='+String(window.__saLastMatchType));
+   try{
+    const result=original.apply(this,args);
+    log('startBattle RETURN after '+Math.round(performance.now()-started)+'ms; screen='+screenNow()+'; battle='+(typeof battle!=='undefined'&&!!battle));
+    return result;
+   }catch(err){
+    log('startBattle THROW after '+Math.round(performance.now()-started)+'ms: '+String(err?.stack||err));
+    throw err;
+   }
+  };
+  log('Diagnostic installed; startBattle wrapped. Initial screen='+screenNow());
+ }else log('Diagnostic installed BUT startBattle was not found on window.');
+})();
+</script>
+
