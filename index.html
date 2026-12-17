@@ -2502,47 +2502,43 @@ async function startOnlineMatchmaking(){
  setOnlineBusy(true);
  clearMatchTimers();
  try{
-  await connectFirebaseOnline();if(!onlineUser||!onlineDb)return;
+  await connectFirebaseOnline();
+  if(!onlineUser||!onlineDb)throw new Error('オンライン接続を確認できません。');
   if(onlineSession||onlineQueueUnsub)await leaveOnlineRoom();
   onlineHostStarting=false;
   const qref=onlineDb.ref('matchQueue'),myRef=qref.child(onlineUser.uid);
   const myBuild=currentOnlineBuild();
-  const seekHumanMatch=Math.random()<0.70;
+  await myRef.onDisconnect().remove();
   await myRef.set(onlineFirebaseSafe({
-   uid:onlineUser.uid,
-   createdAt:firebase.database.ServerValue.TIMESTAMP,
-   build:myBuild.items,
-   color:myBuild.color,
-   orn:myBuild.orn,
-   status:'waiting',
-   humanMatchOptIn:seekHumanMatch
+   uid:onlineUser.uid,createdAt:firebase.database.ServerValue.TIMESTAMP,
+   build:myBuild.items,color:myBuild.color,orn:myBuild.orn,
+   status:'waiting',humanMatchOptIn:true
   }));
-
   let remain=8;
-  onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
+  onlineStatus('オンライン中のプレイヤーを検索しています…（あと '+remain+' 秒）');
   onlineMatchCountdown=setInterval(()=>{
    remain=Math.max(0,remain-1);
-   if(remain>0)onlineStatus(seekHumanMatch?'プレイヤーを検索しています…（あと '+remain+' 秒）':'CPU対戦を選択しました…（あと '+remain+' 秒）');
+   if(remain>0)onlineStatus('オンライン中のプレイヤーを検索しています…（あと '+remain+' 秒）');
   },1000);
-
   onlineMatchTimer=setTimeout(async()=>{
    clearMatchTimers();
    if(onlineSession?.started)return;
    await leaveOnlineRoom();
-   startOnlineCpuFallback();
+   onlineStatus('オンライン中の対戦相手が見つかりませんでした。時間をおいて再試行してください。');
   },8000);
-
   const cb=qref.on('value',async snap=>{
-   const all=snap.val()||{};
-   const candidates=Object.values(all)
-    .filter(x=>x&&x.uid!==onlineUser.uid&&x.status==='waiting'&&!x.roomCode&&x.humanMatchOptIn!==false&&Array.isArray(x.build))
-    .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-   if(!seekHumanMatch||!candidates.length)return;
+   const all=snap.val()||{},now=Date.now();
+   const candidates=Object.values(all).filter(x=>{
+    const created=Number(x?.createdAt)||0;
+    return x&&x.uid!==onlineUser.uid&&x.status==='waiting'&&!x.roomCode&&
+     x.humanMatchOptIn===true&&Array.isArray(x.build)&&x.build.length>0&&
+     created>0&&now-created>=-30000&&now-created<=20000;
+   }).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+   if(!candidates.length)return;
    const other=candidates[0];
-   if(!Array.isArray(other.build)||onlineUser.uid.localeCompare(other.uid)>0)return;
+   if(onlineUser.uid.localeCompare(other.uid)>0)return;
    clearMatchTimers();
-   const sKeys=Object.keys(stages||{});
-   const rndStage=sKeys[Math.floor(Math.random()*sKeys.length)]||'grass';
+   const sKeys=Object.keys(stages||{}),rndStage=sKeys[Math.floor(Math.random()*sKeys.length)]||'grass';
    stageKey=rndStage;
    const code=makeRoomCode(),my=currentOnlineBuild();
    try{
@@ -2560,33 +2556,25 @@ async function startOnlineMatchmaking(){
     await onlineDb.ref().update(updates);
     onlineSession={code,isHost:true,status:'playing',started:false};
     onlineQueueUnsub&&onlineQueueUnsub();onlineQueueUnsub=null;
-    myRef.remove();
-    setOnlineBusy(false);
+    myRef.remove();setOnlineBusy(false);
     listenOnlineRoom(code,true);
     startOnlineBattle(true,other.build,other.color,other.orn,rndStage);
-   }catch(e){onlineStatus('マッチングエラー：'+e.message)}
+   }catch(e){onlineStatus('マッチングエラー：'+(e.message||e));}
   });
   onlineQueueUnsub=()=>qref.off('value',cb);
-
   const pairedCb=myRef.child('roomCode').on('value',async ss=>{
    const code=ss.val();
    if(!code||onlineSession?.code===code)return;
    const room=(await onlineDb.ref('rooms/'+code).get()).val();
-   if(!room)return;
+   if(!room||room.status!=='playing')return;
    clearMatchTimers();
    onlineSession={code,isHost:false,status:'playing',started:false};
    onlineQueueUnsub&&onlineQueueUnsub();onlineQueueUnsub=null;
-   myRef.remove();
-   setOnlineBusy(false);
-   listenOnlineRoom(code,false);
+   myRef.remove();setOnlineBusy(false);listenOnlineRoom(code,false);
   });
   const oldUnsub=onlineQueueUnsub;
   onlineQueueUnsub=()=>{oldUnsub&&oldUnsub();myRef.child('roomCode').off('value',pairedCb)};
- }catch(e){
-  clearMatchTimers();
-  setOnlineBusy(false);
-  onlineStatus('マッチングエラー：'+e.message);
- }
+ }catch(e){clearMatchTimers();setOnlineBusy(false);onlineStatus('マッチングエラー：'+(e.message||e));}
 }
 function startOnlineBattle(isHost,enemyItems,enemyColor='#ffc1c8',enemyOrn='star',forcedStage=null){
  if(!isHost||!onlineSession)return;
@@ -4324,7 +4312,7 @@ onlineUi();
 
    isOnlinePlayer:true,
 
-   updatedAt:Number(item.updatedAt)||Date.now()
+   updatedAt:Number(item.updatedAt)||0
 
   };
 
@@ -10140,17 +10128,21 @@ onlineUi();
   getEl('saTileAsyncBattle').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');startAsyncMatchmakingFlow();};
 
   getEl('saTileCpuBattle').onclick=e=>{
-
    e.preventDefault();e.stopPropagation();playSfx('decide');
-
    activeAsyncMatch=null;pendingCustomMatch=null;activeBattleLoadoutLock=null;lastMatchRateResult=null;
-
-   syncSelectedBuildSlotToSave(selectedBuildSlot);hideAllCustomOverlays();
-
-   fireNativeElement(nativeRegistry.battleBtn);
-
-   if(!getEl('modes')?.classList.contains('on'))forceSwitchScreen('modes');
-
+   // CPU戦はトレーニング専用。モード選択を飛ばしてステージ選択へ進む。
+   if(typeof gameMode!=='undefined')gameMode='training';
+   if(typeof matchWins!=='undefined')matchWins=[0,0];
+   if(typeof matchRound!=='undefined')matchRound=0;
+   if(typeof tournamentState!=='undefined')tournamentState=null;
+   const cpuSlot=Math.min(2,Math.max(0,Number(selectedBuildSlot)||0));
+   syncSelectedBuildSlotToSave(cpuSlot);
+   const cpuSave=readPlayerSaveData();
+   if(typeof builds!=='undefined'&&Array.isArray(builds))builds[cpuSlot]=(cpuSave.builds[cpuSlot]||[]).map(it=>({...it}));
+   if(typeof buildIndex!=='undefined')buildIndex=cpuSlot;
+   if(cpuSave.color)color=cpuSave.color;
+   if(cpuSave.orn)orn=cpuSave.orn;
+   forceSwitchScreen('stages');
   };
 
   getEl('saTileRanking').onclick=e=>{e.preventDefault();e.stopPropagation();playSfx('decide');showCustomOverlay('rankingScreen');};
@@ -10286,76 +10278,28 @@ onlineUi();
  // オンラインとCPUの両方としっかりマッチング＆再戦時も含め直前の相手とは連続マッチングしない
 
  function pickOpponentBuildForAsync(){
-
+  const now=Date.now();
+  const ONLINE_WINDOW_MS=45000;
   const onlinePool=loadSavedAsyncOpponents()
-
-   .filter(x=>Array.isArray(x.items)&&x.items.length>0)
-
-   .map(x=>({...x,uid:String(x.deviceUid||x.uid||x.name),isOnlinePlayer:true,items:ensureBothSidesArmed(x.items)}));
-
-
-
-  const cpuPool=CPU_ARCHETYPES.map(arch=>buildNormalizedArchetype(arch,false));
-
-
-
-  // 直前に対戦した相手を除外するフィルタ（オンラインとCPUを統合した全体から除外して連続対戦を確実に防ぐ）
-
-  const notLastMatched=x=>{
-
-   if(lastMatchedOpponentId&&x.uid===lastMatchedOpponentId)return false;
-
-   if(lastMatchedOpponentName&&x.name===lastMatchedOpponentName)return false;
-
-   return true;
-
-  };
-
-
-
-  const filteredOnline=onlinePool.filter(notLastMatched);
-
-  const filteredCpu=cpuPool.filter(notLastMatched);
-
-  const combinedCandidates=[...filteredOnline,...filteredCpu];
-
-  const poolToUse=combinedCandidates.length>0?combinedCandidates:cpuPool;
-
-
-
-  let picked=null;
-
-  if(filteredOnline.length>0&&filteredCpu.length>0){
-
-   if(Math.random()<0.55){
-
-    picked=filteredCpu[Math.floor(Math.random()*filteredCpu.length)];
-
-   }else{
-
-    picked=filteredOnline[Math.floor(Math.random()*filteredOnline.length)];
-
-   }
-
-  }else{
-
-   picked=poolToUse[Math.floor(Math.random()*poolToUse.length)];
-
-  }
-
-
-
-  if(picked){
-
-   lastMatchedOpponentId=picked.uid;
-
-   lastMatchedOpponentName=picked.name;
-
-  }
-
+    .filter(x=>{
+      const updated=Number(x?.updatedAt)||0;
+      return x&&Array.isArray(x.items)&&x.items.length>0&&updated>0&&
+        now-updated>=-30000&&now-updated<=ONLINE_WINDOW_MS;
+    })
+    .map(x=>({...x,uid:String(x.deviceUid||x.uid||x.name),isOnlinePlayer:true,items:ensureBothSidesArmed(x.items)}))
+    .filter(x=>x.uid!==getDeviceUid());
+  const candidates=onlinePool.filter(x=>{
+    if(lastMatchedOpponentId&&x.uid===lastMatchedOpponentId)return false;
+    if(lastMatchedOpponentName&&x.name===lastMatchedOpponentName)return false;
+    return true;
+  });
+  const pool=candidates.length?candidates:onlinePool;
+  if(!pool.length)return null;
+  const picked=pool[Math.floor(Math.random()*pool.length)];
+  lastMatchedOpponentId=picked.uid;
+  lastMatchedOpponentName=picked.name;
   return picked;
-
- }
+}
 
 
 
@@ -10491,14 +10435,19 @@ onlineUi();
 
   const searchMs=1300+Math.floor(Math.random()*900);
 
-  matchmakingTimer=setTimeout(()=>{
+  matchmakingTimer=setTimeout(async()=>{
 
    if(!isMatchmakingActive)return;
-
-
-
+   try{await syncCloudPlayersFromDb();}catch(_){}
+   if(!isMatchmakingActive)return;
    const opponent=pickOpponentBuildForAsync();
-
+   if(!opponent){
+    if(statusEl)statusEl.textContent='現在オンライン中の対戦相手がいません。オンラインの人がいるときに再試行してください。';
+    if(searchView)searchView.style.display='flex';
+    if(vsView)vsView.style.display='none';
+    if(cancelBtn)cancelBtn.style.display='block';
+    return;
+   }
    const pickedStage=pickRandomStageFromGrid();
 
 
