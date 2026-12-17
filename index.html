@@ -876,7 +876,7 @@ function drawTerrain(c,b){for(let o of b.terrain){if(o.broken)continue;c.save();
 function startBattle(kind='adaptive',continuation=false){
  // 捕捉済みファイター状態は別scriptのクロージャ内にあるため、window経由のブリッジでリセットする。
  if(typeof window.__saResetCapturedFightersForBattle==='function')window.__saResetCapturedFightersForBattle();
- cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}const isCpuMatch=window.__saLastMatchType==='cpu';let playerItems=null;if(isCpuMatch){try{playerItems=typeof window.__saRefreshCpuPlayerBuildSnapshot==='function'?window.__saRefreshCpuPlayerBuildSnapshot():null}catch(err){console.error('CPU player build refresh failed',err)}if(!Array.isArray(playerItems))playerItems=Array.isArray(window.__saCpuPlayerBuildSnapshot)?window.__saCpuPlayerBuildSnapshot.map(it=>({...it})):null;}const arr=(playerItems||((builds[buildIndex]||[]).map(it=>({...it}))));const level=cpuWins;const cpuLoadout=cpuItems(kind,level,arr).map(it=>({...it}));battle={level,a:makeFighter(160,1,arr,color,orn),b:makeFighter(800,-1,cpuLoadout,'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
+ cpuKind='adaptive';if(!continuation){matchWins=[0,0];matchRound=0}const isCpuMatch=window.__saLastMatchType==='cpu';let playerItems=null;if(isCpuMatch){try{playerItems=typeof window.__saRefreshCpuPlayerBuildSnapshot==='function'?window.__saRefreshCpuPlayerBuildSnapshot():null}catch(err){console.error('CPU player build refresh failed',err)}if(!Array.isArray(playerItems))playerItems=Array.isArray(window.__saCpuPlayerBuildSnapshot)?window.__saCpuPlayerBuildSnapshot.map(it=>({...it})):null;}const arr=(playerItems||((builds[buildIndex]||[]).map(it=>({...it}))));const level=cpuWins;const cpuLoadout=cpuItems(kind,level,arr).map(it=>({...it}));const playerStartsLeft=Math.random()<0.5;const playerX=playerStartsLeft?160:800,enemyX=playerStartsLeft?800:160,playerFacing=playerStartsLeft?1:-1,enemyFacing=-playerFacing;battle={level,a:makeFighter(playerX,playerFacing,arr,color,orn),b:makeFighter(enemyX,enemyFacing,cpuLoadout,'#ffc1c8','star'),time:0,effects:[],hitBursts:[],finished:false,stage:stageKey,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};initTerrain(battle);battle.record=[];battle.lastCapture=-1;for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}for(const f of [battle.a,battle.b]){for(const it of f.items){const upgrade=upgrades[it.type]||0;it.hp+=upgrade*5;it.maxHp+=upgrade*5;}f.hp=120;f.maxHp=120;}battle.a.initialItems=battle.a.items.map(i=>({...i}));battle.b.initialItems=battle.b.items.map(i=>({...i}));$('battlelog').textContent=MODES[gameMode]+' ／ '+(gameMode==='tournament'?['1回戦','準決勝','決勝'][Math.min(matchRound,2)]:'第'+(matchRound+1)+'戦')+' ／ '+(gameMode==='tournament'?tournamentNames[Math.min(matchRound,2)]+' ／ ':'')+'CPU Lv.'+(level+1);$('trainExit').style.display=gameMode==='training'?'inline-block':'none';go('battle');last=0;raf=requestAnimationFrame(frame)}
 function damage(f,n){
  const before=f.hp;if(gameMode==='training'&&f===battle?.b){f.hp=Math.max(1,f.hp-n)}else f.hp=Math.max(0,f.hp-n);if(battle&&n>0){const attacker=battle._grenadeAttacker||(f===battle.a?battle.b:battle.a);addStat(attacker,'damage',Math.min(before,n));addStat(attacker,'hits');applyStun(f,n)}
  if(!battle||battle.finished||n<=0||before<=0)return;
@@ -1122,7 +1122,7 @@ for(let f of [a,z]){
   break;
  }
 }
-for(let shooter of [a,z]){if(shooter.stun>0)continue;let enemy=shooter===a?z:a;for(let gun of shooter.items.filter(it=>it.type==='gun')){
+for(let shooter of [a,z]){if(shooter.stun>0)continue;let enemy=shooter===a?z:a;for(let gun of shooter.items.filter(it=>it.type==='gun'&&!it._destroyed&&Number(it.hp)>0)){
  gun.cool=Math.max(0,(gun.cool||0)-dt);
  if(gun.cool>0)continue;
  let p=itemPos(gun,shooter.items);
@@ -2576,7 +2576,7 @@ function startOnlineBattle(isHost,enemyItems,enemyColor='#ffc1c8',enemyOrn='star
   const chosenStage=forcedStage||sKeys[Math.floor(Math.random()*sKeys.length)]||'grass';
   stageKey=chosenStage;
   const mine=currentOnlineBuild();
-  battle={level:0,a:makeFighter(160,1,mine.items,mine.color,mine.orn),b:makeFighter(800,-1,enemyItems||[],enemyColor||'#ffc1c8',enemyOrn||'star'),time:0,effects:[],hitBursts:[],particles:[],finished:false,stage:chosenStage,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};
+  const playerStartsLeft=Math.random()<0.5;const playerX=playerStartsLeft?160:800,enemyX=playerStartsLeft?800:160,playerFacing=playerStartsLeft?1:-1,enemyFacing=-playerFacing;battle={level:0,a:makeFighter(playerX,playerFacing,mine.items,mine.color,mine.orn),b:makeFighter(enemyX,enemyFacing,enemyItems||[],enemyColor||'#ffc1c8',enemyOrn||'star'),time:0,effects:[],hitBursts:[],particles:[],finished:false,stage:chosenStage,windFx:0,powerup:null,nextPowerup:5,powerupCount:0,bullets:[]};
   initTerrain(battle);battle.record=[];battle.lastCapture=-1;
   for(const f of [battle.a,battle.b]){f.stats={damage:0,hits:0,clashes:0,stuns:0,broken:0};f.stun=0;f.stunMeter=0;f.clashCool=0}
   battle.a.hp=battle.a.maxHp=100;battle.b.hp=battle.b.maxHp=100;
@@ -6848,9 +6848,9 @@ onlineUi();
 
    f.__saActiveShoes=activeShoes;
 
+    if(activeShoes===0){f.__saShoeBoostUntil=0;f.__saWasGrounded=false;}
 
-
-   // シューズ装備中：地面に触れた瞬間に青白いエフェクトが出てスピードアップ！
+    // シューズ装備中：地面に触れた瞬間に青白いエフェクトが出てスピードアップ！
 
    if(activeShoes>0&&fHp>0&&typeof f.x==='number'){
 
@@ -7142,9 +7142,11 @@ onlineUi();
 
 
 
-  const pF=makeFighter(myLoadout,240,1,true);
+  const playerStartsLeft=Math.random()<0.5;
 
-  const eF=makeFighter(oppLoadout,720,-1,false);
+   const pF=makeFighter(myLoadout,playerStartsLeft?240:720,playerStartsLeft?1:-1,true);
+
+   const eF=makeFighter(oppLoadout,playerStartsLeft?720:240,playerStartsLeft?-1:1,false);
 
   livePlayerFighter=pF;
 
@@ -10406,8 +10408,7 @@ onlineUi();
   const onlinePool=loadSavedAsyncOpponents()
     .filter(x=>{
       const updated=Number(x?.updatedAt)||0;
-      return x&&Array.isArray(x.items)&&x.items.length>0&&updated>0&&
-        now-updated>=-30000&&now-updated<=ONLINE_WINDOW_MS;
+      return x&&Array.isArray(x.items)&&x.items.length>0;
     })
     .map(x=>({...x,uid:String(x.deviceUid||x.uid||x.name),isOnlinePlayer:true,items:ensureBothSidesArmed(x.items)}))
     .filter(x=>x.uid!==getDeviceUid());
@@ -11038,48 +11039,4 @@ onlineUi();
 })();
 </script>
 
-<!-- v81 diagnostic only: records adaptive-start execution without changing battle logic. -->
-<script id="sa-v81-adaptive-diagnostic">
-(()=>{
- 'use strict';
- if(window.__saV81DiagInstalled)return;
- window.__saV81DiagInstalled=true;
- const lines=[]; let panel;
- const screenNow=()=>Array.from(document.querySelectorAll('.screen.on')).map(e=>e.id||'(no-id)').join(',')||'(none)';
- function show(){
-  if(!panel){
-   panel=document.createElement('div');panel.id='saV81DiagPanel';
-   panel.style.cssText='position:fixed;left:8px;top:8px;width:min(560px,calc(100vw - 32px));max-height:42vh;overflow:auto;z-index:2147483647;background:rgba(8,14,25,.96);color:#fff;border:2px solid #ffd45a;border-radius:8px;padding:10px;font:12px/1.45 monospace;white-space:pre-wrap;pointer-events:auto;box-shadow:0 4px 24px #000';
-   const close=document.createElement('button');close.textContent='閉じる';close.style.cssText='float:right;padding:3px 8px';close.onclick=()=>panel.remove();panel.appendChild(close);
-   const copy=document.createElement('button');copy.textContent='ログをコピー';copy.style.cssText='float:right;padding:3px 8px;margin-right:6px';copy.onclick=()=>{const t=lines.join('\n');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>{copy.textContent='コピー済み'}).catch(()=>{});};panel.appendChild(copy);
-   const pre=document.createElement('pre');pre.id='saV81DiagText';pre.style.cssText='margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere';panel.appendChild(pre);document.body.appendChild(panel);
-  }
-  const pre=panel.querySelector('#saV81DiagText');if(pre)pre.textContent=lines.slice(-35).join('\n');
- }
- function log(msg){lines.push(new Date().toLocaleTimeString()+' '+msg);show();}
- window.addEventListener('error',e=>log('WINDOW ERROR: '+(e.message||'')+' @ '+(e.filename||'')+':'+(e.lineno||0)+':'+(e.colno||0)+'\n'+(e.error?.stack||'')));
- window.addEventListener('unhandledrejection',e=>log('UNHANDLED REJECTION: '+String(e.reason?.stack||e.reason)));
- const btn=document.getElementById('toOpp');
- if(btn){
-  btn.addEventListener('click',()=>log('CLICK received; disabled='+btn.disabled+'; screen='+screenNow()),true);
-  btn.addEventListener('click',()=>log('CLICK bubble; screen='+screenNow()),false);
- }
- const original=window.startBattle;
- if(typeof original==='function'){
-  window.startBattle=function(...args){
-   const started=performance.now();
-   log('startBattle ENTER args='+JSON.stringify(args)+'; screen='+screenNow()+'; matchType='+String(window.__saLastMatchType));
-   try{
-    const result=original.apply(this,args);
-    log('startBattle RETURN after '+Math.round(performance.now()-started)+'ms; screen='+screenNow()+'; battle='+(typeof battle!=='undefined'&&!!battle));
-    return result;
-   }catch(err){
-    log('startBattle THROW after '+Math.round(performance.now()-started)+'ms: '+String(err?.stack||err));
-    throw err;
-   }
-  };
-  log('Diagnostic installed; startBattle wrapped. Initial screen='+screenNow());
- }else log('Diagnostic installed BUT startBattle was not found on window.');
-})();
-</script>
 
